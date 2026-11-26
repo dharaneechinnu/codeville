@@ -33,8 +33,16 @@ class Script:
         return play(root, prompt), False
 
 
-def lead(*roles, summary="Do it."):
-    return lambda root, prompt: json.dumps({"steps": [{"role": r, "why": f"{r} is needed"} for r in roles], "tasks": ["the task"], "summary": summary})
+def lead(*roles, summary="Do it.", tasks=("the task",)):
+    return lambda root, prompt: json.dumps({"steps": [{"role": r, "why": f"{r} is needed"} for r in roles], "tasks": list(tasks), "summary": summary})
+
+
+def keep(prompts, role, reply):
+    """An agent that remembers every prompt it was given, then replies."""
+    def go(root, p):
+        prompts.setdefault(role, []).append(p)
+        return reply(root, p) if callable(reply) else reply
+    return go
 
 
 def write(rel, text="x\n"):
@@ -49,6 +57,7 @@ def write(rel, text="x\n"):
 @pytest.fixture(autouse=True)
 def clean(tmp_path, monkeypatch):
     team._current["run"] = None
+    team._queue.clear()
     monkeypatch.setattr(team, "settings_path", lambda: tmp_path / "team.json")
     yield
     run = team.current()
@@ -335,14 +344,80 @@ def test_real_test_failures_still_send_the_developer_back(auth, project, monkeyp
 
 
 def test_one_run_at_a_time_and_stop(auth, project, monkeypatch):
+    """A request sent while the team works waits in the queue. Stop ends the run and leaves the queue waiting."""
     play(monkeypatch, Script(lead=lead("developer")))
     run = start(auth, project, "One thing")
     wait("pick")
     r = auth.post("/api/team/start", {"path": str(project), "request": "Another thing"}, format="json")
-    assert r.status_code == 409 and r.json()["error"] == "The team is already working"
+    assert r.status_code == 202 and r.json()["id"] == run["id"]
+    assert [q["request"] for q in r.json()["queue"]] == ["Another thing"]
     auth.post("/api/team/stop", {"runId": run["id"]}, format="json")
     wait("stopped")
-    assert auth.get("/api/team").json()["run"]["state"] == "stopped"
+    body = auth.get("/api/team").json()
+    assert body["run"]["state"] == "stopped" and body["run"]["id"] == run["id"]
+    assert [q["request"] for q in body["run"]["queue"]] == ["Another thing"]
+
+
+def test_queued_requests_start_one_after_another(auth, project, monkeypatch):
+    script = play(monkeypatch, Script(lead=lead("developer")))
+    first = start(auth, project, "First thing")
+    wait("pick")
+    for n in range(team.MAX_QUEUE):
+        assert auth.post("/api/team/start", {"path": str(project), "request": f"Queued {n}"}, format="json").status_code == 202
+    full = auth.post("/api/team/start", {"path": str(project), "request": "One too many"}, format="json")
+    assert full.status_code == 409 and full.json()["error"] == "The team's queue is full"
+    # take one out
+    gone = team._queue[1]["id"]
+    assert auth.post("/api/team/unqueue", {"id": gone}, format="json").status_code == 200
+    assert [q["request"] for q in team._queue] == ["Queued 0", "Queued 2", "Queued 3", "Queued 4"]
+    assert auth.post("/api/team/unqueue", {"id": gone}, format="json").status_code == 404
+    agree(auth, team.current())
+    # the first run ends, and the next request starts by itself
+    end = time.time() + 10
+    while time.time() < end and (team.current().id == first["id"] or team.current().state != "pick"):
+        time.sleep(0.02)
+    nxt = team.current()
+    assert nxt.id != first["id"] and nxt.request == "Queued 0" and nxt.state == "pick"
+    assert [q["request"] for q in team._queue] == ["Queued 2", "Queued 3", "Queued 4"]
+    assert script.calls[:3] == ["lead", "developer", "lead"]
+
+
+def test_a_request_split_into_tasks_is_built_tested_and_reviewed_task_by_task(auth, project, monkeypatch):
+    prompts: dict = {}
+    script = play(monkeypatch, Script(lead=lead("developer", "tester", "reviewer", tasks=("Cart model", "Cart page", "Checkout button")),
+                                      developer=keep(prompts, "developer", done("Built it."))))
+    start(auth, project, "Add a shopping cart")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert script.calls == ["lead"] + ["developer", "tester", "reviewer"] * 3
+    assert [s.task for s in run.stages] == [0, 0, 0, 1, 1, 1, 2, 2, 2]
+    assert [t["status"] for t in run.work] == ["done", "done", "done"]
+    assert "Your task now (2 of 3): Cart page" in prompts["developer"][1]
+    assert "## Tasks" in run.summary and "2. Cart page (done)" in run.summary
+
+
+def test_the_reviewer_sends_the_developer_back_for_its_task_only(auth, project, monkeypatch):
+    reviews = [lambda r, p: done("Missing the empty cart state.", status="fail"), lambda r, p: done("Good now."), lambda r, p: done("Good.")]
+    prompts: dict = {}
+    script = play(monkeypatch, Script(lead=lead("developer", "tester", "reviewer", tasks=("Cart page", "Order list")), reviewer=reviews,
+                                      developer=keep(prompts, "developer", done("Built it."))))
+    start(auth, project, "Add a cart page and an order list")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert script.calls == ["lead", "developer", "tester", "reviewer", "developer", "tester", "reviewer", "developer", "tester", "reviewer"]
+    assert [s.task for s in run.stages] == [0, 0, 0, 0, 0, 0, 1, 1, 1]
+    assert "The Code reviewer found problems" in prompts["developer"][1]
+    assert [t["status"] for t in run.work] == ["done", "done"]
+
+
+def test_a_task_still_failing_after_two_fix_rounds_is_marked_failing(auth, project, monkeypatch):
+    play(monkeypatch, Script(lead=lead("developer", "tester", tasks=("Cart page", "Checkout")),
+                             tester=[lambda r, p: done("fails", status="fail")] * 3 + [lambda r, p: done("all pass")]))
+    start(auth, project, "Add a cart page and checkout")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert [t["status"] for t in run.work] == ["failing", "done"]
+    assert [s.role for s in run.stages if s.task == 0] == ["developer", "tester"] * 3
 
 
 def test_a_lead_that_picks_nobody_says_what_to_do(auth, project, monkeypatch):
@@ -354,7 +429,7 @@ def test_a_lead_that_picks_nobody_says_what_to_do(auth, project, monkeypatch):
 
 def test_settings_and_roles(auth):
     body = auth.get("/api/team").json()
-    assert [r["id"] for r in body["roles"]] == ["lead", "architect", "ux", "developer", "tester", "security", "deployment"]
+    assert [r["id"] for r in body["roles"]] == ["lead", "analyst", "architect", "ux", "developer", "tester", "reviewer", "security", "docs", "deployment"]
     assert body["approveDesign"] is True and body["run"] is None
     r = auth.post("/api/team/settings", {"approveDesign": False, "roles": {"ux": {"enabled": False, "model": "sonnet", "extra": "Use our design system."}, "lead": {"enabled": False}}}, format="json").json()
     ux = next(x for x in r["roles"] if x["id"] == "ux")
@@ -391,3 +466,100 @@ def test_each_agent_is_started_with_its_own_tools(tmp_path, monkeypatch):
     assert not any("run_check" in a for a in dev) and "mcp__codeville__run_check" in tester[tester.index("--allowedTools") + 1]
     assert not any(w in " ".join(sec + dev + tester) for w in ("Bash", "bypassPermissions", "dangerously"))
     assert agent.session_for(str(tmp_path)) == "chat-session"
+
+
+# ---------------------------------------------------------------------------------------------- the owner and the brief
+
+def analyst_reply(tasks, questions=()):
+    def go(root, p):
+        write(team.BRIEF, "# Project brief\n\n## Product\nA shop.\n\n## Decisions\n- older decision\n")(root)
+        return "Tasks written.\n" + json.dumps({"status": "done", "needs": [], "questions": list(questions), "severity": "none",
+                                                   "tasks": [{"title": t, "criteria": [f"{t} works", f"{t} has a test"]} for t in tasks]})
+    return go
+
+
+def test_the_analyst_writes_the_brief_and_the_tasks_with_criteria(auth, project, monkeypatch):
+    prompts: dict = {}
+    play(monkeypatch, Script(lead=lead("analyst", "developer", "tester", tasks=("rough",)), analyst=analyst_reply(["Cart model", "Cart page"]),
+                             tester=keep(prompts, "tester", done("Tests pass."))))
+    start(auth, project, "Build a shopping cart")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert [t["title"] for t in run.work] == ["Cart model", "Cart page"]
+    assert run.work[1]["criteria"] == ["Cart page works", "Cart page has a test"]
+    assert "- Cart page works" in prompts["tester"][1] and "A shop." in prompts["tester"][1]
+    assert (project / team.BRIEF).read_text().startswith("# Project brief")
+    assert team.BRIEF not in [p for s in run.stages for p in s.putBack]
+
+
+def test_the_team_stops_to_ask_the_owner_and_keeps_the_answers_in_the_brief(auth, project, monkeypatch):
+    prompts: dict = {}
+    play(monkeypatch, Script(lead=lead("analyst", "developer"), analyst=analyst_reply(["Cart"], ["Guests or signed-in users only?", "Which currency?"]),
+                             developer=keep(prompts, "developer", done("Built it."))))
+    start(auth, project, "Build a shopping cart")
+    agree(auth, wait("pick"))
+    run = wait("questions")
+    assert [q["q"] for q in run.questions] == ["Guests or signed-in users only?", "Which currency?"]
+    assert run.questions[0]["from"] == "Product analyst"
+    r = auth.post("/api/team/answer", {"runId": run.id, "gate": "questions", "answers": ["Guests too", ""]}, format="json")
+    assert r.status_code == 200, r.content
+    run = wait("done")
+    brief = (project / team.BRIEF).read_text()
+    assert "- older decision" in brief and "Guests or signed-in users only? → Guests too" in brief
+    assert "Which currency? → No answer: the team decides" in brief
+    assert "A: Guests too" in prompts["developer"][0] and "Guests too" in prompts["developer"][0].split("The project brief")[1]
+    assert "## Your answers" in run.summary
+
+
+def test_an_agent_that_needs_an_answer_is_called_again_with_it(auth, project, monkeypatch):
+    dev = [lambda r, p: done("Stopped: need a decision.", status="fail", questions=["Round prices up or down?"]), lambda r, p: done("Built it.")]
+    script = play(monkeypatch, Script(lead=lead("developer"), developer=dev))
+    start(auth, project, "Show prices")
+    agree(auth, wait("pick"))
+    run = wait("questions")
+    assert run.questions[0]["from"] == "Developer"
+    auth.post("/api/team/answer", {"runId": run.id, "gate": "questions", "answers": ["Up"]}, format="json")
+    run = wait("done")
+    assert script.calls == ["lead", "developer", "developer"]
+    assert run.stages[1].added == "Called again with the owner's answers"
+
+
+def test_only_the_analyst_and_the_owner_may_change_the_brief(auth, project, monkeypatch):
+    (project / ".codeville").mkdir()
+    (project / team.BRIEF).write_text("# Project brief\nThe owner's words.\n")
+    play(monkeypatch, Script(lead=lead("developer"), developer=lambda r, p: (write(team.BRIEF, "rewritten by the developer")(r), done())[1]))
+    start(auth, project, "Change something")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert (project / team.BRIEF).read_text() == "# Project brief\nThe owner's words.\n"
+    assert team.BRIEF in run.stages[0].putBack
+    # the owner edits it through the app
+    r = auth.post("/api/team/brief", {"path": str(project), "text": "# Project brief\nNew words.\n"}, format="json")
+    assert r.status_code == 200 and r.json()["text"] == "# Project brief\nNew words.\n"
+    assert auth.get("/api/team/brief", {"path": str(project)}).json()["text"] == "# Project brief\nNew words.\n"
+
+
+def test_the_docs_writer_may_only_change_documentation(auth, project, monkeypatch):
+    def docs(root, p):
+        write("README.md", "# Shop\nHow to run it.\n")(root)
+        write("docs/cart.md", "The cart.\n")(root)
+        write("src/cart.py", "broken\n")(root)
+        write("notes.txt", "scratch\n")(root)
+        return done("Docs updated.")
+
+    play(monkeypatch, Script(lead=lead("developer", "docs"), docs=docs))
+    start(auth, project, "Document the cart")
+    agree(auth, wait("pick"))
+    run = wait("done")
+    assert (project / "README.md").exists() and (project / "docs" / "cart.md").exists()
+    assert (project / "src" / "cart.py").read_text() == "def total(lines):\n    return 0\n"
+    assert not (project / "notes.txt").exists()
+    assert sorted(run.stages[-1].putBack) == ["notes.txt", "src/cart.py"]
+
+
+def test_security_docs_and_deployment_always_come_last(auth, project, monkeypatch):
+    script = play(monkeypatch, Script(lead=lead("deployment", "docs", "security", "developer", "reviewer")))
+    start(auth, project, "Ship the cart")
+    agree(auth, wait("pick"))
+    wait("done")
+    assert script.calls == ["lead", "developer", "reviewer", "security", "docs", "deployment"]

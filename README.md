@@ -241,7 +241,8 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ...). Claude Code continues the project's conversation. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
 | `GET /api/team`, `POST /api/team/settings` | The team's roles and this computer's settings for them. |
-| `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the design, a serious security finding), stop it. |
+| `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team (queued while it works), answer it at a gate (the pick, your questions, the design, a serious security finding), stop it. |
+| `GET`, `POST /api/team/brief`; `POST /api/team/unqueue` | Read or write the project brief; take a waiting request out of the queue. |
 | `POST /api/map/prompt`, `/api/map/clear` | The request that asks the agent to map the project; forget the agent's map. |
 | `GET /api/project/templates`, `POST /api/project/new`, `/clone` | Start a project. |
 | `GET /api/doctor` | First-run checks for Git, Claude Code and Node.js. |
@@ -251,26 +252,47 @@ line if any, and what to do next.
 
 ## The team
 
-Turn on **Team** in the Chat and describe a feature or a fix. A **Lead** that is always on reads the request and the
-project, then picks the smallest team that can do it from six specialists: Architect, UI and UX designer, Developer,
-Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a new sign-in feature may use five.
+You own the project; the team works for you. Turn on **Team** in the Chat and describe a feature, a fix or a whole
+product. A **Lead** that is always on reads the request, the project brief and the project, picks the smallest team
+that can do it from nine specialists, and splits the work into tasks.
 
-1. The Lead shows its pick, with one line of reason per agent. Add or remove one, then press Start.
-2. When the Architect is called, its design waits for your approval before anyone changes a file (a setting on the
+| Stage | Specialist | What it does | May change |
+|---|---|---|---|
+| Plan | Product analyst | Writes the brief, the tasks and each task's acceptance criteria; asks you what only you can decide | the brief only |
+| Plan | Architect | Decides the approach: files, data, what could break | nothing |
+| Plan | UI and UX designer | Screens, states, wording, keyboard and contrast | nothing |
+| Build | Developer | Writes the code for one task at a time | project files, not `.env` |
+| Check | Tester | Writes and runs tests against the task's criteria | test files |
+| Check | Code reviewer | Checks the change against the criteria and the design: nothing missing, nothing extra | nothing |
+| Check | Security reviewer | Secrets, input checks, access rules, risky packages | nothing |
+| Ship | Docs writer | README, setup, docs pages, changelog | documentation |
+| Ship | Deployment | Build, CI, release notes; commits, you push | build and CI files |
+
+1. The Lead shows its pick, with one line of reason per agent, and the tasks. Add or remove one, then press Start.
+2. The **project brief** (`.codeville/brief.md`, kept in git) says what the product is, who it is for and every decision
+   you made. Every agent reads it first. Only you (on the Team page) and the Product analyst can change it.
+3. When an agent needs a decision only you can make, the run stops with **Waiting for you: questions**. Your answers
+   go into the brief's Decisions, so they hold for this run and every later one. Leave one empty to let the team decide.
+4. When the Architect is called, its design waits for your approval before anyone changes a file (a setting on the
    Team page turns this off).
-3. The picked agents work one after another. Each one's last reply is a handoff note for the next, saved in
-   `.codeville/team/<run>/` inside the project (kept out of git).
-4. If the Tester's tests fail, the Developer is sent back, at most twice. When the tests cannot run at all (a missing
-   package, for example), nobody is sent back: the run ends as **Done, not tested** and says what to install. A high
-   security finding waits for you.
-5. When Deployment was called, Codeville commits the files the team changed. You push.
+5. Planning runs once. Then each task is built, tested and reviewed on its own, task by task. A failed test or review
+   sends the Developer back, at most twice per task; a task still failing after that is marked as failing. When the
+   tests cannot run at all (a missing package, for example), nobody is sent back: the task ends as **not tested**.
+6. Security, the Docs writer and Deployment come last, once for the whole request. A high security finding waits for you.
+   When Deployment was called, Codeville commits the files the team changed. You push.
+7. Requests you send while the team works wait in a queue (up to five) and start one after another. You can take one
+   out of the queue. Stop ends the current run and leaves the queue waiting.
+
+Each agent's last reply is a handoff note for the next, saved in `.codeville/team/<run>/` inside the project (kept out
+of git), with a summary of the tasks, your answers and who did what.
 
 What Codeville enforces, whatever the agents are told (`backend/visualizer/team.py`):
 
-- Each agent is its own Claude Code run with its own tool list. The Lead, Architect, designer and Security reviewer
-  can only read. Nobody gets a shell.
+- Each agent is its own Claude Code run with its own tool list. The Lead, Architect, designer, Code reviewer and
+  Security reviewer can only read. Nobody gets a shell.
 - Before each agent works, Codeville takes a picture of the project, and afterwards puts back any file that agent may
-  not change: the Tester only test files, Deployment only build and CI files and their docs, nobody `.env` files.
+  not change: the Tester only test files, the Docs writer only documentation, Deployment only build and CI files and
+  their docs, nobody `.env` files, and nobody but the Product analyst the brief.
 - The Tester and Deployment can run only the project's own test and build commands, through the Codeville
   `run_check` tool, which no longer accepts a command line of its own.
 - Security always reviews a change that touches sign-in, payments, user input, uploaded files, secrets or packages:
@@ -280,8 +302,9 @@ What Codeville enforces, whatever the agents are told (`backend/visualizer/team.
   Developer). It cannot pull in testing or a release.
 
 With Team on, the Architect also reads the project once to write the project map, so every agent starts from the same
-picture. It changes no code. The **Team** page (people icon in the top bar) lists the agents, what each may do, and
-lets you switch one off, give it a model, or add instructions of your own. The team runs on Claude Code for now.
+picture. It changes no code. The **Team** page (people icon in the top bar) holds the project brief, lists the agents
+and what each may do, and lets you switch one off, give it a model, or add instructions of your own. The team runs on
+Claude Code for now.
 
 ## AI engines (your own account)
 

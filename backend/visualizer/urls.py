@@ -22,6 +22,8 @@ urlpatterns = [
     path("api/team/start", views.TeamStartView.as_view()),
     path("api/team/answer", views.TeamAnswerView.as_view()),
     path("api/team/stop", views.TeamStopView.as_view()),
+    path("api/team/brief", views.TeamBriefView.as_view()),
+    path("api/team/unqueue", views.TeamUnqueueView.as_view()),
     path("api/git/changes", views.GitChangesView.as_view()),
     path("api/git/stage", views.GitStageView.as_view()),
     path("api/git/commit", views.GitCommitView.as_view()),

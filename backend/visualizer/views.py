@@ -21,7 +21,8 @@ from . import agent, ai, connector, doctor, engines, gitops, projects, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
-    FolderSerializer, PushSerializer, RunSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
+    FolderSerializer, PushSerializer, RunSerializer, StageSerializer, TeamAnswerSerializer, TeamBriefSerializer, TeamStartSerializer,
+    TeamUnqueueSerializer,
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
@@ -493,10 +494,37 @@ class TeamAnswerView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         try:
-            run = team.Team(hub).answer(d["runId"], d["gate"], roles=d.get("roles"), approve=d["approve"], proceed=d["proceed"])
+            run = team.Team(hub).answer(d["runId"], d["gate"], roles=d.get("roles"), approve=d["approve"], proceed=d["proceed"], answers=d.get("answers"))
         except team.TeamProblem as err:
             return _team_error(err)
         return Response(run.public())
+
+
+class TeamBriefView(APIView):
+    """The project brief: what the owner wants and every decision they made. The whole team reads it first."""
+
+    def get(self, request):
+        s = FolderSerializer(data={"path": request.query_params.get("path", "")})
+        s.is_valid(raise_exception=True)
+        return Response({"path": team.BRIEF, "text": team.read_brief(s.validated_data["path"])})
+
+    def post(self, request):
+        s = TeamBriefSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response({"path": team.BRIEF, "text": team.write_brief(s.validated_data["path"], s.validated_data["text"])})
+
+
+class TeamUnqueueView(APIView):
+    """Takes a waiting request out of the team's queue."""
+
+    def post(self, request):
+        s = TeamUnqueueSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            run = team.Team(hub).unqueue(s.validated_data["id"])
+        except team.TeamProblem as err:
+            return _team_error(err)
+        return Response(run.public() if run else {})
 
 
 class TeamStopView(APIView):

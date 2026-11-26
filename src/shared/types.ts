@@ -135,9 +135,18 @@ export interface TeamStage {
   file: string;
   changed: string[];
   putBack: string[];
-  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[] };
+  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[]; questions?: string[] };
   outputId: string;
   added: string;
+  /** Which task this turn works on (0-based), when the work is split into tasks. */
+  task?: number | null;
+}
+
+/** One piece of a team run, built, tested and reviewed on its own. */
+export interface TeamTask {
+  title: string;
+  criteria: string[];
+  status: 'waiting' | 'working' | 'done' | 'untested' | 'failing';
 }
 
 /** A request worked on by the team: the Lead's pick, each agent's turn, and the result. */
@@ -145,7 +154,7 @@ export interface TeamRun {
   id: string;
   root: string;
   request: string;
-  state: 'picking' | 'pick' | 'running' | 'design' | 'security' | 'done' | 'stopped' | 'failed';
+  state: 'picking' | 'pick' | 'running' | 'questions' | 'design' | 'security' | 'done' | 'stopped' | 'failed';
   pick: { role: string; why: string; locked: boolean }[];
   tasks: string[];
   plan: string;
@@ -159,4 +168,11 @@ export interface TeamRun {
   started: number;
   /** The tests could not be run at all, so the work is done but not checked. */
   untested?: boolean;
+  /** The tasks the work is split into. */
+  work?: TeamTask[];
+  /** Questions waiting for the owner, and the answers given in this run. */
+  questions?: { from: string; q: string }[];
+  answers?: { from: string; q: string; a: string }[];
+  /** Requests waiting for the team, oldest first. */
+  queue?: { id: string; request: string }[];
 }

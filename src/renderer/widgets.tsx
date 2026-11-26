@@ -429,7 +429,7 @@ export function ChatWidget(): JSX.Element {
                 <Ico name="stop" />
               </button>
             ) : (
-              <button className="send" onClick={() => void go()} disabled={!root || !text.trim() || (teamOn && teamBusy)} title={teamOn && teamBusy ? 'The team is working. Wait for it, or press Stop on the run.' : 'Send (Enter)'} aria-label="Send">
+              <button className="send" onClick={() => void go()} disabled={!root || !text.trim()} title={teamOn && teamBusy ? "Add to the team's queue (Enter). It starts when the current run ends." : 'Send (Enter)'} aria-label={teamOn && teamBusy ? "Add to the team's queue" : 'Send'}>
                 <Ico name="send" />
               </button>
             )}

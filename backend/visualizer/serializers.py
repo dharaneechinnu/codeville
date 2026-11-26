@@ -112,7 +112,17 @@ class TeamStartSerializer(FolderSerializer):
 
 class TeamAnswerSerializer(serializers.Serializer):
     runId = serializers.CharField(max_length=80)
-    gate = serializers.ChoiceField(choices=["pick", "design", "security"])
+    gate = serializers.ChoiceField(choices=["pick", "questions", "design", "security"])
     roles = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=10)
     approve = serializers.BooleanField(required=False, default=False)
     proceed = serializers.BooleanField(required=False, default=False)
+    # The owner's answers, in the order the questions were asked. An empty answer means: decide for me.
+    answers = serializers.ListField(child=serializers.CharField(max_length=2000, allow_blank=True), required=False, max_length=10)
+
+
+class TeamBriefSerializer(FolderSerializer):
+    text = serializers.CharField(max_length=20_000, allow_blank=True, trim_whitespace=False)
+
+
+class TeamUnqueueSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=80)

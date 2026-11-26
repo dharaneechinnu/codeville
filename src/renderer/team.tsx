@@ -1,7 +1,7 @@
-/** The development team: a Lead that is always on, and six specialists it calls only when a request needs them.
+/** The development team: a Lead that is always on, and nine specialists it calls only when a request needs them.
  * This file holds the Team page (who is on the team and what each may do) and the run card the Chat shows. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { TeamRun, TeamStage } from '../shared/types.js';
+import type { TeamRun, TeamStage, TeamTask } from '../shared/types.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
@@ -36,7 +36,7 @@ const problemOf = (e: unknown): Problem => {
   return p ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' };
 };
 
-export const SPECIALISTS = ['architect', 'ux', 'developer', 'tester', 'security', 'deployment'];
+export const SPECIALISTS = ['analyst', 'architect', 'ux', 'developer', 'tester', 'reviewer', 'security', 'docs', 'deployment'];
 
 /** Opens the Team page (App listens for this). */
 export function openTeam(): void {
@@ -74,6 +74,7 @@ const STATE_LABEL: Record<TeamRun['state'], string> = {
   picking: 'The Lead is reading your request',
   pick: 'Waiting for you: agree the team',
   running: 'Working',
+  questions: 'Waiting for you: questions',
   design: 'Waiting for you: approve the design',
   security: 'Waiting for you: a serious security finding',
   done: 'Done',
@@ -90,7 +91,16 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Problem | null>(null);
   const [chosen, setChosen] = useState<string[] | null>(null);
-  useEffect(() => setChosen(null), [run.id, run.state]);
+  const [replies, setReplies] = useState<string[]>([]);
+  useEffect(() => {
+    setChosen(null);
+    setReplies([]);
+  }, [run.id, run.state]);
+  const work = run.work ?? [];
+  const queue = run.queue ?? [];
+  const unqueue = async (id: string): Promise<void> => {
+    await api('/api/team/unqueue', { id }).catch((e: unknown) => setErr(problemOf(e)));
+  };
 
   const roleOf = (id: string): TeamRole | undefined => info?.roles.find((r) => r.id === id);
   const answer = async (body: Record<string, unknown>): Promise<void> => {
@@ -142,10 +152,41 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
           {run.stages.map((s, i) => (
             <li key={i} className={`st-${s.status}`} style={{ ['--c' as string]: s.color }} title={s.added || s.why}>
               <i aria-hidden="true">{STATUS_MARK[s.status]}</i>
+              {typeof s.task === 'number' && work.length > 1 && <span className="trtaskno">T{s.task + 1}</span>}
               {s.label}
             </li>
           ))}
         </ol>
+      )}
+
+      {work.length > 1 || work.some((t) => t.criteria.length) ? <TaskList work={work} /> : null}
+
+      {run.state === 'questions' && (run.questions ?? []).length > 0 && (
+        <form
+          className="trgate ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void answer({ gate: 'questions', answers: (run.questions ?? []).map((_, k) => replies[k] ?? '') });
+          }}
+        >
+          <p><b>The team needs your decision.</b> You own this project, so it asks instead of guessing. Your answers are saved in the project brief.</p>
+          {(run.questions ?? []).map((q, k) => (
+            <label key={k} className="trq">
+              <span><i>{q.from}</i>{q.q}</span>
+              <textarea
+                id={`team-answer-${k}`}
+                rows={2}
+                value={replies[k] ?? ''}
+                placeholder="Your answer. Leave it empty to let the team decide."
+                onChange={(e) => setReplies((old) => Object.assign([...old], { [k]: e.target.value }))}
+              />
+            </label>
+          ))}
+          <div className="mbtn">
+            <button type="submit" className="big" disabled={busy}>Send answers</button>
+            <button type="button" className="btn sm" disabled={busy} onClick={() => void stop()}>Stop</button>
+          </div>
+        </form>
       )}
 
       {run.state === 'pick' && (
@@ -214,6 +255,21 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
         </div>
       )}
 
+      {queue.length > 0 && (
+        <div className="trqueue">
+          <span className="trlabel">Next up · {queue.length} waiting</span>
+          <ol>
+            {queue.map((q) => (
+              <li key={q.id}>
+                <span>{q.request}</span>
+                <button className="lnk" onClick={() => void unqueue(q.id)} aria-label={`Remove from the queue: ${q.request}`}>Remove</button>
+              </li>
+            ))}
+          </ol>
+          {run.state === 'stopped' && <p className="small mut">The team was stopped, so the queue waits. Send a new request to start again.</p>}
+        </div>
+      )}
+
       {ended && (
         <div className="trend">
           {run.problem && (
@@ -251,9 +307,85 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
   );
 }
 
+const TASK_MARK: Record<TeamTask['status'], string> = { waiting: '·', working: '…', done: '✓', untested: '?', failing: '✕' };
+const TASK_LABEL: Record<TeamTask['status'], string> = { waiting: 'waiting', working: 'working', done: 'done', untested: 'not tested', failing: 'still failing a check' };
+
+/** The tasks the work is split into, each with its acceptance criteria and where it stands. */
+function TaskList({ work }: { work: TeamTask[] }): JSX.Element {
+  return (
+    <ol className="trtasks" aria-label="Tasks">
+      {work.map((t, k) => (
+        <li key={k} className={`tk-${t.status}`}>
+          <details open={t.status === 'working' || t.status === 'failing'}>
+            <summary>
+              <i aria-hidden="true">{TASK_MARK[t.status]}</i>
+              <span className="tt">{t.title}</span>
+              <span className="ts">{TASK_LABEL[t.status]}</span>
+            </summary>
+            {t.criteria.length > 0 ? (
+              <ul>{t.criteria.map((c, n) => <li key={n}>{c}</li>)}</ul>
+            ) : (
+              <p className="small mut">No criteria written: the request is the check.</p>
+            )}
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The project brief: what the owner wants and every decision they made. The whole team reads it first. */
+function BriefEditor({ root }: { root: string }): JSX.Element {
+  const [text, setText] = useState<string | null>(null);
+  const [saved, setSaved] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!root) return;
+    void api<{ text: string }>(`/api/team/brief?path=${encodeURIComponent(root)}`)
+      .then((r) => {
+        setText(r.text);
+        setSaved(r.text);
+      })
+      .catch(() => setText(''));
+  }, [root]);
+  if (!root) return <p className="mut">Open a project to write its brief.</p>;
+  if (text === null) return <p className="mut">Loading the brief…</p>;
+  return (
+    <form
+      className="brief"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void api<{ text: string }>('/api/team/brief', { path: root, text })
+          .then((r) => {
+            setSaved(r.text);
+            setMsg('Saved. The team reads it at the start of every turn.');
+          })
+          .catch((err: unknown) => setMsg(problemOf(err).what));
+      }}
+    >
+      <textarea
+        id="team-brief"
+        rows={12}
+        value={text}
+        spellCheck
+        placeholder={'# Project brief\n\n## Product\nWhat it is and who it is for.\n\n## Goals\n\n## Out of scope\n\n## Decisions'}
+        onChange={(e) => {
+          setText(e.target.value);
+          setMsg('');
+        }}
+      />
+      <div className="aiprovacts">
+        <span className="small mut">{msg || `Saved in the project as .codeville/brief.md, so it goes into git with your code.`}</span>
+        <button type="submit" className="btn sm" disabled={text === saved}>Save the brief</button>
+      </div>
+    </form>
+  );
+}
+
 /** The Team page: who is on the team, what each may do, and this computer's settings for them. */
 export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   const { info, run, save } = useTeam();
+  const { root } = useCv();
   const link = useAgentLink();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const act = async (body: Record<string, unknown>, text: string): Promise<void> => {
@@ -277,8 +409,9 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
       </header>
       <div className="pagebody">
         <p className="pagelead">
-          The <b>Lead</b> is always on. For each request it picks the smallest team that can do the job and shows you its pick before anyone
-          starts. A typo fix uses one agent; a new sign-in feature may use five. Turn on <b>Team</b> in the Chat to use it.
+          You own the project; the team works for you. The <b>Lead</b> is always on: for each request it picks the smallest team that can
+          do the job, splits the work into tasks and shows you its pick before anyone starts. When a decision is yours to make, the team
+          stops and asks. Turn on <b>Team</b> in the Chat to use it; requests you send while it works wait in a queue.
         </p>
         {!info && <p className="mut">Loading the team…</p>}
         {info && (
@@ -287,6 +420,9 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
               <input id="team-approve-design" type="checkbox" checked={info.approveDesign} onChange={(e) => void act({ approveDesign: e.target.checked }, e.target.checked ? 'You will approve each design before code is written.' : 'The team will build without waiting for design approval.')} />
               <span><b>Approve the design before code is written.</b> When the Architect is called, the team waits for you before anyone changes a file.</span>
             </label>
+            <h2>Project brief</h2>
+            <p className="mut small">What the product is, who it is for, and every decision you made. Every agent reads it first. Only you and the Product analyst can change it; the team adds your answers to its Decisions.</p>
+            <BriefEditor root={root} />
             <h2>The team</h2>
             <div className="teamgrid">
               {info.roles.map((r) => (
@@ -295,11 +431,12 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
             </div>
             <h2>Rules Codeville enforces</h2>
             <ul className="pagenotes">
-              <li>Each agent is started with its own tool list. The Lead, Architect, UI and UX designer and Security reviewer cannot change files at all.</li>
+              <li>Each agent is started with its own tool list. The Lead, Architect, UI and UX designer, Code reviewer and Security reviewer cannot change files at all.</li>
+              <li>Only you and the Product analyst can change the project brief. The Docs writer can change documentation only.</li>
               <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, nobody .env files.</li>
               <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands.</li>
               <li>Security always reviews changes that touch sign-in, payments, user input, uploaded files, secrets or packages, even when it is switched off here.</li>
-              <li>Failed tests send the Developer back at most twice. Deployment commits the team's files; you push.</li>
+              <li>When the work is split into tasks, each task is built, tested and reviewed on its own. A failed test or review sends the Developer back at most twice per task. Deployment commits the team's files; you push.</li>
             </ul>
             {run && (
               <>
