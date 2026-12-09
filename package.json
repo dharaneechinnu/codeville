@@ -19,9 +19,11 @@
     "prepare:python": "node scripts/prepare-python.mjs",
     "dist:dir": "npm run build && npm run prepare:python && electron-builder --win --dir",
     "prepare:gestures": "node scripts/prepare-gestures.mjs",
-    "test:gestures": "node scripts/test-gestures.mjs"
+    "test:gestures": "node scripts/test-gestures.mjs",
+    "server": "cd backend && python serve.py"
   },
   "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
     "@mediapipe/tasks-vision": "^0.10.21",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

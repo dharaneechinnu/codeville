@@ -1,41 +1,72 @@
-"""Starts the Codeville backend on this computer only. The Windows app runs this; so can you."""
+"""Codeville Server: the backend as an app of its own.
+
+    python serve.py                 start the server (same as: python serve.py start)
+    python serve.py status          is it running, where, and where its settings live
+    python serve.py config          show the settings
+    python serve.py config --port 4400 --remote on --host 0.0.0.0 --name "Build box"
+    python serve.py token --new     make a new token (clients must use the new one)
+
+The desktop app starts it for you, or connects to one that is already running here or on another computer.
+Open http://127.0.0.1:<port>/ in a browser for the settings page.
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import socket
 import sys
+import urllib.request
 
 # The Python that ships with the installer does not add this script's folder to its path. Do it here.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import django  # noqa: E402
 
+VERSION = "0.2.0"
 
-def free_port(start: int) -> int:
+
+def _can_bind(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def free_port(start: int, hosts: list[str] | str = "127.0.0.1") -> int:
+    """The first port from `start` that is free on every one of the hosts."""
+    hosts = [hosts] if isinstance(hosts, str) else hosts
     for port in range(start, start + 20):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
-            try:
-                s.bind(("127.0.0.1", port))
-                return port
-            except OSError:
-                continue
+        if all(_can_bind(h, port) for h in hosts):
+            return port
     raise SystemExit(f"No free port between {start} and {start + 19}")
 
 
-def main() -> None:
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cv_backend.settings")
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int)
-    args = parser.parse_args()
+def _health(port: int) -> dict | None:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1.5) as r:
+            return json.loads(r.read().decode("utf8"))
+    except Exception:  # noqa: BLE001 - not running
+        return None
 
-    from visualizer.config import config_dir, config_path, load_config, save_config
+
+def start(port_arg: int | None) -> None:
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cv_backend.settings")
+    from visualizer.config import apply_next, config_dir, config_path, listen_on, load_config, save_config
 
     # The database lives in this folder, and migrate runs before anything else would create it.
     os.makedirs(config_dir(), exist_ok=True)
+    cfg = load_config()
+    if _health(cfg["port"]):
+        print(f"Codeville Server is already running on port {cfg['port']}.", flush=True)
+        return
 
+    # a port, host or remote setting saved while the server ran applies now
+    cfg = apply_next(cfg)
     django.setup()
     from django.core.management import call_command
 
@@ -43,18 +74,93 @@ def main() -> None:
     from visualizer.hub import hub
 
     hub.load_from_db()
-    cfg = load_config()
-    wanted = args.port or cfg["port"]
-    port = free_port(wanted)
+    hosts = listen_on(cfg)
+    wanted = port_arg or cfg["port"]
+    port = free_port(wanted, hosts)
     if port != cfg["port"]:
         save_config({**cfg, "port": port})
 
     from cv_backend.wsgi import application
     from waitress import serve
 
-    print(f"Codeville backend: http://127.0.0.1:{port}", flush=True)
+    print(f"Codeville Server {VERSION}: http://127.0.0.1:{port}", flush=True)
+    if cfg["allowRemote"]:
+        print(f"Remote access is ON: listening on {', '.join(hosts)} port {port}. Every call needs the token.", flush=True)
+    print(f"Settings page: http://127.0.0.1:{port}/", flush=True)
     print(f"Config (port and token): {config_path()}", flush=True)
-    serve(application, host="127.0.0.1", port=port, threads=32, ident="code-visualizer")
+    serve(application, listen=" ".join(f"{h}:{port}" for h in hosts), threads=32, ident="codeville-server")
+
+
+def status() -> int:
+    from visualizer.config import config_path, load_config
+
+    cfg = load_config()
+    h = _health(cfg["port"])
+    print(f"Codeville Server: {'running' if h else 'stopped'}")
+    print(f"  port         {cfg['port']}")
+    print(f"  remote       {'on, ' + cfg['host'] if cfg['allowRemote'] else 'off (this computer only)'}")
+    print(f"  name         {cfg['name']}")
+    if cfg.get("next"):
+        print(f"  next start   {json.dumps(cfg['next'])}")
+    print(f"  config       {config_path()}")
+    if h:
+        print(f"  version      {h.get('version', '?')}")
+        print(f"  settings     http://127.0.0.1:{cfg['port']}/")
+    return 0 if h else 1
+
+
+def show_config(args) -> int:
+    from visualizer.config import config_path, load_config, update_config
+
+    onoff = {"on": True, "off": False, None: None}
+    try:
+        cfg = load_config()
+        if any(v is not None for v in (args.port, args.host, args.remote, args.name)):
+            cfg = update_config(port=args.port, host=args.host, allow_remote=onoff[args.remote], name=args.name)
+            print("Saved. Restart the server for port, host and remote access to take effect.")
+    except ValueError as e:
+        print(f"Not saved: {e}", file=sys.stderr)
+        return 2
+    shown = {**cfg, "token": cfg["token"][:4] + "…" + cfg["token"][-4:]}
+    print(json.dumps(shown, indent=2))
+    print(f"File: {config_path()}")
+    return 0
+
+
+def token(args) -> int:
+    from visualizer.config import load_config, update_config
+
+    cfg = update_config(new_token=True) if args.new else load_config()
+    print(cfg["token"])
+    if args.new:
+        print("New token saved. The old token stopped working now: give clients the new one.", file=sys.stderr)
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="codeville-server", description="Codeville Server: the backend of the Codeville app.")
+    parser.add_argument("--port", type=int, help="start on this port (start only)")
+    sub = parser.add_subparsers(dest="cmd")
+    p_start = sub.add_parser("start", help="start the server")
+    p_start.add_argument("--port", type=int, dest="start_port")
+    sub.add_parser("status", help="is it running, and where")
+    p_cfg = sub.add_parser("config", help="show or change the settings")
+    p_cfg.add_argument("--port", type=int, dest="port")
+    p_cfg.add_argument("--host")
+    p_cfg.add_argument("--remote", choices=["on", "off"])
+    p_cfg.add_argument("--name")
+    p_tok = sub.add_parser("token", help="print the token, or make a new one")
+    p_tok.add_argument("--new", action="store_true")
+    args = parser.parse_args()
+
+    if args.cmd in (None, "start"):
+        start(getattr(args, "start_port", None) or args.port)
+        return 0
+    if args.cmd == "status":
+        return status()
+    if args.cmd == "config":
+        return show_config(args)
+    return token(args)
 
 
 if __name__ == "__main__":

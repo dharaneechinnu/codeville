@@ -3,7 +3,11 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("", views.ServerPageView.as_view()),
     path("health", views.HealthView.as_view()),
+    path("api/server", views.ServerView.as_view()),
+    path("api/ai/models", views.AIModelsView.as_view()),
+    path("api/ai/local", views.AILocalView.as_view()),
     path("events", views.EventsView.as_view()),
     path("hook/claude-code", views.HookClaudeView.as_view()),
     path("stream", views.StreamView.as_view()),

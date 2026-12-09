@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
+import platform
 import queue
+import sys
+import time
 from pathlib import Path
 
 from django.http import StreamingHttpResponse
@@ -12,6 +16,7 @@ from rest_framework.views import APIView
 
 from . import state
 from .claude_hooks import from_claude_hook
+from .config import bind_host, config_path, effective, load_config, update_config
 from .events import parse_new_event
 from .git import NotARepo, git_status
 from .hub import hub
@@ -27,12 +32,30 @@ from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
 
 
+STARTED = time.time()
+VERSION = "0.2.0"
+
+
+def server_info() -> dict:
+    # port, host and allowRemote as saved (what the form shows); "listening" is where this process really is
+    cfg = load_config()
+    nxt = effective(cfg)
+    return {
+        "name": cfg["name"], "version": VERSION, "port": nxt["port"], "host": nxt["host"], "allowRemote": nxt["allowRemote"],
+        "bindHost": bind_host(nxt), "restartNeeded": bool(cfg.get("next")), "configPath": str(config_path()), "uptime": int(time.time() - STARTED), "pid": os.getpid(),
+        "python": sys.version.split()[0], "platform": platform.system(), "listening": {"port": cfg["port"], "host": bind_host(cfg)},
+        "tokenHint": cfg["token"][:4] + "…" + cfg["token"][-4:],
+    }
+
+
+
+
 class HealthView(APIView):
     authentication_classes: list = []
     permission_classes: list = []
 
     def get(self, request):
-        return Response({"ok": True, "version": "0.1.0", "events": hub.size})
+        return Response({"ok": True, "app": "codeville-server", "version": VERSION, "events": hub.size, "name": load_config()["name"]})
 
 
 class EventsView(APIView):
@@ -252,6 +275,67 @@ class AITestView(APIView):
             return _ai_error(err)
         finally:
             engines.forget()  # a test is the real answer to "is it signed in", so the next status is asked afresh
+
+
+class AIModelsView(APIView):
+    """The models a provider offers, asked from the provider itself (local servers, OpenRouter, Groq and so on)."""
+
+    def get(self, request):
+        try:
+            return Response(ai.list_models(request.query_params.get("provider", "")))
+        except ai.AIProblem as err:
+            return _ai_error(err)
+
+
+class AILocalView(APIView):
+    """Which local model servers (Ollama, LM Studio, llama.cpp, vLLM) are running, with their models."""
+
+    def get(self, request):
+        return Response({"servers": ai.detect_local()})
+
+
+class ServerView(APIView):
+    """Codeville Server's own settings. Port, host and remote access apply when the server starts again."""
+
+    def get(self, request):
+        return Response(server_info())
+
+    def post(self, request):
+        d = request.data
+        port = d.get("port")
+        try:
+            update_config(
+                port=int(port) if port not in (None, "") else None,
+                host=d.get("host") if d.get("host") not in (None, "") else None,
+                allow_remote=d.get("allowRemote") if isinstance(d.get("allowRemote"), bool) else None,
+                name=d.get("name"),
+                new_token=d.get("newToken") is True,
+            )
+        except (ValueError, TypeError) as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        info = server_info()
+        if d.get("newToken") is True:
+            # The new token works now and the old one no longer does. The caller proved it held the old one,
+            # so it gets the new one back and can carry on.
+            info["token"] = load_config()["token"]
+        return Response(info)
+
+
+class ServerPageView(APIView):
+    """The settings page of Codeville Server, opened in a browser at the server's address. The page itself holds no
+    secret: it asks for the token and uses the same API as the desktop app."""
+
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def get(self, request):
+        from django.http import HttpResponse
+
+        html = (Path(__file__).parent / "server_page.html").read_text(encoding="utf8")
+        r = HttpResponse(html, content_type="text/html; charset=utf-8")
+        r["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:"
+        r["X-Frame-Options"] = "DENY"
+        return r
 
 
 class AIEditView(APIView):

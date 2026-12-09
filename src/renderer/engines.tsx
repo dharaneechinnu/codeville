@@ -144,7 +144,7 @@ export function EnginesPage({ onBack }: { onBack: () => void }): JSX.Element {
   );
 }
 
-function EngineRow({ e, model: saved, active, save, reload }: { e: Engine; model: string; active: boolean; save: (b: Record<string, unknown>) => Promise<unknown>; reload: (refresh?: boolean) => Promise<void> }): JSX.Element {
+export function EngineRow({ e, model: saved, active, save, reload }: { e: Engine; model: string; active: boolean; save: (b: Record<string, unknown>) => Promise<unknown>; reload: (refresh?: boolean) => Promise<void> }): JSX.Element {
   const [model, setModel] = useState(saved);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState('');

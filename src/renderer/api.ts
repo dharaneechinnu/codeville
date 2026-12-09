@@ -5,6 +5,10 @@ export interface CvBridge {
   baseUrl: string;
   token: string;
   pluginPath?: string;
+  serverMode?: 'local' | 'remote';
+  serverNote?: string;
+  getServer?: () => Promise<{ mode: 'local' | 'remote'; url: string; hasToken: boolean; configPath: string }>;
+  setServer?: (choice: { mode: 'local' | 'remote'; url?: string; token?: string }) => Promise<{ ok: boolean; error?: string }>;
   pickFolder?: () => Promise<string | null>;
   openFile?: (root: string, rel: string) => Promise<boolean>;
 }

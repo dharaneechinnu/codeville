@@ -6,6 +6,10 @@ contextBridge.exposeInMainWorld('cv', {
   baseUrl: arg('cv-base'),
   token: arg('cv-token'),
   pluginPath: arg('cv-plugin'),
+  serverMode: arg('cv-mode') || 'local',
+  serverNote: decodeURIComponent(arg('cv-note')),
+  getServer: (): Promise<unknown> => ipcRenderer.invoke('server-get'),
+  setServer: (choice: unknown): Promise<unknown> => ipcRenderer.invoke('server-set', choice),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('pick-folder'),
   openFile: (root: string, rel: string): Promise<boolean> => ipcRenderer.invoke('open-file', root, rel),
 });

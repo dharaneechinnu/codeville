@@ -39,13 +39,13 @@ export class TestStage {
 
   constructor(private host: HTMLElement) {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor('#0a0c16');
+    this.renderer.setClearColor('#0D1226');
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
     this.labels.className = 'cv-labels';
     host.appendChild(this.labels);
 
-    this.scene.fog = new THREE.Fog('#0a0c16', 25, 70);
+    this.scene.fog = new THREE.Fog('#0D1226', 25, 70);
     this.scene.add(new THREE.HemisphereLight('#bcd0ff', '#1b1330', 1.1));
     const sun = new THREE.DirectionalLight('#ffffff', 1.5);
     sun.position.set(10, 20, 10);

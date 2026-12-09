@@ -2,7 +2,8 @@
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Analysis, Connection, Feature, FileLink, Layer, LinkKind } from '../shared/types.js';
 import type { CvEvent } from '../shared/events.js';
-import { dress, floorMaterials, houseTrim, roofPiece, styleFor, type BuildingStyle } from './buildings.js';
+import { dress, facadeFor, floorMaterials, houseTrim, roofPiece, storeyMaterials, styleFor, type BuildingStyle } from './buildings.js';
+import { City, CURB, ROAD, SKY_HORIZON, type Rect } from './city.js';
 
 /** Every block is colored by the layer its file belongs to, so one building shows how a feature is built. */
 export const LAYER_COLOR: Record<Layer, string> = { frontend: '#19c6e6', backend: '#ff9f43', database: '#8a5cff', tests: '#5be37a' };
@@ -57,7 +58,6 @@ export const ROLE_NAME: Record<Role, string> = { door: 'Door', window: 'Window',
 const HOUSE_W = 3.4;
 const HOUSE_D = 2.8;
 const WINDOW_X = [-1.25, -0.45, 0.45, 1.25];
-const SHELL = '#7f869e'; // a storey that is no file: it only carries windows
 const ENTRY_FRONT = /(page|screen|index|home|app|main|list|login|view)/i;
 const ENTRY_BACK = /(route|url|view|api|controller|handler|main|index|server)/i;
 
@@ -138,7 +138,9 @@ export class Town {
   private wires: Wire[] = [];
   private wireGroup = new THREE.Group();
   private tip: HTMLDivElement;
-  private flowDots: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; phase: number }[] = [];
+  private city: City | null = null;
+  private holoGrid: THREE.GridHelper | null = null;
+  private sun: THREE.DirectionalLight;
   private center = new THREE.Vector3();
   private extent = 16;
   private wide = false;
@@ -152,7 +154,11 @@ export class Town {
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor('#0a0c16');
+    this.renderer.setClearColor('#0D1226');
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
 
@@ -160,12 +166,16 @@ export class Town {
     this.labels.className = 'cv-labels';
     host.appendChild(this.labels);
 
-    this.fog = new THREE.Fog('#0a0c16', 60, 160);
+    // dusk: a cool sky, a warm low sun that casts shadows, and the far ground fading into the horizon
+    this.fog = new THREE.Fog(SKY_HORIZON, 60, 220);
     this.scene.fog = this.fog;
-    this.scene.add(new THREE.HemisphereLight('#bcd0ff', '#1b1330', 1.1));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.6);
-    sun.position.set(18, 30, 12);
-    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight('#a9bcff', '#3a2e2a', 1.25));
+    this.sun = new THREE.DirectionalLight('#ffd3a1', 2.6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(this.sun, this.sun.target);
     this.scene.add(this.linkGroup);
     this.scene.add(this.wireGroup);
     this.tip = document.createElement('div');
@@ -219,6 +229,11 @@ export class Town {
     this.hovered = null;
     this.tip.style.display = 'none';
     for (const child of [...this.scene.children]) if (child.userData.ground) this.scene.remove(child);
+    if (this.city) {
+      this.scene.remove(this.city.group, this.city.flow);
+      this.city.dispose();
+      this.city = null;
+    }
 
     this.style = styleFor(a?.flow);
     this.notes = a?.notes ?? {};
@@ -233,7 +248,6 @@ export class Town {
       });
     }
     const app = all.filter((f) => f.kind !== 'database').sort((x, y) => (stepOf.get(x.id) ?? 99) - (stepOf.get(y.id) ?? 99));
-    this.flowDots = [];
     const db = all.find((f) => f.kind === 'database');
     const services = (a?.stack.services ?? []).slice(0, 8);
     // The steps of the flow stand side by side on one street, in order; everything else sits in the rows behind it.
@@ -248,15 +262,6 @@ export class Town {
     this.extent = Math.max(w, d) + 8;
     this.wide = w > d * 1.6;
 
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), new THREE.MeshStandardMaterial({ color: '#1a1b45', roughness: 1 }));
-    ground.position.set(xC, -0.5, (zMin + zMax) / 2);
-    ground.userData.ground = true;
-    this.scene.add(ground);
-    const grid = new THREE.GridHelper(Math.max(w, d), Math.round(Math.max(w, d) / 2.2), '#2d3361', '#222750');
-    grid.position.set(ground.position.x, 0.01, ground.position.z);
-    grid.userData.ground = true;
-    this.scene.add(grid);
-
     /** Makes one district and puts a separate building in it for each of the given layers. */
     const makeDistrict = (f: Feature, x: number, z: number, layers: Layer[], width: number, extra = '', service = false): void => {
       const group = new THREE.Group();
@@ -264,17 +269,20 @@ export class Town {
       const n = stepOf.get(f.id);
       const dist: District = { id: f.id, name: f.name, x, z, group, label: this.makeLabel(n ? `${n} · ${f.name}` : f.name, n ? `${extra} step` : extra), buildings: [] };
       const step = service ? 0 : Math.max(BUILDING_STEP, width + 0.9);
+      // a paved plaza on the lawn
       const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(service ? 3 : layers.length * step + 0.6, 0.18, service ? 3 : width + 1.8),
-        new THREE.MeshStandardMaterial({ color: '#262c5e', roughness: 1 }),
+        new THREE.BoxGeometry(service ? 3 : layers.length * step + 0.6, 0.06, service ? 3 : width + 1.2),
+        new THREE.MeshStandardMaterial({ color: service ? '#a9aebb' : '#b7bcc8', roughness: 0.95 }),
       );
-      pad.position.y = 0.09;
+      pad.position.y = CURB + 0.03;
+      pad.receiveShadow = true;
+      pad.userData.pad = true;
       group.add(pad);
       layers.forEach((layer, k) => {
         const files = f.files.filter((file) => file.layer === layer);
         const bf: Feature = { ...f, id: `${f.id}:${layer}`, files };
         const bg = new THREE.Group();
-        bg.position.set((k - (layers.length - 1) / 2) * step, 0.18, 0);
+        bg.position.set((k - (layers.length - 1) / 2) * step, CURB + 0.02, 0);
         const b: Building = {
           feature: bf, layer, district: dist, group: bg, floors: [], color: new THREE.Color(service ? SERVICE_COLOR : LAYER_COLOR[layer]), width, service,
           fh: service ? 0.9 : Math.min(0.92, Math.max(0.3, 8 / Math.max(1, Math.min(files.length, MAX_FLOORS)))),
@@ -309,22 +317,56 @@ export class Town {
       makeDistrict(fake, xC + (i - (services.length - 1) / 2) * SERVICE_GAP, zMax, ['backend'], 1.8, 'svc', true);
     });
 
-    // The flow road: a lit strip on the ground from each step's district to the next, with a dot moving along it.
-    const stops = this.districts.filter((d) => stepOf.has(d.id)).sort((x, y) => stepOf.get(x.id)! - stepOf.get(y.id)!);
-    for (let i = 0; i + 1 < stops.length; i++) {
-      const from = new THREE.Vector3(stops[i]!.x, 0.04, stops[i]!.z + 2.6);
-      const to = new THREE.Vector3(stops[i + 1]!.x, 0.04, stops[i + 1]!.z + 2.6);
-      const len = from.distanceTo(to);
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.28), new THREE.MeshBasicMaterial({ color: '#19e6ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
-      road.rotation.x = -Math.PI / 2;
-      road.rotation.z = -Math.atan2(to.z - from.z, to.x - from.x);
-      road.position.copy(from).add(to).multiplyScalar(0.5);
-      road.userData.ground = true;
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-      dot.userData.ground = true;
-      this.scene.add(road, dot);
-      this.flowDots.push({ mesh: dot, from, to, phase: i * 0.17 });
+    // The city around the houses: streets between the blocks, a bus that drives the user flow from step to step.
+    const clear: Rect[] = [];
+    for (const dist of this.districts) {
+      if (dist.buildings.some((b) => b.house)) {
+        clear.push({ x0: dist.x - HOUSE_W / 2 - 0.9, x1: dist.x + HOUSE_W / 2 + 0.9, z0: dist.z - HOUSE_D / 2 - 0.8, z1: dist.z + HOUSE_D / 2 + 0.7 });
+        clear.push({ x0: dist.x - 0.7, x1: dist.x + 0.7, z0: dist.z, z1: dist.z + DISTRICT_Z / 2 - ROAD / 2 });
+      } else {
+        const r = dist.buildings[0]?.service ? 2 : 4.2;
+        clear.push({ x0: dist.x - r, x1: dist.x + r, z0: dist.z - r, z1: dist.z + r });
+      }
     }
+    const stops = this.districts.filter((d) => stepOf.has(d.id)).sort((x, y) => stepOf.get(x.id)! - stepOf.get(y.id)!);
+    const built = new Set(app.map((_, i) => `${i % cols},${Math.floor(i / cols)}`));
+    const xLo = Math.min(-DISTRICT_X / 2 - ROAD / 2 - 4, xC - w / 2 - 2);
+    const xHi = Math.max((cols - 0.5) * DISTRICT_X + ROAD / 2 + 4, xC + w / 2 + 2);
+    const zLo = db ? -DISTRICT_Z - 5 : -DISTRICT_Z / 2 - ROAD / 2 - 4;
+    const zHi = services.length ? zMax + 4 : (rows - 0.5) * DISTRICT_Z + ROAD / 2 + 4;
+    this.city = new City({
+      cols, rows, dx: DISTRICT_X, dz: DISTRICT_Z, built, xLo, xHi, zLo, zHi, clear,
+      // all steps stand in row 0, left to right, so the bus can drive them in order along the street in front
+      stops: stops.every((d) => d.z === 0) ? stops.map((d) => d.x + 1.9) : [],
+    });
+    this.scene.add(this.city.group, this.city.flow);
+    if (!this.holoGrid) {
+      this.holoGrid = new THREE.GridHelper(1, 1, '#2fd6ee', '#2fd6ee');
+      this.scene.add(this.holoGrid);
+    }
+    const span = Math.max(xHi - xLo, zHi - zLo);
+    // a GridHelper keeps its colours in its geometry, so the new one is made in the hologram colour too
+    const fresh = new THREE.GridHelper(span, Math.round(span / 2.2), '#2fd6ee', '#2fd6ee');
+    this.holoGrid.geometry.dispose();
+    this.holoGrid.geometry = fresh.geometry;
+    fresh.material.dispose();
+    this.holoGrid.position.set((xLo + xHi) / 2, 0.01, (zLo + zHi) / 2);
+
+    // the sun's shadows cover the whole town
+    const half = span / 2 + 6;
+    const cam = this.sun.shadow.camera;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
+    cam.near = 1;
+    cam.far = span * 2 + 120;
+    cam.updateProjectionMatrix();
+    this.sun.target.position.set((xLo + xHi) / 2, 0, (zLo + zHi) / 2);
+    this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(0.38, 0.62, 0.7).normalize().multiplyScalar(span + 40));
+    this.fog!.near = this.extent * 1.1;
+    this.fog!.far = this.extent * 4 + 90;
+    for (const dist of this.districts) this.castShadows(dist.group);
 
     this.center.set(xC, 3, (zMin + zMax) / 2);
     this.buildLinks(a?.connections ?? []);
@@ -340,11 +382,13 @@ export class Town {
 
   private applyHologram(): void {
     const on = this.holo;
-    this.renderer.setClearColor('#0a0c16', on ? 0 : 1);
+    this.renderer.setClearColor('#0D1226', on ? 0 : 1);
     this.scene.fog = on ? null : this.fog;
+    // the city is scenery: in hologram mode only the houses, the database, the services and the flow stay
+    if (this.city) this.city.group.visible = !on;
+    for (const d of this.districts) for (const o of d.group.children) if (o.userData.pad) o.visible = !on;
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      if (o.userData.ground) o.visible = !on || !(o.geometry instanceof THREE.BoxGeometry);
       if (o.userData.trim) {
         // Doors, roofs and chimneys turn to faint glass too, so the floors (the files) stay the thing you aim at.
         for (const m of this.mats(o)) {
@@ -369,7 +413,7 @@ export class Town {
       if (edges) edges.visible = on;
     });
     this.scene.traverse((o) => {
-      if (o instanceof THREE.GridHelper) (o.material as THREE.LineBasicMaterial).color.set(on ? '#2fd6ee' : '#2d3361');
+      if (o instanceof THREE.GridHelper) o.visible = on;
     });
   }
 
@@ -388,7 +432,7 @@ export class Town {
   }
 
   private anchor(b: Building): THREE.Vector3 {
-    return new THREE.Vector3(b.district.x + b.group.position.x, 0.18 + b.height + (b.roof || b.house ? 1.1 : 0.25), b.district.z + b.group.position.z);
+    return new THREE.Vector3(b.district.x + b.group.position.x, b.group.position.y + b.height + (b.roof || b.house ? 1.1 : 0.25), b.district.z + b.group.position.z);
   }
 
   /** One curved pipe between two buildings, with a small packet that travels along it. */
@@ -478,19 +522,36 @@ export class Town {
     // The ground storey has the door in the middle, so it holds two windows; every storey above holds four.
     const storey = slot < 2 ? 0 : 1 + Math.floor((slot - 2) / 4);
     const x = slot < 2 ? WINDOW_X[slot * 3]! : WINDOW_X[(slot - 2) % 4]!;
+    const h = b.fh * 0.56;
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.62, b.fh * 0.56, 0.12),
-      new THREE.MeshStandardMaterial({ color: '#7fe9ff', roughness: 0.25, metalness: 0.1, emissive: '#0f6f88' }),
+      new THREE.BoxGeometry(0.6, h, 0.1),
+      new THREE.MeshStandardMaterial({ color: '#8fe6f7', roughness: 0.15, metalness: 0.3, emissive: '#0f6f88' }),
     );
     mesh.position.set(x, storey * b.fh + b.fh * 0.54, HOUSE_D / 2 + 0.03);
+    // a white frame, a cross bar and a sill: plain structure around the glass, which is the file
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#eef0f6', roughness: 0.6 });
+    const bits: [number, number, number, number, number, number][] = [
+      [0.72, 0.06, 0.12, 0, h / 2 + 0.03, 0], [0.72, 0.06, 0.12, 0, -h / 2 - 0.03, 0], [0.06, h, 0.12, -0.33, 0, 0], [0.06, h, 0.12, 0.33, 0, 0],
+      [0.035, h, 0.12, 0, 0, 0.005], [0.82, 0.05, 0.2, 0, -h / 2 - 0.08, 0.04],
+    ];
+    for (const [bw, bh, bd, px, py, pz] of bits) {
+      const bit = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), frameMat);
+      bit.position.set(px, py, pz);
+      bit.userData.trim = true;
+      bit.castShadow = true;
+      mesh.add(bit);
+    }
     const part = this.addPart(b, mesh, path, 'window');
     part.base = '#0f6f88';
     return part;
   }
 
   private houseStorey(b: Building, i: number, path: string): Floor | null {
-    const color = new THREE.Color(path ? LAYER_COLOR.backend : SHELL).offsetHSL(0, 0, i % 2 ? 0.03 : -0.03);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(HOUSE_W, b.fh * 0.97, HOUSE_D), floorMaterials(this.style, color, HOUSE_W, true));
+    // Real walls in the house's own colour. A storey that is a file carries a band in the backend colour at its foot.
+    const color = b.color.clone().offsetHSL(0, 0, i % 2 ? 0.02 : -0.02);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(HOUSE_W, b.fh * 0.97, HOUSE_D), storeyMaterials(this.style, color, HOUSE_W, HOUSE_D, path ? LAYER_COLOR.backend : ''));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.position.y = i * b.fh + b.fh / 2;
     if (path) return this.addPart(b, mesh, path, 'floor');
     // A storey with no file behind it is plain structure: it cannot be picked.
@@ -517,9 +578,12 @@ export class Town {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     const dist: District = { id: f.id, name: f.name, x, z, group, label: this.makeLabel(label, extra), buildings: [] };
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(HOUSE_W + 2.2, 0.18, HOUSE_D + 2.6), new THREE.MeshStandardMaterial({ color: '#262c5e', roughness: 1 }));
-    pad.position.y = 0.09;
-    group.add(pad);
+    // a low plinth the house stands on, a step up from the lawn
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(HOUSE_W + 0.3, 0.08, HOUSE_D + 0.3), new THREE.MeshStandardMaterial({ color: '#6f7380', roughness: 0.95 }));
+    plinth.position.y = CURB + 0.04;
+    plinth.receiveShadow = true;
+    plinth.userData.pad = true;
+    group.add(plinth);
 
     const of = (layer: Layer): typeof f.files => f.files.filter((file) => file.layer === layer);
     const front = of('frontend'), back = of('backend').slice(0, MAX_FLOORS), tests = of('tests').slice(0, 12);
@@ -531,9 +595,9 @@ export class Town {
     const storeys = Math.max(1, floors.length, windows.length <= 2 ? 1 : 1 + Math.ceil((windows.length - 2) / 4));
 
     const bg = new THREE.Group();
-    bg.position.y = 0.18;
+    bg.position.y = CURB + 0.08;
     const b: Building = {
-      feature: { ...f, id: `${f.id}:house` }, layer: 'backend', district: dist, group: bg, floors: [], color: new THREE.Color(LAYER_COLOR.backend),
+      feature: { ...f, id: `${f.id}:house` }, layer: 'backend', district: dist, group: bg, floors: [], color: facadeFor(this.style, f.id),
       width: HOUSE_W, fh: Math.min(1.3, Math.max(0.55, 10 / storeys)), service: false, roof: null, height: 0,
       house: { storeys, windows: 0, tests: [] }, fire: this.makeFire(), failed: false, activeUntil: 0,
     };
@@ -622,6 +686,14 @@ export class Town {
     return floor;
   }
 
+  private castShadows(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.material instanceof THREE.MeshBasicMaterial) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
+  }
+
   /** Reacts to one event: edited files pulse (new files add a block), failures set a building on fire. */
   handleEvent(e: CvEvent): void {
     const now = performance.now();
@@ -636,6 +708,7 @@ export class Town {
         const floor = !b ? null : b.house ? this.growHouse(b, e.path, layerGuess(e.path)) : b.floors.length < MAX_FLOORS ? this.addFloor(b, e.path, true, layerGuess(e.path)) : null;
         if (floor) {
           floor.isNew = true;
+          if (b) this.castShadows(b.group);
           this.pulse(floor);
           if (this.holo) this.applyHologram();
         }
@@ -917,7 +990,7 @@ export class Town {
       });
     }
     for (const l of this.links) if (l.visible) l.packet.position.copy(l.curve.getPoint((now / 1700 + l.phase) % 1));
-    for (const d of this.flowDots) d.mesh.position.lerpVectors(d.from, d.to, (now / 1900 + d.phase) % 1).setY(0.25);
+    this.city?.update(now, this.camera.position);
     for (const w of this.wires) w.packet.position.copy(w.curve.getPoint((now / 1300 + w.phase) % 1));
     const rect = this.host.getBoundingClientRect();
     if (this.hovered) {

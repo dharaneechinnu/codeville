@@ -1,0 +1,37 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web (Electron desktop app for Windows, plus a static launch site in `site/`)
+
+## Users
+Two primary audiences, confirmed as equal:
+- **Vibe coders**: people who build by prompting a coding agent (Claude Code) and need to see and trust what it produced without reading every diff.
+- **Developers**: professionals who use an agent daily and want a fast picture of what changed, what broke and what to ship.
+
+Situation: a Windows desktop, an agent running in a project folder, a stream of edits arriving faster than they can be read.
+
+## Product Purpose
+Codeville is a desktop workspace that makes an agent's work visible. It draws the project as a 3D block town (district per feature, building per layer, block per file), streams every edit and tool call live, runs tests as a walk-through that stops at the failing step, and stages, commits and pushes from the same window. Success: the user always knows what changed, what broke and what to do next.
+
+## Positioning
+Not an editor and not an agent: a visual layer beside the agent. The block town, the test "shopper" walk-through and plain-language failure messages are the distinctive mechanisms.
+
+## Capabilities
+Chat with Claude Code (streaming, Allow and continue, Try again), Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.
+
+## Constraints and facts to preserve
+- Windows 10/11 64-bit only; installer is not code-signed yet (SmartScreen warning).
+- Python 3.12 and the backend are bundled; backend listens on 127.0.0.1 behind a local token.
+- Code is never uploaded by Codeville; git uses the user's existing login; no credentials stored.
+- Works with Claude Code through the Codeville plugin; other agents can use the local API.
+- Name "Codeville" is fixed. The current visual look (four-colour block palette, Bricolage/Instrument Sans) is replaceable.
+
+## Voice
+Plain, short, concrete sentences. Say what happened and what to do next. No hype.
+
+## Open decisions
+- Pricing / licensing: not stated anywhere; do not invent.
+- Testimonials or user counts: none exist; do not invent.
