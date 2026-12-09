@@ -279,7 +279,8 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ...). Claude Code continues the project's conversation. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
 | `GET /api/team`, `POST /api/team/settings` | The team's roles and this computer's settings for them. |
-| `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the design, a serious security finding), stop it. |
+| `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the Domain Expert's question, the design, a serious security finding), stop it. |
+| `GET /api/team/domain`, `POST /api/team/domain/setup`, `/save`, `/learn`, `/decide` | The project's domain pack: the guessed domain, making the pack, editing it, teaching it, approving what was learned. |
 | `POST /api/map/prompt`, `/api/map/clear` | The request that asks the agent to map the project; forget the agent's map. |
 | `GET /api/project/templates`, `POST /api/project/new`, `/clone` | Start a project. |
 | `GET /api/doctor` | First-run checks for Git, Claude Code and Node.js. |
@@ -290,8 +291,8 @@ line if any, and what to do next.
 ## The team
 
 Turn on **Team** in the Chat and describe a feature or a fix. A **Lead** that is always on reads the request and the
-project, then picks the smallest team that can do it from six specialists: Architect, UI and UX designer, Developer,
-Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a new sign-in feature may use five.
+project, then picks the smallest team that can do it from seven specialists: Domain Expert, Architect, UI and UX
+designer, Developer, Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a new sign-in feature may use five.
 
 1. The Lead shows its pick, with one line of reason per agent. Add or remove one, then press Start.
 2. When the Architect is called, its design waits for your approval before anyone changes a file (a setting on the
@@ -302,6 +303,27 @@ Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a
    package, for example), nobody is sent back: the run ends as **Done, not tested** and says what to install. A high
    security finding waits for you.
 5. When Deployment was called, Codeville commits the files the team changed. You push.
+
+### The Domain Expert
+
+The Domain Expert knows the project's business: its rules, its words, and what must never go wrong. Its knowledge is the
+project's **domain pack**, a few plain files in `.codeville/domain/` (brief, rules, glossary, must-test checks), exported
+as a Claude Code skill in `.claude/skills/<name>/SKILL.md`. Commit both so everyone, and every agent, uses the same
+rules.
+
+- **Make the pack** on the Team page: Codeville guesses the domain from the README, package files and file names
+  (shop, payments, health, education, delivery), and asks five questions once: who uses it, private data, laws,
+  special words, and what must never happen.
+- **Every agent reads the pack** in its instructions. When a request uses the pack's words, the Domain Expert joins
+  the team first, even if the Lead did not pick it.
+- **Brief**: before anyone works, it names the rules the request touches and the cases to test. A request that breaks
+  a rule stops before code is written, with a safer way offered; you can override once (written in the run's notes). A
+  word that can mean two things becomes one question.
+- **Check**: when the Developer worked, the Domain Expert checks the result against the rules after the Tester and
+  Security. A broken rule sends the Developer back, at most twice.
+- **Learn**: what you tell it ("refunds over $500 need a manager") and what it finds in the code waits in the pack's
+  list. Nothing is saved until you approve it; each save is a new pack and skill version. You can also teach it on the
+  Team page. It never edits files itself.
 
 What Codeville enforces, whatever the agents are told (`backend/visualizer/team.py`):
 

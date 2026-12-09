@@ -4,7 +4,7 @@
  * One event is one small JSON object with a `type`.
  */
 
-import type { TeamRun } from './types.js';
+import type { TeamRun, DomainPack } from './types.js';
 
 export type EventSource = 'agent' | 'terminal' | 'git' | 'app';
 
@@ -58,6 +58,7 @@ export type CvEvent = Base &
     | { type: 'git.push'; branch: string; commits: number }
     | { type: 'analysis.step'; step: string; label: string; status: 'running' | 'done'; detail?: string }
     | { type: 'team.run'; run: TeamRun }
+    | { type: 'domain.pack'; root: string; pack: DomainPack | null }
   );
 
 export type CvEventType = CvEvent['type'];

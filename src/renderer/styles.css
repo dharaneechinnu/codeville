@@ -973,3 +973,42 @@ input[type='text']:focus-visible, input[type='password']:focus-visible, .aiprovb
 .checkup .cact .cask { background: linear-gradient(#FFD969, var(--gold) 55%, #F4B92A); color: #1B1405; border-color: transparent; box-shadow: 0 2px 0 var(--gold-d); }
 .checkup .cempty { margin: 0; padding: 16px 14px; color: var(--muted); font: 400 12.5px/1.5 var(--ui); display: flex; gap: 8px; }
 .checkup .cempty svg { color: var(--go); flex: none; }
+
+/* The Domain Expert: its question in a run, what it learned, and the Team page's Domain pack */
+.domopts { display: flex; flex-wrap: wrap; gap: 6px; }
+.domopts button { text-align: left; white-space: normal; max-width: 100%; }
+.domown { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: center; }
+.domown label { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.domlearn { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid var(--c); padding: 4px 0 4px 10px; align-self: stretch; }
+.domlearn ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.domlearn label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
+.dompanel { max-width: 860px; }
+.dompanel .chip, .domlearn .chip { flex: none; }
+.domsetup, .domview { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 12px; box-shadow: var(--lift); }
+.domguess { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.domrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.domrow label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); flex: 1 1 200px; }
+.domrow > input { flex: 1 1 220px; }
+.domqs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.domqs li { display: flex; flex-direction: column; gap: 4px; }
+.domqs input, .domqs textarea, .domedit { width: 100%; }
+.domhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.domhead > b { font-size: 15px; }
+.domhead .lnk { font: 12px var(--code); }
+.domtabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.domtabs [aria-selected='true'] { border-color: var(--gold); color: var(--gold); }
+.domlines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
+.dompending { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px; border: 1px solid var(--gold-d); border-radius: 10px; background: rgba(255, 201, 60, .06); }
+.dompending ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
+.dompending li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.dompending li .t { flex: 1 1 240px; min-width: 0; }
+.domteach { display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 10px; }
+.domview details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.mbtn button.big { background: linear-gradient(#FFD866, #FFB81F); color: #2A1A00; border: 1px solid #FFE399; padding: 6px 12px; font: 700 12px var(--ui); text-transform: none; }
+.mbtn button.big:disabled { background: #252F5E; color: #7C86B8; border-color: #34408A; }
+.dompanel select, .dompanel textarea, .domown input { background: #0A0F24; border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 8px 10px; font: 13px var(--ui); }
+.dompanel select:focus-visible, .dompanel textarea:focus-visible { outline: none; border-color: var(--sky); box-shadow: 0 0 0 3px rgba(77,141,255,.25); }
+.domview > .btn { align-self: flex-start; }
+.domlearn label { display: block; line-height: 1.45; }
+.domlearn label input { margin-right: 6px; vertical-align: -2px; }
+.domlearn label .chip { margin-right: 4px; }

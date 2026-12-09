@@ -22,10 +22,11 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import agent, ai, connector, doctor, engines, gitops, projects, team
+from . import agent, ai, connector, doctor, domain, engines, gitops, projects, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
+    DomainDecideSerializer, DomainLearnSerializer, DomainSaveSerializer, DomainSetupSerializer,
     FolderSerializer, PushSerializer, RunSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
@@ -577,7 +578,8 @@ class TeamAnswerView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         try:
-            run = team.Team(hub).answer(d["runId"], d["gate"], roles=d.get("roles"), approve=d["approve"], proceed=d["proceed"])
+            run = team.Team(hub).answer(d["runId"], d["gate"], roles=d.get("roles"), approve=d["approve"], proceed=d["proceed"],
+                                        choice=d.get("choice"), text=d.get("text", ""), stop=d["stop"])
         except team.TeamProblem as err:
             return _team_error(err)
         return Response(run.public())
@@ -590,3 +592,78 @@ class TeamStopView(APIView):
         except team.TeamProblem as err:
             return _team_error(err)
         return Response(run.public())
+
+
+def _domain_reply(root: str) -> dict:
+    return {"pack": domain.load(root), "detect": domain.detect(root), "starters": domain.starters(), "questions": domain.QUESTIONS}
+
+
+def _domain_tell(root: str) -> None:
+    hub.push({"type": "domain.pack", "source": "app", "root": root, "pack": domain.load(root)})
+
+
+class DomainView(APIView):
+    """The project's domain pack, the Domain Expert's guess of the domain, and the questions to make a pack."""
+
+    def get(self, request):
+        s = FolderSerializer(data={"path": request.query_params.get("path", "")})
+        s.is_valid(raise_exception=True)
+        return Response(_domain_reply(s.validated_data["path"]))
+
+
+class DomainSetupView(APIView):
+    """Makes the pack from a starter and the five answers, plus anything a team run already learned."""
+
+    def post(self, request):
+        s = DomainSetupSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        root = d["path"]
+        if domain.load(root) and not d["replace"]:
+            return Response({"error": "This project already has a domain pack", "problem": {"what": "This project already has a domain pack", "why": [], "next": "Edit it on the Team page."}}, status=409)
+        domain.setup(root, d["domain"], d.get("answers") or {}, d.get("name", ""))
+        learn = d.get("learn") or []
+        if learn:
+            ids = [p["id"] for p in domain.propose(root, learn, "Team run")]
+            domain.decide(root, ids, [])
+        _domain_tell(root)
+        return Response(_domain_reply(root))
+
+
+class DomainSaveView(APIView):
+    def post(self, request):
+        s = DomainSaveSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            domain.save(s.validated_data["path"], s.validated_data["files"])
+        except ValueError as err:
+            return Response({"error": str(err)}, status=404)
+        _domain_tell(s.validated_data["path"])
+        return Response(_domain_reply(s.validated_data["path"]))
+
+
+class DomainLearnView(APIView):
+    """The person teaches the Domain Expert directly: the line waits in the list like any other, for one click to save."""
+
+    def post(self, request):
+        s = DomainLearnSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        if not domain.load(d["path"]):
+            return Response({"error": "This project has no domain pack yet"}, status=404)
+        domain.propose(d["path"], [{"file": d["file"], "text": d["text"], "why": "Added by you"}], "You")
+        _domain_tell(d["path"])
+        return Response(_domain_reply(d["path"]))
+
+
+class DomainDecideView(APIView):
+    def post(self, request):
+        s = DomainDecideSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            domain.decide(d["path"], d.get("approve") or [], d.get("reject") or [])
+        except ValueError as err:
+            return Response({"error": str(err)}, status=404)
+        _domain_tell(d["path"])
+        return Response(_domain_reply(d["path"]))
