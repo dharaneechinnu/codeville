@@ -2,390 +2,417 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Codeville</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="The launch site for Codeville, a Windows app that shows what a coding agent builds as a 3D block town. Styled as a construction-site hoarding: green painted plywood panels with printed boards, a live replay of a build in the app window, real feature clips, a test walk you can play, a public notice with requirements and privacy, and an FAQ. Resembles a developer's site hoarding or building-site signage.">
 <meta name="description" content="Codeville is a Windows app for vibe coding with Claude Code. It shows your project as a 3D block town, every file your agent writes as it writes it, your tests as a walk-through, and git in one click.">
 <meta property="og:title" content="Codeville: see what your AI builds">
 <meta property="og:description" content="A desktop workspace for vibe coders: your project as a block town, your agent's work live, tests you can see, and git in one click.">
 <meta property="og:image" content="media/shot-hero.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='13' width='12' height='12' rx='2' fill='%234285F4'/%3E%3Crect x='17' y='13' width='12' height='12' rx='2' fill='%2334A853'/%3E%3Crect x='10' y='2' width='12' height='12' rx='2' fill='%23EA4335'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231D4D3B'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='%23F3F0E8'/%3E%3Cpath d='M16 16l9-5v10l-9 5z' fill='%23C9CFC4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=Overpass:wght@400;600;700;800&family=Overpass+Mono:wght@500;600&display=swap">
 <style>
-  /* Layout: a product page. Hero with the real app, what it does, one section per feature, how to start, FAQ. */
-  :root {
-    --bg: #FFFFFF; --bg-2: #F5F6FA; --ink: #0B1020; --muted: #5B6178; --line: #E3E6EF; --card: #FFFFFF;
-    --blue: #4285F4; --red: #EA4335; --yellow: #F5B400; --green: #34A853; --cyan: #12B5CB;
-    --bezel: #16181F; --code-bg: #0E1324; --code-fg: #D4DAFF; --shadow: 0 30px 80px -30px rgba(11, 16, 32, .35);
-    --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-    --f-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
-    --f-mono: "JetBrains Mono", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #070A14; --bg-2: #0D1220; --ink: #EEF0FA; --muted: #9AA1BC; --line: #1E2538; --card: #10162A;
-      --yellow: #FBBC05; --cyan: #5CF2FF; --bezel: #2A2F3D; --shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #070A14; --bg-2: #0D1220; --ink: #EEF0FA; --muted: #9AA1BC; --line: #1E2538; --card: #10162A;
-    --yellow: #FBBC05; --cyan: #5CF2FF; --bezel: #2A2F3D; --shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); color-scheme: dark;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 18px/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
-  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
-  a { color: inherit; }
-  img, video { max-width: 100%; display: block; }
-  .wrap { max-width: 1160px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
-  h1, h2, h3 { font-family: var(--f-display); font-weight: 800; letter-spacing: -0.02em; line-height: 1.06; margin: 0; text-wrap: balance; }
-  .eyebrow { font: 600 13px/1.6 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 10px; }
-  .dots { display: inline-flex; gap: 4px; }
-  .dots i { width: 8px; height: 8px; border-radius: 2px; display: block; }
-  .dots i:nth-child(1) { background: var(--blue); } .dots i:nth-child(2) { background: var(--red); } .dots i:nth-child(3) { background: var(--yellow); } .dots i:nth-child(4) { background: var(--green); }
+/* VOICE: plain site-office talk; say what is being built, what broke, what to do next.
+   IDEA: a construction-site hoarding around the project your agent is building.
+   PICTURE: the app window mounted on the development board, replaying a build block by block.
+   COLOUR and TYPE: painted site green, raw birch edges, printed off-white boards, ink; amber chevrons only for failure. Stencil caps, highway-sign sans, mono for paths.
+   LAYOUT: one fence of bolted panels; boards hang on it at varying widths; the notice is zip-tied. */
+:root {
+  color-scheme: light dark;
+  --paint: light-dark(#1D4D3B, #0F2A20);
+  --paint-2: light-dark(#184232, #0B2119);
+  --seam: light-dark(#143829, #081A13);
+  --ply: #C9A26B;
+  --board: light-dark(#F3F0E8, #1B1F1C);
+  --board-2: light-dark(#E7E2D6, #242A26);
+  --ink: light-dark(#141714, #EEEBE3);
+  --soft: light-dark(#4B524D, #B4B9B1);
+  --on-paint: #F3F0E8;
+  --on-paint-soft: #C4D6CB;
+  --amber: #F2A900;
+  --rule: light-dark(#CFC9BB, #343B36);
+  --fe: #1FA2D2; --be: #E8892B; --te: #3BB36A; --db: #E7A88E; --sv: #E3C24D;
+  --app: #151917; --app-2: #1D2320; --app-line: #2E3632; --app-ink: #E9EDE8; --app-soft: #9FAAA3;
+  --f-display: "Big Shoulders Stencil Display", "Arial Narrow", sans-serif;
+  --f-body: "Overpass", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "Overpass Mono", Consolas, monospace;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--paint); color: var(--on-paint); font: 17px/1.55 var(--f-body); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--amber); color: #141714; }
+a { color: inherit; text-underline-offset: .2em; }
+img, video { display: block; max-width: 100%; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1, h2 { font-family: var(--f-display); font-weight: 800; text-transform: uppercase; line-height: .95; letter-spacing: .005em; }
+h3 { font: 800 22px/1.2 var(--f-body); }
+p { margin: 0; }
+code, .mono { font-family: var(--f-mono); font-size: .88em; }
 
-  /* nav */
-  header.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
-  header.nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 21px var(--f-display); letter-spacing: -0.02em; }
-  .brand svg { width: 26px; height: 26px; }
-  nav.links { display: flex; gap: 26px; margin-left: auto; font-weight: 500; font-size: 16px; }
-  nav.links a { text-decoration: none; color: var(--muted); }
-  nav.links a:hover { color: var(--ink); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 24px; border-radius: 999px; font: 700 16px var(--f-body); text-decoration: none; transition: transform .15s, box-shadow .15s; }
-  .btn:focus-visible, nav.links a:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-  .btn.primary { background: var(--blue); color: #fff; box-shadow: 0 12px 30px -12px rgba(66, 133, 244, .7); }
-  .btn.primary:hover { transform: translateY(-1px); }
-  .btn.ghost { background: var(--bg-2); color: var(--ink); border: 1px solid var(--line); }
-  .btn.small { padding: 9px 18px; font-size: 15px; }
-  .btn svg { width: 18px; height: 18px; }
+/* the fence: painted plywood with seams every sheet and a bolt at each seam */
+.fence { background:
+  radial-gradient(circle at 1px 26px, #0008 0 3px, transparent 3.5px) 0 0 / 240px 100% repeat-x,
+  radial-gradient(circle at 1px calc(100% - 26px), #0008 0 3px, transparent 3.5px) 0 0 / 240px 100% repeat-x,
+  linear-gradient(90deg, var(--seam) 0 2px, transparent 2px) 0 0 / 240px 100%,
+  var(--paint); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(4vw, 18px); }
+.band { padding-block: clamp(56px, 8vw, 112px); }
+.band + .band { border-top: 6px solid var(--ply); }
 
-  /* hero */
-  .hero { padding-block: 80px 0; text-align: center; }
-  .hero h1 { font-size: clamp(44px, 7.6vw, 96px); margin-top: 18px; }
-  .hero h1 em { font-style: normal; color: var(--blue); }
-  .hero .lede { max-width: 700px; margin: 22px auto 0; font-size: clamp(18px, 2.1vw, 21px); color: var(--muted); }
-  .hero .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
-  .note { font-size: 14px; color: var(--muted); margin-top: 14px; }
-  .shot { margin: 60px auto 0; max-width: 1120px; position: relative; }
-  .frame { background: var(--bezel); border-radius: 16px; padding: 10px; box-shadow: var(--shadow); }
-  .frame .bar { display: flex; gap: 7px; padding: 4px 6px 10px; }
-  .frame .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3A3F4D; }
-  .frame img, .frame video { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #0d1124; }
-  .callout { position: absolute; display: flex; align-items: center; gap: 10px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 15px; text-align: left; box-shadow: 0 14px 34px -16px rgba(11, 16, 32, .45); max-width: 250px; line-height: 1.35; }
-  .callout b { display: block; font-size: 15px; }
-  .callout span { color: var(--muted); font-size: 13.5px; }
-  .callout i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 13px var(--f-body); font-style: normal; }
-  .c1 { left: -24px; top: 30%; } .c2 { left: 46%; top: -26px; } .c3 { right: -24px; top: 40%; }
-  .legend { display: none; }
+/* boards: printed panels bolted to the fence */
+.board { position: relative; background: var(--board); color: var(--ink); border-radius: 3px; box-shadow: 0 2px 0 #0002, 0 18px 40px -22px #000a; padding: clamp(22px, 3vw, 40px); }
+.board::before, .board::after { content: ""; position: absolute; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff9, #8a8f88 45%, #4b504a); }
+.board::before { left: 12px; } .board::after { right: 12px; }
+.board p, .board li { color: var(--soft); }
+.board h2, .board h3 { color: var(--ink); }
 
-  /* sections */
-  section { padding-block: 104px; }
-  section.alt { background: var(--bg-2); }
-  .head { max-width: 760px; margin-bottom: 56px; }
-  .head.center { margin-inline: auto; text-align: center; }
-  .head h2 { font-size: clamp(34px, 4.6vw, 56px); margin-top: 14px; }
-  .head p { color: var(--muted); font-size: 20px; margin: 18px 0 0; }
+/* header plank */
+header.nav { position: sticky; top: 0; z-index: 20; background: var(--paint-2); border-bottom: 4px solid var(--ply); }
+header.nav .wrap { display: flex; align-items: center; gap: 24px; min-height: 64px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 28px/1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
+.brand svg { width: 30px; height: 30px; }
+nav.links { display: flex; gap: 22px; margin-left: auto; font-weight: 600; font-size: 16px; }
+nav.links a { text-decoration: none; color: var(--on-paint-soft); padding-block: 10px; }
+nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 
-  /* what it does */
-  .does { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; min-width: 0; }
-  .card .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px; }
-  .card .ico svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .card h3 { font-size: 22px; margin-bottom: 8px; letter-spacing: -0.01em; }
-  .card p { color: var(--muted); margin: 0; font-size: 16px; }
+/* the download plaque */
+.plaque { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 24px; background: var(--on-paint); color: #141714; border: 3px solid #141714; border-radius: 4px; box-shadow: 0 3px 2px #0b1f17cc, 0 14px 28px -16px #000; font: 800 18px/1 var(--f-body); text-decoration: none; transition: transform .15s ease-out, box-shadow .15s ease-out; }
+.plaque:hover { transform: translateY(-2px); box-shadow: 0 5px 3px #0b1f17cc, 0 18px 30px -16px #000; }
+.plaque:active { transform: translateY(2px); box-shadow: 0 1px 2px #0b1f17cc; }
+.plaque svg { width: 20px; height: 20px; flex: none; }
+.plaque.small { min-height: 44px; padding: 8px 16px; font-size: 15px; box-shadow: 0 2px 2px #0b1f17cc, 0 10px 20px -14px #000; }
+.textlink { color: var(--on-paint); font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
 
-  /* features */
-  .feature { display: grid; grid-template-columns: 1fr 1.3fr; gap: 64px; align-items: center; }
-  .feature + .feature { margin-top: 112px; }
-  .feature.flip { grid-template-columns: 1.3fr 1fr; }
-  .feature.flip .copy { order: 2; }
-  .copy { min-width: 0; }
-  .tag { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--f-body); color: var(--muted); }
-  .tag::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-  .feature h3 { font-size: clamp(30px, 3.4vw, 42px); margin: 12px 0 16px; }
-  .feature p { color: var(--muted); margin: 0; }
-  .feature ul { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-  .feature li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 17px; }
-  .feature li svg { width: 18px; height: 18px; margin-top: 4px; stroke: var(--c); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .feature .frame { min-width: 0; }
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(28px, 4vw, 56px); align-items: center; padding-block: clamp(40px, 6vw, 80px) clamp(56px, 7vw, 96px); }
+.hero h1 { font-size: clamp(56px, 7.4vw, 96px); }
+.hero .lede { margin-top: 22px; font-size: 19px; color: var(--on-paint-soft); max-width: 34ch; }
+.hero .ctas { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 30px; }
+.hero .req { margin-top: 16px; font-size: 15px; color: var(--on-paint-soft); }
+.devboard { padding: 14px; }
+.devboard .cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 4px 18px 12px; }
+.devboard .cap h2 { font-size: 30px; }
+.devboard .cap span { font-size: 14px; color: var(--soft); }
 
-  /* how it works */
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
-  .step { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; min-width: 0; }
-  .step .num { width: 40px; height: 40px; display: grid; place-items: center; font: 800 18px var(--f-display); color: #fff; border-radius: 12px; margin-bottom: 18px; }
-  .step h3 { font-size: 24px; margin-bottom: 10px; }
-  .step p { color: var(--muted); margin: 0; font-size: 17px; }
-  pre { margin: 16px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--code-bg); color: var(--code-fg); font: 500 13px/1.7 var(--f-mono); overflow-x: auto; }
+/* the app window, in the same world */
+.app { background: var(--app); color: var(--app-ink); border-radius: 6px; overflow: hidden; font: 13px/1.45 var(--f-body); border: 1px solid #000; }
+.app .top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--app-2); border-bottom: 1px solid var(--app-line); flex-wrap: wrap; }
+.app .top b { font: 800 16px/1 var(--f-display); text-transform: uppercase; letter-spacing: .04em; }
+.pill { border: 1px solid var(--app-line); border-radius: 3px; padding: 2px 8px; color: var(--app-soft); font-size: 12px; white-space: nowrap; }
+.pill.ok { color: #7fdc9e; border-color: #2c5a3c; }
+.app .top .sp { flex: 1; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, .85fr); min-height: 430px; }
+.col { border-right: 1px solid var(--app-line); display: flex; flex-direction: column; }
+.col:last-child { border-right: 0; }
+.col .h { margin: 0; padding: 8px 12px; font: 700 12px/1 var(--f-body); color: var(--app-soft); border-bottom: 1px solid var(--app-line); }
+.you { margin: 10px 12px 4px auto; max-width: 86%; background: var(--app-2); border: 1px solid var(--app-line); border-radius: 4px; padding: 6px 10px; }
+.steps { list-style: none; margin: 6px 0; padding: 0 12px; display: grid; gap: 2px; }
+.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 6px; padding: 4px 0; color: var(--app-soft); transition: opacity .3s ease-out; }
+.steps li b { font: 600 12px/1.6 var(--f-mono); color: #7d8a82; }
+.steps li.on { color: var(--app-ink); }
+.steps li.on b { color: #7fdc9e; }
+.steps li.bad b { color: var(--amber); }
+.steps li.wait { opacity: .28; }
+.steps li span { overflow: hidden; }
+.steps code { color: #8fd3ee; font-size: 12px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fail { margin: 8px 12px 12px; border: 2px solid var(--amber); border-radius: 4px; overflow: hidden; transition: opacity .3s ease-out; }
+.fail .chev { height: 10px; background: repeating-linear-gradient(-45deg, var(--amber) 0 8px, #141714 8px 16px); }
+.fail div { padding: 8px 10px; }
+.fail p { color: var(--app-ink); font-size: 13px; }
+.fail p + p { color: var(--app-soft); margin-top: 4px; }
+.fail button { margin-top: 8px; min-height: 32px; background: var(--amber); color: #141714; border: 0; border-radius: 3px; padding: 4px 12px; font: 700 13px var(--f-body); cursor: pointer; }
+.fig { position: relative; flex: 1; min-height: 300px; background: radial-gradient(120% 80% at 50% 30%, #1f2a25, var(--app)); }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.walk { display: flex; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--app-line); flex-wrap: wrap; }
+.walk span { font-size: 12px; padding: 3px 8px; border-radius: 3px; border: 1px solid var(--app-line); color: var(--app-soft); white-space: nowrap; }
+.walk span.pass { color: #7fdc9e; border-color: #2c5a3c; }
+.walk span.bad { color: #141714; background: var(--amber); border-color: var(--amber); font-weight: 700; }
+.replay { position: absolute; right: 10px; top: 10px; min-height: 32px; background: #0009; color: var(--app-ink); border: 1px solid var(--app-line); border-radius: 3px; padding: 4px 10px; font: 600 12px var(--f-body); cursor: pointer; }
+.files { list-style: none; margin: 0; padding: 6px 12px; display: grid; gap: 2px; }
+.files li { display: flex; justify-content: space-between; gap: 8px; font: 500 12px/1.7 var(--f-mono); color: var(--app-soft); }
+.files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files li i { font-style: normal; color: #7fdc9e; }
+.files .grp { font: 700 12px/1.9 var(--f-body); color: var(--app-ink); }
+.sc { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--app-line); display: grid; gap: 8px; }
+.sc .msg { border: 1px solid var(--app-line); border-radius: 3px; padding: 6px 8px; color: var(--app-soft); }
+.sc .go { background: #2f7a55; color: #fff; border-radius: 3px; padding: 6px 8px; text-align: center; font-weight: 700; }
+.sample { font-size: 13px; color: var(--soft); padding: 10px 6px 2px; }
 
-  /* requirements + privacy */
-  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .facts .card h3 { font-size: 22px; margin-bottom: 14px; }
-  dl.spec { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 22px; font-size: 16px; }
-  dl.spec dt { color: var(--muted); }
-  dl.spec dd { margin: 0; font-weight: 600; }
-  ul.plain { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 16px; }
-  ul.plain li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
-  ul.plain svg { width: 18px; height: 18px; margin-top: 3px; stroke: var(--green); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* section heads painted on the fence */
+.head { max-width: 760px; margin-bottom: clamp(32px, 4vw, 52px); }
+.head h2 { font-size: clamp(44px, 5.4vw, 72px); }
+.head p { margin-top: 16px; font-size: 19px; color: var(--on-paint-soft); max-width: 60ch; }
 
-  /* faq */
-  .faq { max-width: 820px; margin-inline: auto; }
-  details { border-top: 1px solid var(--line); padding: 22px 0; }
-  details:last-child { border-bottom: 1px solid var(--line); }
-  summary { cursor: pointer; font: 700 20px var(--f-body); list-style: none; display: flex; justify-content: space-between; gap: 20px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; font: 400 28px/1 var(--f-body); color: var(--muted); transition: rotate .2s; }
-  details[open] summary::after { rotate: 45deg; }
-  details p { color: var(--muted); margin: 12px 0 0; max-width: 68ch; }
+/* what is going up: one printed board, four plots */
+.plots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
+.plot { padding: 34px 26px 30px; border-right: 1px dashed var(--rule); }
+.plot:last-child { border-right: 0; }
+.plot svg { width: 52px; height: 52px; margin-bottom: 14px; }
+.plot h3 { font-size: 20px; margin-bottom: 8px; }
+.plot p { font-size: 16px; }
 
-  /* final */
-  .final { text-align: center; padding-block: 120px; }
-  .final h2 { font-size: clamp(40px, 6.4vw, 80px); }
-  .final p { color: var(--muted); font-size: 20px; margin: 18px auto 0; max-width: 560px; }
-  .final .ctas { margin-top: 34px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  footer { border-top: 1px solid var(--line); padding-block: 32px; color: var(--muted); font-size: 15px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; align-items: center; }
-  footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
+/* features: progress photos on boards */
+.feat { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0; padding: 0; overflow: hidden; }
+.feat + .feat { margin-top: 36px; }
+.feat.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.feat.flip .copy { order: 2; }
+.feat .copy { padding: clamp(26px, 3.4vw, 44px); }
+.feat .tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--soft); }
+.feat .tag i { width: 12px; height: 12px; border-radius: 2px; background: var(--c); }
+.feat h3 { font: 800 clamp(34px, 3.6vw, 48px)/.98 var(--f-display); text-transform: uppercase; margin: 10px 0 14px; }
+.feat ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.feat li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: 16px; }
+.feat li svg { width: 16px; height: 16px; margin-top: 4px; stroke: var(--ink); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.photo { position: relative; background: #0d110f; display: flex; flex-direction: column; }
+.photo video { width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; flex: 1; }
+.photo .pp { position: absolute; top: 10px; right: 10px; min-height: 40px; min-width: 76px; padding: 6px 12px; border-radius: 3px; border: 1px solid #ffffff55; background: #0d110fcc; color: #F3F0E8; font: 700 14px var(--f-body); cursor: pointer; }
+.photo figcaption { font-size: 13px; color: #c9cfc8; padding: 8px 14px; background: #0d110f; border-top: 1px solid #2a312d; }
+.testrow { margin-top: 22px; border: 1px solid var(--rule); border-radius: 4px; padding: 12px; background: var(--board-2); }
+.testrow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 4px; position: relative; }
+.testrow li { font-size: 13px; line-height: 1.25; padding: 8px 6px; border-radius: 3px; background: var(--board); border: 1px solid var(--rule); color: var(--soft); text-align: center; transition: background .2s, color .2s; }
+.testrow li.pass { color: #1c6b3f; border-color: #8cc3a0; }
+:root[data-theme=dark] .testrow li.pass { color: #7fdc9e; border-color: #2c5a3c; }
+.testrow li.here { outline: 3px solid var(--ink); outline-offset: -1px; }
+.testrow li.bad { background: repeating-linear-gradient(-45deg, var(--amber) 0 7px, #141714 7px 14px); color: #141714; font-weight: 700; }
+.testrow li.bad span { background: var(--amber); padding: 1px 4px; border-radius: 2px; }
+.testrow .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.testrow button { min-height: 44px; padding: 6px 18px; border-radius: 3px; border: 2px solid var(--ink); background: var(--ink); color: var(--board); font: 700 15px var(--f-body); cursor: pointer; }
+.testrow output { font-size: 14px; color: var(--soft); }
 
-  @media (max-width: 1100px) { .callout { display: none; } .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; text-align: left; } .legend .callout { display: flex; position: static; max-width: none; box-shadow: none; } }
-  @media (max-width: 900px) {
-    nav.links { display: none; }
-    .does { grid-template-columns: 1fr 1fr; }
-    .feature, .feature.flip { grid-template-columns: 1fr; gap: 26px; }
-    .feature.flip .copy { order: 0; }
-    .feature + .feature { margin-top: 72px; }
-    .steps, .facts, .legend { grid-template-columns: 1fr; }
-    section { padding-block: 72px; }
-    .hero { padding-block: 52px 0; }
-  }
-  @media (max-width: 560px) { .does { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+/* site access: three steps */
+.access { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.access .board { padding-top: 34px; }
+.access .n { font: 800 64px/.8 var(--f-display); color: var(--paint); display: block; margin-bottom: 14px; }
+:root[data-theme=dark] .access .n { color: var(--ply); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .access .n { color: var(--ply); } }
+.access h3 { margin-bottom: 8px; }
+pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 4px; background: #141714; color: #dfe6df; font: 500 13px/1.7 var(--f-mono); overflow-x: auto; }
+.copy-btn { margin-top: 8px; min-height: 36px; padding: 4px 12px; border-radius: 3px; border: 1px solid var(--rule); background: var(--board-2); color: var(--ink); font: 600 14px var(--f-body); cursor: pointer; }
+
+/* public notice, zip-tied to the fence */
+.notice { max-width: 920px; margin-inline: auto; background: #FBFAF6; color: #141714; border: 3px solid #141714; padding: clamp(26px, 4vw, 48px); position: relative; box-shadow: 0 20px 40px -24px #000; }
+:root[data-theme=dark] .notice { background: #EDEAE2; }
+.notice .tie { position: absolute; top: -10px; width: 30px; height: 18px; border: 3px solid #141714; border-radius: 9px; background: transparent; }
+.notice .tie.l { left: 26px; } .notice .tie.r { right: 26px; }
+.notice h2 { font-size: clamp(42px, 5vw, 64px); color: #141714; border-bottom: 3px solid #141714; padding-bottom: 12px; }
+.notice .cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; margin-top: 24px; }
+.notice h3 { font-size: 19px; margin-bottom: 12px; }
+dl.spec { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; font-size: 16px; }
+dl.spec dt { color: #4B524D; } dl.spec dd { margin: 0; font-weight: 700; }
+ul.plain { margin: 0; padding: 0 0 0 18px; display: grid; gap: 8px; font-size: 16px; color: #2b302c; }
+
+/* site office questions */
+.faq { max-width: 860px; }
+details { border-top: 2px solid var(--rule); }
+details:last-child { border-bottom: 2px solid var(--rule); }
+summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 18px; min-height: 64px; padding-block: 14px; font: 700 19px/1.3 var(--f-body); color: var(--ink); }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; flex: none; width: 14px; height: 14px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg) translateY(-4px); transition: transform .2s ease-out; }
+details[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+details p { padding-bottom: 20px; max-width: 66ch; }
+
+/* close */
+.final { text-align: center; }
+.final h2 { font-size: clamp(60px, 9vw, 120px); }
+.final p { margin: 18px auto 0; color: var(--on-paint-soft); font-size: 19px; max-width: 44ch; }
+.final .ctas { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 22px; margin-top: 32px; align-items: center; }
+footer { background: var(--paint-2); border-top: 6px solid var(--ply); padding-block: 26px; font-size: 15px; color: var(--on-paint-soft); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center; }
+footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+footer a { min-height: 44px; display: inline-flex; align-items: center; }
+
+@media (max-width: 1080px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero .lede { max-width: 56ch; }
+  .plots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plot:nth-child(2) { border-right: 0; }
+  .plot:nth-child(-n+2) { border-bottom: 1px dashed var(--rule); }
+}
+@media (max-width: 900px) {
+  nav.links { display: none; }
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .col.side { display: none; }
+  .feat, .feat.flip { grid-template-columns: minmax(0, 1fr); }
+  .feat.flip .copy { order: 0; }
+  .access, .notice .cols2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  header.nav .wrap { justify-content: space-between; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .col.town { order: -1; }
+  .fig { min-height: 240px; }
+  .plots { grid-template-columns: minmax(0, 1fr); }
+  .plot { border-right: 0; border-bottom: 1px dashed var(--rule); }
+  .plot:last-child { border-bottom: 0; }
+  .testrow ol { grid-template-columns: minmax(0, 1fr); }
+  .devboard { padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .plaque, .steps li, .fail { transition: none; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="Codeville home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="13" width="12" height="12" rx="2" fill="#4285F4"/><rect x="17" y="13" width="12" height="12" rx="2" fill="#34A853"/><rect x="10" y="2" width="12" height="12" rx="2" fill="#EA4335"/><rect x="10" y="24" width="12" height="6" rx="2" fill="#F5B400"/></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l11 6v12l-11 6-11-6V10z" fill="#F3F0E8"/><path d="M16 16l11-6v12l-11 6z" fill="#B9C4BC"/><path d="M16 16L5 10v12l11 6z" fill="#DCE2DA"/></svg>
       Codeville
     </a>
-    <nav class="links" aria-label="Sections">
-      <a href="#what">What it does</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#faq">FAQ</a>
-    </nav>
-    <a class="btn primary small" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe">Download</a>
+    <nav class="links" aria-label="Sections"><a href="#what">What it does</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#faq">FAQ</a></nav>
+    <a class="plaque small" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download</a>
   </div>
 </header>
 
 <main id="top">
-  <div class="hero">
-    <div class="wrap">
-      <span class="eyebrow"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Built for vibe coders</span>
-      <h1>See what your AI <em>builds.</em></h1>
-      <p class="lede">Codeville is a Windows app that works alongside Claude Code. It draws your project as a 3D block town, shows every file your agent writes as it writes it, runs your tests as a walk-through, and commits and pushes in one click.</p>
-      <div class="ctas">
-        <a class="btn primary" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-          Download for Windows
-        </a>
-        <a class="btn ghost" href="#features">See how it works</a>
+  <div class="fence">
+    <div class="wrap hero">
+      <div>
+        <h1>See what your AI builds.</h1>
+        <p class="lede">Codeville is a Windows app that works beside Claude Code. It draws your project as a block town, shows every file your agent writes as it writes it, walks through your tests, and commits and pushes in one click.</p>
+        <div class="ctas">
+          <a class="plaque" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download for Windows</a>
+          <a class="textlink" href="#features">See how it works</a>
+        </div>
+        <p class="req">Windows 10 and 11 · Python is bundled · <a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></p>
       </div>
-      <p class="note">Windows 10 and 11 · Python is bundled · <a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></p>
 
-      <div class="shot">
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <img src="media/shot-hero.jpg" width="1600" height="900" alt="The Codeville window: a chat with Claude Code on the left, the project drawn as a 3D block town in the middle, and the project's files and source control on the right.">
+      <div class="board devboard">
+        <div class="cap"><h2>Now building: wishlist</h2><span>shop-app · Claude Code connected</span></div>
+        <div class="app" role="img" aria-label="The Codeville window replaying a build: the chat lists each file the agent writes, each file appears as a block in the town, then a test walk stops at the failing step and says what to fix.">
+          <div class="top" aria-hidden="true"><b>Codeville</b><span class="pill">shop-app</span><span class="pill">Online shop · 31 files</span><span class="sp"></span><span class="pill ok">Claude Code connected</span><span class="pill ok">App ready</span></div>
+          <div class="cols" aria-hidden="true">
+            <div class="col">
+              <div class="h">Chat</div>
+              <div class="you">Add a wishlist feature with tests</div>
+              <ol class="steps" id="steps"></ol>
+              <div class="fail" id="fail">
+                <div class="chev"></div>
+                <div>
+                  <p><b>Stopped at Add to wishlist.</b> POST /wishlist returned 404.</p>
+                  <p><code>backend/urls.py</code> has no wishlist route. Register it, then run the tests again.</p>
+                  <button type="button" tabindex="-1">Send to Claude Code</button>
+                </div>
+              </div>
+            </div>
+            <div class="col town">
+              <div class="h">Visualizer · Build</div>
+              <div class="fig"><svg id="town" viewBox="40 34 360 296" preserveAspectRatio="xMidYMid meet"></svg></div>
+              <div class="walk" id="walk"></div>
+            </div>
+            <div class="col side">
+              <div class="h">Files · by feature</div>
+              <ul class="files">
+                <li class="grp">Wishlist</li>
+                <li><span>Wishlist.tsx</span><i>A</i></li>
+                <li><span>HeartButton.tsx</span><i>A</i></li>
+                <li><span>wishlist.py</span><i>A</i></li>
+                <li><span>test_wishlist.py</span><i>A</i></li>
+                <li class="grp">Cart</li>
+                <li><span>Cart.tsx</span></li>
+                <li><span>cart.py</span></li>
+                <li><span>test_cart.py</span></li>
+              </ul>
+              <div class="sc"><b>Source control · main</b><div class="msg">Add wishlist</div><div class="go">Commit and push</div></div>
+            </div>
+          </div>
         </div>
-        <div class="callout c1"><i style="background:var(--green)">1</i><div><b>Chat</b><span>Prompt Claude Code and see each step it takes.</span></div></div>
-        <div class="callout c2"><i style="background:var(--blue)">2</i><div><b>Block town</b><span>Your project: a district per feature, a block per file.</span></div></div>
-        <div class="callout c3"><i style="background:var(--red)">3</i><div><b>Files and git</b><span>Every file by feature, with stage, commit and push.</span></div></div>
-        <div class="legend" aria-hidden="true">
-          <div class="callout"><i style="background:var(--green)">1</i><div><b>Chat</b><span>Prompt Claude Code and see each step it takes.</span></div></div>
-          <div class="callout"><i style="background:var(--blue)">2</i><div><b>Block town</b><span>Your project: a district per feature, a block per file.</span></div></div>
-          <div class="callout"><i style="background:var(--red)">3</i><div><b>Files and git</b><span>Every file by feature, with stage, commit and push.</span></div></div>
-        </div>
+        <p class="sample">Sample replay on the demo online store. <button type="button" class="copy-btn" id="replay">Replay</button></p>
       </div>
     </div>
   </div>
 
-  <section id="what">
+  <section id="what" class="fence band">
     <div class="wrap">
-      <div class="head center">
-        <span class="eyebrow">What it does</span>
+      <div class="head">
         <h2>Your agent writes the code. Codeville shows you what it did.</h2>
         <p>Vibe coding is fast, but reading every diff is slow. Codeville keeps up with your agent so you always know what changed, what broke, and what to do next.</p>
       </div>
-      <div class="does">
-        <div class="card"><div class="ico" style="background:var(--yellow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l8-6 8 6v10"/><path d="M9 20v-6h6v6"/></svg></div><h3>Understand any project</h3><p>Open a folder and see its stack, its features and how the parts connect, drawn as a town.</p></div>
-        <div class="card"><div class="ico" style="background:var(--green)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></div><h3>Watch your agent work</h3><p>Every edit, tool call and sub-agent appears live, and new files light up where they belong.</p></div>
-        <div class="card"><div class="ico" style="background:var(--red)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5m0 3v.01"/></svg></div><h3>See exactly what broke</h3><p>Tests run as a walk through your app and stop at the failing step, with the file and the fix.</p></div>
-        <div class="card"><div class="ico" style="background:var(--blue)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6c6 0 8 2 8 4"/></svg></div><h3>Ship from the same window</h3><p>Stage, commit and push in one click. Failures say what went wrong and the next step.</p></div>
+      <div class="board plots">
+        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M26 6l18 10v20L26 46 8 36V16z"/><path d="M26 26l18-10M26 26L8 16M26 26v20"/></svg><h3>Understand any project</h3><p>Open a folder and see its stack, its features and how the parts connect, drawn as a town.</p></div>
+        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 12h36M8 22h28M8 32h20M8 42h12"/><circle cx="40" cy="38" r="5"/></svg><h3>Watch your agent work</h3><p>Every edit, tool call and sub-agent appears live, and new files light up where they belong.</p></div>
+        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M6 40h40L26 8z"/><path d="M26 22v8M26 35v1" stroke-linecap="round"/></svg><h3>See exactly what broke</h3><p>Tests run as a walk through your app and stop at the failing step, with the file and the fix.</p></div>
+        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="14" cy="12" r="4"/><circle cx="14" cy="40" r="4"/><circle cx="38" cy="26" r="4"/><path d="M14 16v20M18 12c12 0 20 4 20 10"/></svg><h3>Ship from the same window</h3><p>Stage, commit and push in one click. Failures say what went wrong and the next step.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="features" class="alt">
+  <section id="features" class="fence band">
     <div class="wrap">
       <div class="head">
-        <span class="eyebrow">Features</span>
         <h2>Everything in one window.</h2>
-        <p>Each clip below is the real app, recorded on a sample online store.</p>
+        <p>Each clip is the real app, recorded on a sample online store.</p>
       </div>
+      <div id="feats"></div>
+    </div>
+  </section>
 
-      <div class="feature" style="--c:var(--yellow)">
-        <div class="copy">
-          <span class="tag">Project analysis</span>
-          <h3>Know a new project in seconds.</h3>
-          <p>When you open a folder, an analysis agent reads the README, the package files and the code, then reports what the project is and how it is built.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Frontend, backend, database and outside services, found from your files</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Files grouped into features across layers</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Finds your own test, lint, type check and build commands</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-analysis.mp4" poster="media/clip-analysis.jpg" muted loop playsinline preload="none" aria-label="The analysis report for the sample store"></video></div>
-      </div>
-
-      <div class="feature flip" style="--c:var(--blue)">
-        <div class="copy">
-          <span class="tag">Block town</span>
-          <h3>Your codebase as a town you can walk around.</h3>
-          <p>Every feature becomes a district, every layer a building, every file a block. Rotate and zoom to see the whole project at once.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Colours for frontend, backend, tests, database and services</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Links show calls, imports and database use between buildings</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Click a block to see the file and open it in the editor</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-town.mp4" poster="media/clip-town.jpg" muted loop playsinline preload="none" aria-label="The block town turning"></video></div>
-      </div>
-
-      <div class="feature" style="--c:var(--green)">
-        <div class="copy">
-          <span class="tag">Chat with Claude Code</span>
-          <h3>Prompt it, and watch every file land.</h3>
-          <p>Type what you want in the chat. Claude Code runs in your project, and each step it takes appears as it happens, while new files light up in the town.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Edits, tool calls and sub-agents, listed live</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Uses your own Claude Code settings and hooks</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Changed files collect in Source control for review</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-prompt.mp4" poster="media/clip-prompt.jpg" muted loop playsinline preload="none" aria-label="A prompt building a wishlist feature"></video></div>
-      </div>
-
-      <div class="feature flip" style="--c:var(--red)">
-        <div class="copy">
-          <span class="tag">Test view</span>
-          <h3>Tests you can see.</h3>
-          <p>Press play and a shopper walks your test cases one by one. It stops at the first failure and tells you what broke, in which file, and what to do next.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Every test case becomes a step on the route</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>The failing building is marked in the town</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Clear next steps you can hand straight to your agent</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-tests.mp4" poster="media/clip-tests.jpg" muted loop playsinline preload="none" aria-label="A test run stopping at the failing test"></video></div>
-      </div>
-
-      <div class="feature" style="--c:var(--blue)">
-        <div class="copy">
-          <span class="tag">Source control</span>
-          <h3>Commit and push in one click.</h3>
-          <p>Changed files show their git status. Stage them, write a message, and commit and push without leaving the app.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Uses the git login already on your computer</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Push problems explained, with a fix button where there is one</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>No credentials stored by the app</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-git.mp4" poster="media/clip-git.jpg" muted loop playsinline preload="none" aria-label="Committing and pushing to origin/main"></video></div>
-      </div>
-
-      <div class="feature flip" style="--c:var(--cyan)">
-        <div class="copy">
-          <span class="tag">Hologram mode</span>
-          <h3>Steer your project with your hands.</h3>
-          <p>Turn on the camera and the town becomes a see-through hologram you control with gestures. Only your hand is tracked: the camera picture is never shown or saved. Good for walking a teammate or a room through a project.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Open hand to turn, two hands to zoom, fist to hold, double pinch to reset</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>A live hand tracker shows each gesture as it is recognised</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Optional: everything else works with the mouse</li>
-          </ul>
-        </div>
-        <div class="frame"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><video src="media/clip-holo.mp4" poster="media/clip-holo.jpg" muted loop playsinline preload="none" aria-label="The hologram town following hand gestures"></video></div>
+  <section id="start" class="fence band">
+    <div class="wrap">
+      <div class="head"><h2>Up and running in three steps.</h2></div>
+      <div class="access">
+        <div class="board"><span class="n">1</span><h3>Install</h3><p>Download <b>Codeville-Setup.exe</b> and run it. Python comes inside the installer, so there is nothing else to set up.</p></div>
+        <div class="board"><span class="n">2</span><h3>Connect Claude Code</h3><p>The welcome screen checks Git, Claude Code and Node.js, then adds the Codeville plugin in one click. Or by hand:</p>
+<pre id="cmd"><code>/plugin marketplace add &lt;plugin folder&gt;
+/plugin install code-visualizer@code-visualizer</code></pre>
+          <button type="button" class="copy-btn" id="copy">Copy</button></div>
+        <div class="board"><span class="n">3</span><h3>Open a project</h3><p>Open a folder, start from a template (Empty, Node, Python) or copy a repository. Your town appears in seconds.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="start">
+  <section class="fence band" aria-labelledby="notice-h">
     <div class="wrap">
-      <div class="head center">
-        <span class="eyebrow">Get started</span>
-        <h2>Up and running in three steps.</h2>
-      </div>
-      <div class="steps">
-        <div class="step"><div class="num" style="background:var(--blue)">1</div><h3>Install</h3><p>Download <b>Codeville-Setup.exe</b> and run it. Python comes inside the installer, so there is nothing else to set up.</p></div>
-        <div class="step"><div class="num" style="background:var(--red)">2</div><h3>Connect Claude Code</h3><p>The welcome screen checks Git, Claude Code and Node.js, then adds the Codeville plugin in one click. Or by hand:</p>
-<pre><code>/plugin marketplace add &lt;plugin folder&gt;
-/plugin install code-visualizer@code-visualizer</code></pre></div>
-        <div class="step"><div class="num" style="background:var(--green)">3</div><h3>Open a project</h3><p>Open a folder, start from a template (Empty, Node, Python) or copy a repository. Your town appears in seconds.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="alt">
-    <div class="wrap">
-      <div class="facts">
-        <div class="card">
-          <h3>Requirements</h3>
-          <dl class="spec">
-            <dt>System</dt><dd>Windows 10 or 11, 64-bit</dd>
-            <dt>Agent</dt><dd>Claude Code</dd>
-            <dt>Also needed</dt><dd>Git; Node.js for JavaScript projects</dd>
-            <dt>Bundled</dt><dd>Python 3.12 and the app's backend</dd>
-            <dt>Optional</dt><dd>A webcam, for hologram mode</dd>
-          </dl>
-        </div>
-        <div class="card">
-          <h3>Private by design</h3>
-          <ul class="plain">
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>The app's backend listens on your computer only, behind a local token</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Your code is read on your computer and never uploaded by Codeville</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Hand tracking runs locally; the camera picture is never shown, saved or sent</li>
-            <li><svg aria-hidden="true"><use href="#tick"/></svg>Git uses your existing login; the app stores no credentials</li>
-          </ul>
+      <div class="notice">
+        <span class="tie l" aria-hidden="true"></span><span class="tie r" aria-hidden="true"></span>
+        <h2 id="notice-h">Public notice</h2>
+        <div class="cols2">
+          <div>
+            <h3>Requirements</h3>
+            <dl class="spec">
+              <dt>System</dt><dd>Windows 10 or 11, 64-bit</dd>
+              <dt>Agent</dt><dd>Claude Code</dd>
+              <dt>Also needed</dt><dd>Git; Node.js for JavaScript projects</dd>
+              <dt>Bundled</dt><dd>Python 3.12 and the app's backend</dd>
+              <dt>Optional</dt><dd>A webcam, for hologram mode</dd>
+            </dl>
+          </div>
+          <div>
+            <h3>Private by design</h3>
+            <ul class="plain">
+              <li>The app's backend listens on your computer only, behind a local token.</li>
+              <li>Your code is read on your computer and never uploaded by Codeville.</li>
+              <li>Hand tracking runs locally; the camera picture is never shown, saved or sent.</li>
+              <li>Git uses your existing login; the app stores no credentials.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="faq">
+  <section id="faq" class="fence band">
     <div class="wrap">
-      <div class="head center"><span class="eyebrow">FAQ</span><h2>Questions, answered.</h2></div>
-      <div class="faq">
-        <details><summary>Who is Codeville for?</summary><p>Anyone who builds with a coding agent: vibe coders, people learning to code, and developers who want to see what their agent changed without reading every diff.</p></details>
-        <details><summary>Windows warns me when I run the installer. Is that normal?</summary><p>Yes. The installer is not code signed yet, so SmartScreen shows a warning the first time. Choose More info, then Run anyway. Each release lists the installer's SHA-256 checksum so you can check the file.</p></details>
-        <details><summary>Does my code leave my computer?</summary><p>Not through Codeville. Its backend runs on your computer only. Claude Code itself talks to Anthropic as it always does.</p></details>
-        <details><summary>Which coding agents work with it?</summary><p>Claude Code, through the Codeville plugin. Other agents can use the same project tools (project map, analysis, test runs, git status) over the app's local API.</p></details>
-        <details><summary>What kinds of projects can I open?</summary><p>Any folder. The analysis recognises common stacks such as React, Vite, Django, Node and Python, and finds your test and build commands.</p></details>
-        <details><summary>Do I need a camera?</summary><p>No. The camera is only for hologram mode. Rotate, zoom and reset buttons sit in the corner of the town.</p></details>
-      </div>
+      <div class="head"><h2>Ask the site office.</h2></div>
+      <div class="board faq" id="faqs"></div>
     </div>
   </section>
 
-  <section class="final alt">
+  <section class="fence band final">
     <div class="wrap">
-      <h2>Vibe code. See it build.</h2>
+      <h2>Vibe code.<br>See it build.</h2>
       <p>Download Codeville for Windows and open your first project in a minute.</p>
       <div class="ctas">
-        <a class="btn primary" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe">Download for Windows</a>
-        <a class="btn ghost" href="https://github.com/dharaneechinnu/codeville">View on GitHub</a>
+        <a class="plaque" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download for Windows</a>
+        <a class="textlink" href="https://github.com/dharaneechinnu/codeville">View on GitHub</a>
       </div>
     </div>
   </section>
@@ -393,19 +420,156 @@
 
 <footer>
   <div class="wrap">
-    <span>Codeville · Built for vibe coders</span>
+    <span>Codeville · Built for vibe coders and developers</span>
     <nav aria-label="Footer"><a href="https://github.com/dharaneechinnu/codeville">GitHub</a><a href="https://github.com/dharaneechinnu/codeville/releases">Releases</a><a href="#faq">FAQ</a></nav>
   </div>
 </footer>
 
 <script>
-  // Feature clips are silent loops with no controls: they play while on screen and pause otherwise.
-  const clips = document.querySelectorAll('video[loop]');
+{
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!still && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause())), { threshold: 0.25 });
-    clips.forEach((v) => io.observe(v));
+
+  /* ---------- features ---------- */
+  const tick = '<svg aria-hidden="true"><use href="#tick"/></svg>';
+  const FEATS = [
+    { c: 'var(--sv)', tag: 'Project analysis', h: 'Know a new project in seconds.', p: 'When you open a folder, an analysis agent reads the README, the package files and the code, then reports what the project is and how it is built.', li: ['Frontend, backend, database and outside services, found from your files', 'Files grouped into features across layers', 'Finds your own test, lint, type check and build commands'], v: 'analysis', cap: 'The analysis report for the sample store' },
+    { c: 'var(--fe)', tag: 'Block town', h: 'Your codebase as a town you can walk around.', p: 'Every feature becomes a district, every layer a building, every file a block. Rotate and zoom to see the whole project at once.', li: ['Colours for frontend, backend, tests, database and services', 'Links show calls, imports and database use between buildings', 'Click a block to see the file and open it in the editor'], v: 'town', cap: 'The block town turning' },
+    { c: 'var(--te)', tag: 'Chat with Claude Code', h: 'Prompt it, and watch every file land.', p: 'Type what you want in the chat. Claude Code runs in your project, and each step it takes appears as it happens, while new files light up in the town.', li: ['Edits, tool calls and sub-agents, listed live', 'Uses your own Claude Code settings and hooks', 'Changed files collect in Source control for review'], v: 'prompt', cap: 'A prompt building a wishlist feature' },
+    { c: 'var(--amber)', tag: 'Test view', h: 'Tests you can see.', p: 'Press play and a shopper walks your test cases one by one. It stops at the first failure and tells you what broke, in which file, and what to do next.', li: ['Every test case becomes a step on the route', 'The failing building is marked in the town', 'Clear next steps you can hand straight to your agent'], v: 'tests', cap: 'A test run stopping at the failing test', row: true },
+    { c: 'var(--be)', tag: 'Source control', h: 'Commit and push in one click.', p: 'Changed files show their git status. Stage them, write a message, and commit and push without leaving the app.', li: ['Uses the git login already on your computer', 'Push problems explained, with a fix button where there is one', 'No credentials stored by the app'], v: 'git', cap: 'Committing and pushing to origin/main' },
+    { c: '#5CC8D6', tag: 'Hologram mode', h: 'Steer your project with your hands.', p: 'Turn on the camera and the town becomes a see-through hologram you control with gestures. Only your hand is tracked: the camera picture is never shown or saved.', li: ['Open hand to turn, two hands to zoom, fist to hold, double pinch to reset', 'A live hand tracker shows each gesture as it is recognised', 'Optional: everything else works with the mouse'], v: 'holo', cap: 'The hologram town following hand gestures' },
+  ];
+  const TESTS = ['Open the store', 'Log in', 'Add to cart', 'Add to wishlist', 'Check out'];
+  const row = `<div class="testrow"><ol id="trow">${TESTS.map((t) => `<li><span>${esc(t)}</span></li>`).join('')}</ol>
+    <div class="bar"><button type="button" id="play">Play the test walk</button><output id="tout" aria-live="polite">5 test cases on the route.</output></div></div>`;
+  document.getElementById('feats').innerHTML = FEATS.map((f, i) => `
+    <article class="board feat${i % 2 ? ' flip' : ''}" style="--c:${f.c}">
+      <div class="copy">
+        <span class="tag"><i></i>${esc(f.tag)}</span>
+        <h3>${esc(f.h)}</h3>
+        <p>${esc(f.p)}</p>
+        <ul>${f.li.map((l) => `<li>${tick}${esc(l)}</li>`).join('')}</ul>
+        ${f.row ? row : ''}
+      </div>
+      <figure class="photo" style="margin:0">
+        <button type="button" class="pp" aria-label="Pause clip: ${esc(f.cap)}">Pause</button>
+        <video src="media/clip-${f.v}.mp4" poster="media/clip-${f.v}.jpg" muted loop playsinline preload="none" aria-label="${esc(f.cap)}"></video>
+        <figcaption>Progress photo: ${esc(f.cap.charAt(0).toLowerCase() + f.cap.slice(1))}</figcaption>
+      </figure>
+    </article>`).join('');
+
+  /* ---------- faq ---------- */
+  const FAQ = [
+    ['Who is Codeville for?', 'Anyone who builds with a coding agent: vibe coders, people learning to code, and developers who want to see what their agent changed without reading every diff.'],
+    ['Windows warns me when I run the installer. Is that normal?', 'Yes. The installer is not code signed yet, so SmartScreen shows a warning the first time. Choose More info, then Run anyway. Each release lists the installer’s SHA-256 checksum so you can check the file.'],
+    ['Does my code leave my computer?', 'Not through Codeville. Its backend runs on your computer only. Claude Code itself talks to Anthropic as it always does.'],
+    ['Which coding agents work with it?', 'Claude Code, through the Codeville plugin. Other agents can use the same project tools (project map, analysis, test runs, git status) over the app’s local API.'],
+    ['What kinds of projects can I open?', 'Any folder. The analysis recognises common stacks such as React, Vite, Django, Node and Python, and finds your test and build commands.'],
+    ['Do I need a camera?', 'No. The camera is only for hologram mode. Rotate, zoom and reset buttons sit in the corner of the town.'],
+  ];
+  document.getElementById('faqs').innerHTML = FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
+
+  /* ---------- the town ---------- */
+  const svg = document.getElementById('town');
+  const TW = 46, TH = 23, BH = 19, OX = 181, OY = 104;
+  const P = (x, y, z) => [OX + (x - y) * TW / 2, OY + (x + y) * TH / 2 - z * BH];
+  const pts = (a) => a.map((p) => p.join(',')).join(' ');
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  const COL = { fe: '#1FA2D2', be: '#E8892B', te: '#3BB36A', db: '#E7A88E', sv: '#E3C24D' };
+  const block = (x, y, z, c, s = .78, extra = '') => {
+    const a = P(x, y, z + 1), b = P(x + s, y, z + 1), cc = P(x + s, y + s, z + 1), d = P(x, y + s, z + 1);
+    const b0 = P(x + s, y, z), c0 = P(x + s, y + s, z), d0 = P(x, y + s, z);
+    return `<g ${extra}><polygon points="${pts([a, b, cc, d])}" fill="${shade(c, 1.12)}"/><polygon points="${pts([d, cc, c0, d0])}" fill="${shade(c, .82)}"/><polygon points="${pts([cc, b, b0, c0])}" fill="${shade(c, .62)}"/></g>`;
+  };
+  const DIST = [
+    { n: 'Login & Auth', x: 0, y: 0, b: [[0, 0, 'fe', 3], [1, 0, 'be', 2], [0, 1, 'te', 1]] },
+    { n: 'Cart', x: 3.4, y: 0, b: [[0, 0, 'fe', 2], [1, 0, 'be', 2], [1, 1, 'te', 1]] },
+    { n: 'Products', x: 6.8, y: 0, b: [[0, 0, 'fe', 2], [1, 0, 'be', 4], [0, 1, 'db', 2]] },
+    { n: 'Payment', x: 0, y: 3.4, b: [[0, 0, 'be', 2], [1, 1, 'sv', 2]] },
+    { n: 'Search', x: 3.4, y: 3.4, b: [[0, 0, 'fe', 1], [1, 0, 'be', 1]] },
+    { n: 'Wishlist', x: 6.8, y: 3.4, b: [], fresh: true },
+  ];
+  const NEW = [[0, 0, 'fe', 1, 0], [0, 0, 'fe', 1, 1], [1, 0, 'be', 1, 0], [0, 1, 'te', 1, 0]];
+  const plot = (d) => { const s = 2.2, a = P(d.x - .2, d.y - .2, 0), b = P(d.x + s, d.y - .2, 0), c = P(d.x + s, d.y + s, 0), e = P(d.x - .2, d.y + s, 0);
+    return `<polygon class="slab${d.fresh ? ' fresh' : ''}" points="${pts([a, b, c, e])}" fill="${d.fresh ? 'url(#chev0)' : '#26332c'}" stroke="#3a4a41" stroke-width="1"/>`; };
+  const label = (d) => { const [x, y] = P(d.x + 2.2, d.y + 2.2, 0); const w = d.n.length * 6.6 + 12;
+    return `<g><rect x="${x - w / 2}" y="${y + 3}" width="${w}" height="17" rx="2" fill="#0d110f" stroke="#3a4a41"/><text x="${x}" y="${y + 15.5}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#E9EDE8" font-family="Overpass, sans-serif">${esc(d.n)}</text></g>`; };
+  const drawTown = (built, failed) => {
+    const parts = [];
+    for (const d of DIST) {
+      const list = d.fresh ? NEW.slice(0, built).map(([x, y, l, h, z]) => [x, y, l, h, z]) : d.b.map(([x, y, l, h]) => [x, y, l, h, 0]);
+      list.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[4] - q[4]);
+      parts.push({ k: d.x + d.y, s: plot(d) + list.map(([x, y, l, h, z]) => Array.from({ length: h }, (_, i) => block(d.x + x + .1, d.y + y + .1, z + i, COL[l])).join('')).join('') });
+    }
+    parts.sort((a, b) => a.k - b.k);
+    const fail = failed ? (() => { const [x, y] = P(9, 5.6, 0); return `<g><rect x="${x - 62}" y="${y + 24}" width="124" height="22" rx="2" fill="#F2A900"/><text x="${x}" y="${y + 39.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#141714" font-family="Overpass, sans-serif">Test stopped here</text></g>`; })() : '';
+    svg.innerHTML = `<defs><pattern id="chev0" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#26332c"/>${failed ? '<rect width="5" height="10" fill="#F2A900"/>' : ''}</pattern></defs>` + parts.map((p) => p.s).join('') + DIST.map(label).join('') + fail;
+  };
+
+  /* ---------- the replay ---------- */
+  const STEPS = [
+    ['Sub-agent planned the wishlist feature', null],
+    ['Wrote', 'wishlist/Wishlist.tsx'],
+    ['Wrote', 'wishlist/HeartButton.tsx'],
+    ['Wrote', 'store/wishlist.py'],
+    ['Wrote', 'tests/test_wishlist.py'],
+    ['Ran the tests: 3 passed, 1 failed', null],
+  ];
+  const stepsEl = document.getElementById('steps'), failEl = document.getElementById('fail'), walkEl = document.getElementById('walk');
+  const WALK = ['Open the store', 'Log in', 'Add to cart', 'Add to wishlist'];
+  const render = (n, w) => {
+    stepsEl.innerHTML = STEPS.map(([t, f], i) => `<li class="${i < n ? 'on' : 'wait'}${i === 5 && n > 5 ? ' bad' : ''}"><b>${String(i + 1).padStart(2, '0')}</b><span>${esc(t)}${f ? ` <code>${esc(f)}</code>` : ''}</span></li>`).join('');
+    const built = Math.max(0, Math.min(4, n - 1));
+    walkEl.innerHTML = WALK.map((t, i) => `<span class="${i < w ? (i === 3 ? 'bad' : 'pass') : ''}">${esc(t)}</span>`).join('');
+    failEl.style.opacity = w >= 4 ? 1 : 0;
+    drawTown(built, w >= 4);
+  };
+  let timer = null;
+  const play = () => {
+    clearTimeout(timer);
+    if (still) { render(6, 4); return; }
+    let n = 0, w = 0;
+    const tick = () => { if (n < 6) n++; else w++; render(n, w); if (w < 4) timer = setTimeout(tick, n < 6 ? 750 : 600); };
+    render(0, 0); timer = setTimeout(tick, 500);
+  };
+  document.getElementById('replay').addEventListener('click', play);
+  const heroIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { play(); heroIO.disconnect(); } }, { threshold: .3 });
+  render(6, 4); heroIO.observe(svg);
+
+  /* ---------- the test walk ---------- */
+  const trow = document.getElementById('trow'), tout = document.getElementById('tout');
+  let walking = null;
+  document.getElementById('play').addEventListener('click', () => {
+    clearTimeout(walking);
+    const li = [...trow.children]; li.forEach((x) => (x.className = ''));
+    let i = 0;
+    const step = () => {
+      li.forEach((x, k) => x.classList.toggle('here', k === i));
+      if (i === 3) { li[3].className = 'bad'; tout.textContent = 'Stopped at Add to wishlist: POST /wishlist returned 404. Fix backend/urls.py, then run again.'; return; }
+      li[i].classList.add('pass'); tout.textContent = `Passed: ${TESTS[i]}`; i++;
+      walking = setTimeout(step, still ? 0 : 650);
+    };
+    step();
+  });
+
+  /* ---------- clips and copy ---------- */
+  const clips = document.querySelectorAll('video[loop]');
+  const setBtn = (v) => { const b = v.parentElement.querySelector('.pp'); const on = v.dataset.held !== '1' && !still; b.textContent = on ? 'Pause' : 'Play'; b.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} clip: ${v.getAttribute('aria-label')}`); };
+  clips.forEach((v) => { if (still) v.dataset.held = '1'; setBtn(v);
+    v.parentElement.querySelector('.pp').addEventListener('click', () => {
+      if (v.dataset.held === '1') { v.dataset.held = '0'; v.play().catch(() => {}); b2(v, 'Pause'); } else { v.dataset.held = '1'; v.pause(); b2(v, 'Play'); }
+    }); });
+  function b2(v, t) { const b = v.parentElement.querySelector('.pp'); b.textContent = t; b.setAttribute('aria-label', `${t} clip: ${v.getAttribute('aria-label')}`); }
+  if ('IntersectionObserver' in window) {
+    const clipIO = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting && e.target.dataset.held !== '1' ? e.target.play().catch(() => {}) : e.target.pause())), { threshold: .25 });
+    clips.forEach((v) => clipIO.observe(v));
   }
+  document.getElementById('copy').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(document.getElementById('cmd').textContent); e.target.textContent = 'Copied'; }
+    catch { e.target.textContent = 'Select the text to copy'; }
+  });
+}
 </script>
 </body>
 </html>

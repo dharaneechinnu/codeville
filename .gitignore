@@ -17,3 +17,6 @@ src/renderer/public/mediapipe/
 # promo soundtrack (regenerate with promo/render/music.mjs)
 promo/audio/
 
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
