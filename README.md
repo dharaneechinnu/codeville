@@ -147,12 +147,18 @@ new person can read a project without opening anything:
 |---|---|---|
 | Door | Yellow, with a path to the street | The way in: the page or screen people enter through, or the routes file when there are no screens. |
 | Window | Light blue | A screen people see (a frontend file). |
-| Floor | Orange | The work inside (a backend file). |
+| Floor | An orange band at the foot of the storey | The work inside (a backend file). |
 | Roof | Green | A test file. A house with no roof has no tests. |
-| Grey walls | Grey | Plain structure that carries windows. Not a file. |
+| Storey with no band | The house's own wall colour | Plain structure that carries windows. Not a file. |
 
 Point at any part to see `Door · Cart.tsx` and so on; click or pinch to open it. The database stays its own building
 and outside services are small blocks.
+
+The houses stand in a real town: one house per city block, with streets, crossings, sidewalks, lawns and trees,
+street lamps, parked and moving cars, and a skyline far away. None of that is a file and none of it can be picked;
+it hides in hologram mode. The one exception is the bus: it drives the user flow from step to step and waits at a
+stop in front of each step's house. Walls take real colours (brick, stone, stucco, glass) picked per house, so
+the town reads as a town; the file parts keep their colours.
 
 ## Building styles
 

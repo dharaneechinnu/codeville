@@ -148,9 +148,9 @@ function About(): JSX.Element | null {
           <ul className="readkey" aria-label="How to read a building">
             <li><i className="k-door" /><b>Door</b> the way in: the page or route people enter through</li>
             <li><i className="k-window" /><b>Window</b> a screen people see (frontend file)</li>
-            <li><i className="k-floor" /><b>Floor</b> the work inside (backend file)</li>
+            <li><i className="k-floor" /><b>Floor</b> a storey with an orange band: the work inside (backend file)</li>
             <li><i className="k-roof" /><b>Roof</b> a test file. No roof means no tests.</li>
-            <li><i className="k-shell" /><b>Grey</b> plain structure, not a file</li>
+            <li><i className="k-shell" /><b>Plain</b> a storey with no band: structure, not a file</li>
           </ul>
           <div className="legend" aria-label="Block colors">
             {LAYER_NAMES.map(([k, name]) => (

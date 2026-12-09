@@ -471,7 +471,7 @@ input[type='text'], .pathform input, .tin input { background: #05060d; border: 2
 .readkey li { display: flex; align-items: baseline; gap: 6px; }
 .readkey b { font: 700 11px var(--mono); color: var(--text); min-width: 52px; }
 .readkey i { flex: none; width: 10px; height: 10px; align-self: center; }
-.k-door { background: #ffd23f; } .k-window { background: #19c6e6; } .k-floor { background: #ff9f43; } .k-roof { background: #5be37a; } .k-shell { background: #7f869e; }
+.k-door { background: #ffd23f; } .k-window { background: #19c6e6; } .k-floor { background: linear-gradient(#c8b38f 0 60%, #ff9f43 60%); } .k-roof { background: #5be37a; } .k-shell { background: #c8b38f; }
 
 /* Flow: asking the connected agent to read the code */
 .flask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 12px; border: 2px dashed var(--warn); background: rgba(255,176,46,.06); font-size: 13px; }

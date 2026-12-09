@@ -105,8 +105,8 @@ function drawWall(g: CanvasRenderingContext2D, style: BuildingStyle, x: number, 
 const walls = new Map<string, THREE.CanvasTexture>();
 
 /** The wall of one floor: the layer's colour with this style's windows, some of them lit. */
-function wallTexture(style: BuildingStyle, color: THREE.Color, bays: number, plain = false): THREE.CanvasTexture {
-  const key = `${style}:${color.getHexString()}:${bays}:${plain}`;
+function wallTexture(style: BuildingStyle, color: THREE.Color, bays: number, plain = false, lit = 0.38, band = ''): THREE.CanvasTexture {
+  const key = `${style}:${color.getHexString()}:${bays}:${plain}:${lit}:${band}`;
   let tex = walls.get(key);
   if (tex) return tex;
   const c = document.createElement('canvas');
@@ -119,7 +119,14 @@ function wallTexture(style: BuildingStyle, color: THREE.Color, bays: number, pla
   for (let i = 0; i < BAYS; i++) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     if (plain) drawWall(g, style, i * 64, 64, 64, color);
-    else drawBay(g, style, i * 64, 64, 64, color, seed % 100 < 38);
+    else drawBay(g, style, i * 64, 64, 64, color, seed % 100 < lit * 100);
+  }
+  if (band) {
+    // a coloured band along the foot of the wall: this storey is a file
+    g.fillStyle = band;
+    g.fillRect(0, 64 * 0.84, c.width, 64 * 0.16);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(0, 64 * 0.84, c.width, 2);
   }
   tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -136,6 +143,34 @@ export function floorMaterials(style: BuildingStyle, color: THREE.Color, width: 
   const side = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ map: wallTexture(style, color, bays, plain), roughness: style === 'office' ? 0.35 : 0.85, metalness: style === 'office' ? 0.25 : 0, emissive: '#000000' });
   const slab = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: shade(color, -0.2), roughness: 0.9, emissive: '#000000' });
   return [side(), side(), slab(), slab(), side(), side()];
+}
+
+/** The six materials of one storey of a house. The front is a plain wall, because the windows there are files you
+ * can pick; the sides and the back carry painted windows, a few of them lit, so the house reads as a real building. */
+export function storeyMaterials(style: BuildingStyle, color: THREE.Color, w: number, d: number, band = ''): THREE.MeshStandardMaterial[] {
+  const rough = style === 'office' ? 0.35 : 0.85;
+  const metal = style === 'office' ? 0.25 : 0;
+  const mk = (tex: THREE.CanvasTexture): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal, emissive: '#000000' });
+  const side = (): THREE.MeshStandardMaterial => mk(wallTexture(style, color, Math.max(2, Math.round(d / 0.85)), false, 0.3, band));
+  const back = (): THREE.MeshStandardMaterial => mk(wallTexture(style, color, Math.max(2, Math.round(w / 0.85)), false, 0.3, band));
+  const front = mk(wallTexture(style, color, Math.max(2, Math.round(w / 0.85)), true, 0, band));
+  const slab = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: shade(color, -0.2), roughness: 0.9, emissive: '#000000' });
+  // BoxGeometry faces: +x, -x, +y, -y, +z (the street), -z
+  return [side(), side(), slab(), slab(), front, back()];
+}
+
+/** Real wall colours for each style: brick, stone, stucco, concrete, painted wood. A house picks one from its name. */
+const FACADES: Record<BuildingStyle, string[]> = {
+  shop: ['#d9c7a3', '#c98d6b', '#9fb7c9', '#d6a5a0', '#b9c69a', '#e3d3b0'],
+  apartment: ['#cfc6b8', '#b7a99a', '#a9b3bd', '#d8cfbf', '#9c8f84', '#c4b39c'],
+  library: ['#c8b38f', '#b9a27e', '#a5674f', '#d2c3a3', '#9d6a55'],
+  office: ['#6d7f96', '#5b6d86', '#8a9bb0', '#4f6078', '#7d8ea0'],
+  workshop: ['#a4553f', '#8f4a3a', '#b0674c', '#7b6a5e', '#996049'],
+};
+export function facadeFor(style: BuildingStyle, key: string): THREE.Color {
+  const list = FACADES[style];
+  const h = [...key].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 11);
+  return new THREE.Color(list[h % list.length]);
 }
 
 const solid = (color: string, rough = 0.9): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough });
