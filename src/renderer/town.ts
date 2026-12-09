@@ -345,8 +345,11 @@ export class Town {
       this.scene.add(this.holoGrid);
     }
     const span = Math.max(xHi - xLo, zHi - zLo);
+    // a GridHelper keeps its colours in its geometry, so the new one is made in the hologram colour too
+    const fresh = new THREE.GridHelper(span, Math.round(span / 2.2), '#2fd6ee', '#2fd6ee');
     this.holoGrid.geometry.dispose();
-    this.holoGrid.geometry = new THREE.GridHelper(span, Math.round(span / 2.2)).geometry;
+    this.holoGrid.geometry = fresh.geometry;
+    fresh.material.dispose();
     this.holoGrid.position.set((xLo + xHi) / 2, 0.01, (zLo + zHi) / 2);
 
     // the sun's shadows cover the whole town

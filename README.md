@@ -71,11 +71,12 @@ python backend/serve.py token --new
 
 `start` prints the address of its settings page. Open it in a browser and paste the token once: it shows the port,
 uptime, remote access, the AI that is set up, the local model servers it found, and lets you change the name, port, host,
-remote access or the token. Port, host and remote access apply at the next start. Settings live in
-`~/.code-visualizer/config.json` (readable only by you).
+remote access or the token. Port, host and remote access wait under `next` in the config and apply at the next start,
+so `port` always says where the running server is. A new token works at once and the old one stops: give clients the
+new one. Settings live in `~/.code-visualizer/config.json` (readable only by you).
 
-By default the server listens on `127.0.0.1` only. With remote access on it listens on the network, and every call still
-needs the token. To use it from another computer, open the **AI Hub, Server**, pick **Another server**, paste its address
+By default the server listens on `127.0.0.1` only. With remote access on it listens on the network as well (every
+network with host `0.0.0.0`, or one IPv4 address plus `127.0.0.1`), and every call still needs the token. To use it from another computer, open the **AI Hub, Server**, pick **Another server**, paste its address
 and token, and press **Connect**; the window checks the server answers, saves the choice in `desktop.json` and restarts.
 If that server stops answering, the window starts this computer's server and says so.
 

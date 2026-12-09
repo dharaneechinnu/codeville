@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from visualizer import ai
-from visualizer.config import config_path, load_config, save_config
+from visualizer.config import apply_next, config_path, listen_on, load_config, save_config, update_config
 
 
 @pytest.fixture
@@ -42,7 +42,48 @@ def test_server_settings_round_trip(auth, restore_config):
     assert r.status_code == 200
     d = r.json()
     assert d["name"] == "Build box" and d["port"] == 4400 and d["allowRemote"] is True and d["restartNeeded"] is True
-    assert load_config()["port"] == 4400
+    # Until the server starts again, "port" still says where it listens, so clients reading config.json find it.
+    cfg = load_config()
+    assert cfg["port"] == 4317 and cfg["allowRemote"] is False and cfg["name"] == "Build box"
+    assert d["listening"] == {"port": 4317, "host": "127.0.0.1"}
+    # At the next start the waiting settings become the real ones.
+    started = apply_next(cfg)
+    assert started["port"] == 4400 and started["allowRemote"] is True and "next" not in load_config()
+
+
+def test_saving_the_current_values_needs_no_restart(auth, restore_config):
+    d = auth.post("/api/server", {"port": 4317, "allowRemote": False}, format="json").json()
+    assert d["restartNeeded"] is False and "next" not in load_config()
+
+
+def test_new_token_works_at_once_and_is_returned(auth, token, restore_config):
+    r = auth.post("/api/server", {"newToken": True}, format="json")
+    assert r.status_code == 200
+    new = r.json()["token"]
+    assert new != token and load_config()["token"] == new
+    # the old token no longer works; the new one does
+    assert auth.get("/api/server").status_code in (401, 403)
+    auth.credentials(HTTP_X_CV_TOKEN=new)
+    assert auth.get("/api/server").status_code == 200
+    assert "token" not in auth.get("/api/server").json()
+
+
+def test_only_ipv4_hosts_are_accepted(restore_config):
+    for bad in ("[::]", "::", "my host", "10.0.0.300"):
+        with pytest.raises(ValueError):
+            update_config(host=bad)
+    update_config(host="192.168.1.20")
+
+
+def test_one_network_address_also_listens_on_this_computer():
+    base = {"port": 4317, "token": "x" * 24, "name": "n"}
+    assert listen_on({**base, "allowRemote": False, "host": "192.168.1.20"}) == ["127.0.0.1"]
+    assert listen_on({**base, "allowRemote": True, "host": "0.0.0.0"}) == ["0.0.0.0"]
+    assert listen_on({**base, "allowRemote": True, "host": "192.168.1.20"}) == ["127.0.0.1", "192.168.1.20"]
+
+
+def test_embedding_models_are_never_the_default():
+    assert ai._model_ids({"data": [{"id": "all-minilm"}, {"id": "text-embedding-nomic-embed-text-v1.5"}, {"id": "qwen2.5-coder-7b"}]})[0] == "qwen2.5-coder-7b"
 
 
 def test_bad_port_is_refused(auth, restore_config):

@@ -236,6 +236,8 @@ interface ServerInfo {
   port: number;
   uptime: number;
   allowRemote: boolean;
+  /** Where the server listens right now; port and remote settings saved since apply at its next start. */
+  listening: { port: number; host: string };
   platform: string;
   tokenHint: string;
 }
@@ -250,10 +252,12 @@ function ServerTab(): JSX.Element {
   const [token, setToken] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
   useEffect(() => {
     void api<ServerInfo>('/api/server').then(setInfo).catch(() => setInfo(null));
     void b.getServer?.().then((c) => {
       setMode(c.mode);
+      setHasToken(c.mode === 'remote' && c.hasToken);
       if (c.mode === 'remote') setUrl(c.url);
     });
   }, [b]);
@@ -279,7 +283,7 @@ function ServerTab(): JSX.Element {
           <dl>
             <div><dt>Up</dt><dd>{since(info.uptime)}</dd></div>
             <div><dt>Version</dt><dd>{info.version}</dd></div>
-            <div><dt>Remote</dt><dd>{info.allowRemote ? 'On' : 'Off'}</dd></div>
+            <div><dt>Remote</dt><dd>{info.listening.host !== '127.0.0.1' ? 'On' : 'Off'}</dd></div>
           </dl>
         )}
         <button className="btn ib" onClick={() => window.open(`${b.baseUrl}/`, '_blank')} title="Port, token, name and remote access">
@@ -322,7 +326,7 @@ function ServerTab(): JSX.Element {
             </label>
             <label>
               <span>Token</span>
-              <input type="password" autoComplete="off" spellCheck={false} placeholder="From the server's settings page" value={token} onChange={(e) => setToken(e.target.value)} required />
+              <input type="password" autoComplete="off" spellCheck={false} placeholder={hasToken ? 'Leave empty to keep the saved token' : "From the server's settings page"} value={token} onChange={(e) => setToken(e.target.value)} required={!hasToken} />
             </label>
           </>
         )}

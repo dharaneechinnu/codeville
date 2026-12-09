@@ -137,7 +137,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
   const load = async () => {
     const s = await call('/api/server');
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-    $('hPort').textContent = s.listening.port; $('hUp').textContent = dur(s.uptime); $('hRemote').textContent = s.allowRemote ? 'On' : 'Off';
+    $('hPort').textContent = s.listening.port; $('hUp').textContent = dur(s.uptime); $('hRemote').textContent = s.listening.host !== '127.0.0.1' ? 'On' : 'Off';
     $('addr').textContent = `${location.protocol}//${location.host}`;
     $('cfgPath').textContent = s.configPath;
     $('name').value = s.name; $('port').value = s.port; $('host').value = s.allowRemote ? s.host : ''; $('remote').checked = s.allowRemote;
@@ -169,7 +169,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
   });
   $('newTok').addEventListener('click', async () => {
     if ($('newTok').dataset.armed !== '1') { $('newTok').dataset.armed = '1'; $('newTok').textContent = 'Sure? Clients must reconnect'; return; }
-    try { const s = await call('/api/server', { newToken: true }); say($('cfgMsg'), 'warn', `New token saved (${s.tokenHint}). Restart the server, then give clients the new token.`); }
+    try { const s = await call('/api/server', { newToken: true }); token = s.token; try { sessionStorage.setItem('cv-token', token); } catch {} say($('cfgMsg'), 'warn', `New token in use now (${s.tokenHint}). The old one stopped working: give clients the new one, and restart any open Codeville app.`); }
     catch (err) { say($('cfgMsg'), 'bad', err.message); }
     $('newTok').dataset.armed = ''; $('newTok').textContent = 'New token';
   });

@@ -80,14 +80,15 @@ export function Toasts(): JSX.Element {
   const [list, setList] = useState<Toast[]>([]);
   // Events from before the window opened (the server replays its history) make no toast.
   const opened = useRef(Date.now() - 2000);
-  const seen = useRef('');
+  // Every event id already looked at. When the stream reconnects the server replays its history, and those copies
+  // must not toast a second time.
+  const seen = useRef(new Set<string>());
   useEffect(() => {
-    const last = events[events.length - 1];
-    if (!last || last.id === seen.current) return;
-    const from = events.findIndex((e) => e.id === seen.current);
-    const fresh = events.slice(from + 1).filter((e) => e.ts >= opened.current);
-    seen.current = last.id;
-    const made = fresh.map(toastOf).filter((t): t is Toast => !!t);
+    const fresh = events.filter((e) => !seen.current.has(e.id));
+    if (!fresh.length) return;
+    for (const e of fresh) seen.current.add(e.id);
+    if (seen.current.size > 2000) seen.current = new Set([...seen.current].slice(-1000));
+    const made = fresh.filter((e) => e.ts >= opened.current).map(toastOf).filter((t): t is Toast => !!t);
     if (!made.length) return;
     setList((l) => [...l, ...made].slice(-3));
     for (const t of made) window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), t.tone === 'bad' ? 9000 : 5000);

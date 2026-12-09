@@ -27,15 +27,22 @@ import django  # noqa: E402
 VERSION = "0.2.0"
 
 
-def free_port(start: int, host: str = "127.0.0.1") -> int:
+def _can_bind(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def free_port(start: int, hosts: list[str] | str = "127.0.0.1") -> int:
+    """The first port from `start` that is free on every one of the hosts."""
+    hosts = [hosts] if isinstance(hosts, str) else hosts
     for port in range(start, start + 20):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
-            try:
-                s.bind((host, port))
-                return port
-            except OSError:
-                continue
+        if all(_can_bind(h, port) for h in hosts):
+            return port
     raise SystemExit(f"No free port between {start} and {start + 19}")
 
 
@@ -49,7 +56,7 @@ def _health(port: int) -> dict | None:
 
 def start(port_arg: int | None) -> None:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cv_backend.settings")
-    from visualizer.config import bind_host, config_dir, config_path, load_config, save_config
+    from visualizer.config import apply_next, config_dir, config_path, listen_on, load_config, save_config
 
     # The database lives in this folder, and migrate runs before anything else would create it.
     os.makedirs(config_dir(), exist_ok=True)
@@ -58,6 +65,8 @@ def start(port_arg: int | None) -> None:
         print(f"Codeville Server is already running on port {cfg['port']}.", flush=True)
         return
 
+    # a port, host or remote setting saved while the server ran applies now
+    cfg = apply_next(cfg)
     django.setup()
     from django.core.management import call_command
 
@@ -65,9 +74,9 @@ def start(port_arg: int | None) -> None:
     from visualizer.hub import hub
 
     hub.load_from_db()
-    host = bind_host(cfg)
+    hosts = listen_on(cfg)
     wanted = port_arg or cfg["port"]
-    port = free_port(wanted, host)
+    port = free_port(wanted, hosts)
     if port != cfg["port"]:
         save_config({**cfg, "port": port})
 
@@ -76,10 +85,10 @@ def start(port_arg: int | None) -> None:
 
     print(f"Codeville Server {VERSION}: http://127.0.0.1:{port}", flush=True)
     if cfg["allowRemote"]:
-        print(f"Remote access is ON: listening on {host}:{port}. Every call needs the token.", flush=True)
+        print(f"Remote access is ON: listening on {', '.join(hosts)} port {port}. Every call needs the token.", flush=True)
     print(f"Settings page: http://127.0.0.1:{port}/", flush=True)
     print(f"Config (port and token): {config_path()}", flush=True)
-    serve(application, host=host, port=port, threads=32, ident="codeville-server")
+    serve(application, listen=" ".join(f"{h}:{port}" for h in hosts), threads=32, ident="codeville-server")
 
 
 def status() -> int:
@@ -91,6 +100,8 @@ def status() -> int:
     print(f"  port         {cfg['port']}")
     print(f"  remote       {'on, ' + cfg['host'] if cfg['allowRemote'] else 'off (this computer only)'}")
     print(f"  name         {cfg['name']}")
+    if cfg.get("next"):
+        print(f"  next start   {json.dumps(cfg['next'])}")
     print(f"  config       {config_path()}")
     if h:
         print(f"  version      {h.get('version', '?')}")
@@ -122,7 +133,7 @@ def token(args) -> int:
     cfg = update_config(new_token=True) if args.new else load_config()
     print(cfg["token"])
     if args.new:
-        print("New token saved. Restart the server, and give clients the new token.", file=sys.stderr)
+        print("New token saved. The old token stopped working now: give clients the new one.", file=sys.stderr)
     return 0
 
 

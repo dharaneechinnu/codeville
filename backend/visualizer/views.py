@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from . import state
 from .claude_hooks import from_claude_hook
-from .config import bind_host, config_path, load_config, update_config
+from .config import bind_host, config_path, effective, load_config, update_config
 from .events import parse_new_event
 from .git import NotARepo, git_status
 from .hub import hub
@@ -37,18 +37,17 @@ VERSION = "0.2.0"
 
 
 def server_info() -> dict:
+    # port, host and allowRemote as saved (what the form shows); "listening" is where this process really is
     cfg = load_config()
+    nxt = effective(cfg)
     return {
-        "name": cfg["name"], "version": VERSION, "port": cfg["port"], "host": cfg["host"], "allowRemote": cfg["allowRemote"],
-        "bindHost": bind_host(cfg), "configPath": str(config_path()), "uptime": int(time.time() - STARTED), "pid": os.getpid(),
-        "python": sys.version.split()[0], "platform": platform.system(), "listening": LISTENING,
+        "name": cfg["name"], "version": VERSION, "port": nxt["port"], "host": nxt["host"], "allowRemote": nxt["allowRemote"],
+        "bindHost": bind_host(nxt), "restartNeeded": bool(cfg.get("next")), "configPath": str(config_path()), "uptime": int(time.time() - STARTED), "pid": os.getpid(),
+        "python": sys.version.split()[0], "platform": platform.system(), "listening": {"port": cfg["port"], "host": bind_host(cfg)},
         "tokenHint": cfg["token"][:4] + "…" + cfg["token"][-4:],
     }
 
 
-# Where this process is listening, as it was when it started (settings saved later apply at the next start).
-_boot = load_config()
-LISTENING = {"port": _boot["port"], "host": bind_host(_boot)}
 
 
 class HealthView(APIView):
@@ -315,7 +314,10 @@ class ServerView(APIView):
         except (ValueError, TypeError) as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         info = server_info()
-        info["restartNeeded"] = info["listening"] != {"port": info["port"], "host": info["bindHost"]} or d.get("newToken") is True
+        if d.get("newToken") is True:
+            # The new token works now and the old one no longer does. The caller proved it held the old one,
+            # so it gets the new one back and can carry on.
+            info["token"] = load_config()["token"]
         return Response(info)
 
 

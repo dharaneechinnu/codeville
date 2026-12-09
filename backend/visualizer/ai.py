@@ -326,7 +326,13 @@ def _model_ids(data) -> list:
         mid = (m.get("id") or m.get("name") or m.get("model")) if isinstance(m, dict) else m
         if isinstance(mid, str) and mid and mid not in out:
             out.append(mid)
-    return sorted(out)
+    # Chat models first, in name order; embedding models (they cannot write code) last, so never the default.
+    return sorted(out, key=lambda m: (_is_embedding(m), m.lower()))
+
+
+def _is_embedding(model: str) -> bool:
+    m = model.lower()
+    return any(k in m for k in ("embed", "minilm", "bge-", "e5-", "rerank"))
 
 
 def list_models(provider: str, timeout: float = 4.0) -> dict:

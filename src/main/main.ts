@@ -229,6 +229,9 @@ ipcMain.handle('server-set', async (_e, raw: unknown) => {
     if (!p.ok) return p;
     saveChoice({ mode: 'remote', url, token });
   }
+  // app.exit skips before-quit, so stop the server this app started here, or it would keep running with no owner
+  backend?.kill();
+  backend = null;
   app.relaunch();
   app.exit(0);
   return { ok: true };
