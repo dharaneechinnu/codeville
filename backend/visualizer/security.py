@@ -1,6 +1,7 @@
-"""Who may call the backend. It listens on this computer only, and three checks keep other web pages out:
-the Host must be local (stops DNS tricks), the Origin must be the app or a local dev page, and every call
-except /health needs the token that only this user's config file holds."""
+"""Who may call the backend. By default it listens on this computer only, and three checks keep other web pages out:
+the Host must be local (stops DNS tricks), the Origin must be the app, a local dev page or the server's own settings
+page, and every call except /health and the settings page itself needs the token that only the config file holds.
+With remote access on, the Host check is dropped (the server is reached by its network address); the token stays."""
 
 from __future__ import annotations
 
@@ -30,10 +31,13 @@ class GuardMiddleware:
 
     def __call__(self, request):
         host = request.META.get("HTTP_HOST", "")
-        if not HOST_OK.match(host):
+        remote = load_config().get("allowRemote") is True
+        if not HOST_OK.match(host) and not remote:
             return JsonResponse({"error": "This address is not allowed"}, status=403)
         origin: Optional[str] = request.META.get("HTTP_ORIGIN")
-        if origin is not None and not origin_allowed(origin):
+        # The server's own settings page is served from the server itself, so its origin is the server's address.
+        own = origin is not None and host and origin in (f"http://{host}", f"https://{host}")
+        if origin is not None and not own and not origin_allowed(origin):
             return JsonResponse({"error": "This page is not allowed to talk to the app"}, status=403)
         if request.method == "OPTIONS":
             response = HttpResponse(status=204)

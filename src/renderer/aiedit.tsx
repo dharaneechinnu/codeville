@@ -1,5 +1,6 @@
 /** Editing a file with AI: the prompt bar under the editor, the review of the proposed change, and provider setup. */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ico } from './icons.js';
 import { api } from './api.js';
 import { TIER, openAISetup, useAISettings, type AIEdit, type AIProvider } from './ai.js';
 import { lineDiff } from './diff.js';
@@ -199,12 +200,14 @@ export function AIModels(): JSX.Element {
   );
 }
 
-function ProviderRow({ p, active, open, onToggle, save }: { p: AIProvider; active: boolean; open: boolean; onToggle: () => void; save: (b: Record<string, unknown>) => Promise<unknown> }): JSX.Element {
+export function ProviderRow({ p, active, open, onToggle, save }: { p: AIProvider; active: boolean; open: boolean; onToggle: () => void; save: (b: Record<string, unknown>) => Promise<unknown> }): JSX.Element {
   const [key, setKey] = useState('');
   const [model, setModel] = useState(p.model);
   const [url, setUrl] = useState(p.baseUrl);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<string[]>([]);
+  const noKey = p.id === 'ollama' || p.id === 'lmstudio';
 
   useEffect(() => {
     setModel(p.model);
@@ -246,7 +249,7 @@ function ProviderRow({ p, active, open, onToggle, save }: { p: AIProvider; activ
             });
           }}
         >
-          {p.id !== 'ollama' && (
+          {!noKey && (
             <label>
               <span>API key {p.keyUrl && <a href={p.keyUrl} target="_blank" rel="noreferrer">Get a key</a>}</span>
               <input
@@ -266,8 +269,24 @@ function ProviderRow({ p, active, open, onToggle, save }: { p: AIProvider; activ
           <label>
             <span>Model</span>
             <input id={`ai-model-${p.id}`} type="text" list={`ai-models-${p.id}`} spellCheck={false} value={model} onChange={(e) => setModel(e.target.value)} placeholder="Model name" />
-            <datalist id={`ai-models-${p.id}`}>{p.models.map((m) => <option key={m} value={m} />)}</datalist>
+            <datalist id={`ai-models-${p.id}`}>{[...new Set([...found, ...p.models])].map((m) => <option key={m} value={m} />)}</datalist>
           </label>
+          {(p.hasKey || !p.needsKey) && (
+            <button
+              type="button"
+              className="btn sm ib"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const r = await api<{ models: string[] }>(`/api/ai/models?provider=${encodeURIComponent(p.id)}`);
+                  setFound(r.models);
+                  return r.models.length ? `${r.models.length} models found. Pick one in the Model box.` : 'The provider listed no models.';
+                })
+              }
+            >
+              <Ico name="scan" size={13} /> Find models
+            </button>
+          )}
           {p.editableUrl && (
             <label>
               <span>Address</span>

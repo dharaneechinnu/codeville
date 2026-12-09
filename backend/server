@@ -1,0 +1,5 @@
+#!/bin/sh
+# Codeville Server: the backend as an app of its own. Run "./server status", "./server config" or "./server token".
+cd "$(dirname "$0")"
+PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
+exec "$PY" serve.py "$@"

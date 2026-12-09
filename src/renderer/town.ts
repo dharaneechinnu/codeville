@@ -152,7 +152,7 @@ export class Town {
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor('#0a0c16');
+    this.renderer.setClearColor('#0D1226');
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
 
@@ -160,7 +160,7 @@ export class Town {
     this.labels.className = 'cv-labels';
     host.appendChild(this.labels);
 
-    this.fog = new THREE.Fog('#0a0c16', 60, 160);
+    this.fog = new THREE.Fog('#0D1226', 60, 160);
     this.scene.fog = this.fog;
     this.scene.add(new THREE.HemisphereLight('#bcd0ff', '#1b1330', 1.1));
     const sun = new THREE.DirectionalLight('#ffffff', 1.6);
@@ -248,11 +248,11 @@ export class Town {
     this.extent = Math.max(w, d) + 8;
     this.wide = w > d * 1.6;
 
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), new THREE.MeshStandardMaterial({ color: '#1a1b45', roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), new THREE.MeshStandardMaterial({ color: '#1E2A5E', roughness: 1 }));
     ground.position.set(xC, -0.5, (zMin + zMax) / 2);
     ground.userData.ground = true;
     this.scene.add(ground);
-    const grid = new THREE.GridHelper(Math.max(w, d), Math.round(Math.max(w, d) / 2.2), '#2d3361', '#222750');
+    const grid = new THREE.GridHelper(Math.max(w, d), Math.round(Math.max(w, d) / 2.2), '#34428A', '#26316A');
     grid.position.set(ground.position.x, 0.01, ground.position.z);
     grid.userData.ground = true;
     this.scene.add(grid);
@@ -340,7 +340,7 @@ export class Town {
 
   private applyHologram(): void {
     const on = this.holo;
-    this.renderer.setClearColor('#0a0c16', on ? 0 : 1);
+    this.renderer.setClearColor('#0D1226', on ? 0 : 1);
     this.scene.fog = on ? null : this.fog;
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -369,7 +369,7 @@ export class Town {
       if (edges) edges.visible = on;
     });
     this.scene.traverse((o) => {
-      if (o instanceof THREE.GridHelper) (o.material as THREE.LineBasicMaterial).color.set(on ? '#2fd6ee' : '#2d3361');
+      if (o instanceof THREE.GridHelper) (o.material as THREE.LineBasicMaterial).color.set(on ? '#2fd6ee' : '#34428A');
     });
   }
 

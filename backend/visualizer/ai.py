@@ -31,8 +31,12 @@ PROVIDERS: dict = {
                "models": ["gemini-2.5-flash", "gemini-2.5-pro"], "keyUrl": "https://aistudio.google.com/apikey"},
     "openrouter": {"label": "OpenRouter", "tier": "free", "api": "openai", "base": "https://openrouter.ai/api/v1",
                    "models": ["deepseek/deepseek-chat-v3-0324:free", "qwen/qwen-2.5-coder-32b-instruct:free"], "keyUrl": "https://openrouter.ai/keys"},
-    "ollama": {"label": "Ollama (on this computer)", "tier": "local", "api": "openai", "base": "http://localhost:11434/v1",
+    "ollama": {"label": "Ollama", "tier": "local", "api": "openai", "base": "http://localhost:11434/v1",
                "models": ["qwen2.5-coder", "llama3.1"], "keyUrl": "https://ollama.com/download", "noKey": True},
+    "lmstudio": {"label": "LM Studio", "tier": "local", "api": "openai", "base": "http://localhost:1234/v1",
+                 "models": [], "keyUrl": "https://lmstudio.ai", "noKey": True},
+    "localserver": {"label": "Local server (llama.cpp, vLLM, any)", "tier": "local", "api": "openai", "base": "http://localhost:8080/v1",
+                    "models": [], "keyUrl": "https://github.com/ggml-org/llama.cpp", "optionalKey": True},
     "deepseek": {"label": "DeepSeek", "tier": "paid", "api": "openai", "base": "https://api.deepseek.com/v1",
                  "models": ["deepseek-chat", "deepseek-reasoner"], "keyUrl": "https://platform.deepseek.com/api_keys"},
     "anthropic": {"label": "Anthropic Claude", "tier": "paid", "api": "anthropic", "base": "https://api.anthropic.com",
@@ -41,6 +45,10 @@ PROVIDERS: dict = {
                "models": ["gpt-4.1-mini", "gpt-4.1"], "keyUrl": "https://platform.openai.com/api-keys"},
     "custom": {"label": "Custom (OpenAI-compatible)", "tier": "any", "api": "openai", "base": "", "models": [], "keyUrl": "", "optionalKey": True},
 }
+
+# Providers whose address can be changed: the local servers and the custom one.
+EDITABLE_URL = ("ollama", "lmstudio", "localserver", "custom")
+LOCAL = ("ollama", "lmstudio", "localserver")
 
 # Claude models that accept the server-side refusal fallback ("default" routing).
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"}
@@ -102,12 +110,12 @@ def public_settings() -> dict:
         mine = s["providers"].get(pid, {})
         key = mine.get("key") or ""
         cli = p["api"] == "cli"
-        ready = bool(engines.find(p["engine"])) if cli else bool(key) or p.get("noKey") or (p.get("optionalKey") and bool(mine.get("baseUrl")))
+        ready = bool(engines.find(p["engine"])) if cli else bool(key) or p.get("noKey") or (p.get("optionalKey") and bool(mine.get("baseUrl") or p["base"]))
         out.append({
             "id": pid, "label": p["label"], "tier": p["tier"], "keyUrl": p["keyUrl"], "models": p["models"],
             "needsKey": not p.get("noKey") and not p.get("optionalKey"),
             "model": mine.get("model") or (p["models"][0] if p["models"] else "default" if p["api"] == "cli" else ""),
-            "baseUrl": mine.get("baseUrl") or p["base"], "editableUrl": pid in ("ollama", "custom"),
+            "baseUrl": mine.get("baseUrl") or p["base"], "editableUrl": pid in EDITABLE_URL,
             "hasKey": bool(key), "keyHint": _hint(key) if key else "", "ready": bool(ready), "cli": cli,
         })
     return {"active": s.get("active"), "providers": out}
@@ -125,7 +133,7 @@ def update_settings(provider: str, api_key: Optional[str] = None, model: Optiona
         mine["key"] = api_key.strip()
     if model is not None:
         mine["model"] = model.strip()
-    if base_url is not None and provider in ("ollama", "custom"):
+    if base_url is not None and provider in EDITABLE_URL:
         url = base_url.strip().rstrip("/")
         if url and not re.match(r"^https?://", url):
             raise AIProblem(problem("That address does not look right", [url], "Use a full address such as http://localhost:11434/v1."))
@@ -152,6 +160,12 @@ def _resolve(provider: Optional[str]) -> tuple:
                                 f"Get a key at {p['keyUrl']}, then paste it in Extensions, AI models."))
     model = mine.get("model") or (p["models"][0] if p["models"] else "default" if p["api"] == "cli" else "")
     base = mine.get("baseUrl") or p["base"]
+    if not model and pid in LOCAL:
+        # A local server has whatever models were downloaded into it: use the first one it lists.
+        try:
+            model = (_model_ids(_get_json(f"{base.rstrip('/')}/models", key, 2.0)) or [""])[0]
+        except Exception:  # noqa: BLE001 - the message below says what to do
+            raise AIProblem(problem(f"{p['label']} is not answering", [base], f"Start {p['label']} on this computer, then try again."), 502) from None
     if not model:
         raise AIProblem(problem("No model is chosen", [f"{p['label']} needs a model name"], "Type the model name in Extensions, AI models."))
     if not base and p["api"] != "cli":
@@ -292,3 +306,76 @@ def edit(provider: Optional[str], rel: str, original: str, instruction: str) -> 
         updated += "\n"
     return {"file": rel, "original": original, "updated": updated, "summary": summary, "provider": pid, "model": model,
             "ms": int((time.time() - t0) * 1000), "changed": updated != original}
+
+
+# ---------- models and local servers ----------
+
+def _get_json(url: str, key: str = "", timeout: float = 4.0):
+    headers = {"user-agent": "Codeville"}
+    if key:
+        headers["authorization"] = f"Bearer {key}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+        return json.loads(r.read().decode("utf8"))
+
+
+def _model_ids(data) -> list:
+    """The model names in an OpenAI-style {"data": [{"id": ...}]} or an Ollama-style {"models": [{"name": ...}]} list."""
+    items = (data.get("data") or data.get("models") or []) if isinstance(data, dict) else data if isinstance(data, list) else []
+    out = []
+    for m in items:
+        mid = (m.get("id") or m.get("name") or m.get("model")) if isinstance(m, dict) else m
+        if isinstance(mid, str) and mid and mid not in out:
+            out.append(mid)
+    return sorted(out)
+
+
+def list_models(provider: str, timeout: float = 4.0) -> dict:
+    """Asks a provider which models it has, so nobody has to type a model name. Command-line tools and Anthropic keep
+    their fixed list."""
+    if provider not in PROVIDERS:
+        raise AIProblem(problem("That provider is not supported", [f"Got {provider!r}"], "Pick one from the list."))
+    p = PROVIDERS[provider]
+    mine = load_settings()["providers"].get(provider, {})
+    if p["api"] != "openai":
+        return {"provider": provider, "models": p["models"], "live": False}
+    base = (mine.get("baseUrl") or p["base"]).rstrip("/")
+    key = mine.get("key") or ""
+    if not base:
+        raise AIProblem(problem("No address is set", ["This provider needs its API address"], "Add the address first."))
+    if not key and not p.get("noKey") and not p.get("optionalKey"):
+        return {"provider": provider, "models": p["models"], "live": False}
+    try:
+        models = _model_ids(_get_json(f"{base}/models", key, timeout))
+    except urllib.error.HTTPError as e:
+        raise AIProblem(_http_problem(e.code, p["label"], "", _error_text(e)), 502) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        nxt = f"Start {p['label']} on this computer, then try again." if provider in LOCAL else "Check the address and your connection."
+        raise AIProblem(problem(f"{p['label']} is not answering", [base], nxt), 502) from None
+    except ValueError:
+        raise AIProblem(problem(f"{p['label']} sent a model list Codeville could not read", [base], "Check the address."), 502) from None
+    return {"provider": provider, "models": models or p["models"], "live": bool(models)}
+
+
+def detect_local(timeout: float = 1.2) -> list:
+    """Which local model servers are running right now, and the models each one has."""
+    s = load_settings()
+    out = []
+    for pid in LOCAL:
+        p = PROVIDERS[pid]
+        mine = s["providers"].get(pid, {})
+        base = (mine.get("baseUrl") or p["base"]).rstrip("/")
+        running, models = False, []
+        try:
+            models = _model_ids(_get_json(f"{base}/models", mine.get("key") or "", timeout))
+            running = True
+        except Exception:  # noqa: BLE001 - not running is a normal answer here
+            if pid == "ollama":
+                try:  # older Ollama builds answer only on their own API
+                    models = _model_ids(_get_json(base.removesuffix("/v1") + "/api/tags", "", timeout))
+                    running = True
+                except Exception:  # noqa: BLE001
+                    pass
+        out.append({"id": pid, "label": p["label"], "baseUrl": base, "running": running, "models": models,
+                    "model": mine.get("model") or (models[0] if models else ""), "active": s.get("active") == pid,
+                    "getUrl": p["keyUrl"]})
+    return out

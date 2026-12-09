@@ -18,18 +18,24 @@ block per file), a walking shopper that runs your tests, and short messages that
 | Files | The project by feature or by folder, with git badges. |
 | Source control | Stage, commit, commit and push, push. Failures say what broke and the next step. |
 
-Also: **Terminal** and **Editor** popups (drag and resize them), **Extensions** (Claude Code connection, git), and
-**Adjust layout** to drag widgets, resize them with the bars, or pick a preset. The layout is remembered.
+Also: **Terminal** and **Editor** popups (drag and resize them), **Extensions** (Claude Code connection, git), the
+**AI Hub** (the gold **AI** button), and **Adjust layout** to drag widgets, resize them with the bars, or pick a preset.
+The layout is remembered.
 
-First run: the welcome screen checks Git, Claude Code and Node.js, helps you connect your agent, and lets you open a
-folder, start a new project from a template (Empty, Node, Python) or copy a repository.
+The top bar is a game HUD. Counters show files, districts (features), the last test run, changed files and whether the
+agent is busy; each one bumps when it changes and says what it counts on hover. Two lamps show the Claude Code link and
+Codeville Server (green: fine, amber: waiting, red and blinking: not answering); click either one to fix it. A toast pops
+up when a test or build fails or passes, a commit or push lands, or the agent finishes.
+
+First run: the welcome screen shows three cards: it checks Git, Claude Code and Node.js, helps you connect an AI (Claude
+Code in one click, or Codex, a free key, a paid key or a local model through the AI Hub), and lets you open a folder, start a new project from a template (Empty, Node, Python) or copy a repository.
 
 ## Parts
 
 | Part | What it is |
 |---|---|
 | `src/main`, `src/renderer` | The Windows app: Electron, React and three.js. |
-| `backend/` | The backend: Django and Django REST Framework, SQLite, served by waitress on `127.0.0.1`. |
+| `backend/` | Codeville Server: Django and Django REST Framework, SQLite, served by waitress. It runs on its own with a settings page, or the window starts it. |
 | `plugin/code-visualizer` | The Claude Code plugin. It forwards hook events to the backend. |
 | `scripts/prepare-python.mjs` | Builds the Python that ships inside the installer. |
 
@@ -51,6 +57,27 @@ Tests: `npm test` (the Python tests). Type check: `npm run typecheck`.
 
 For UI work: `npm run backend` in one terminal, `npm run dev:ui` in another, then open
 `http://localhost:5180/#base=http://127.0.0.1:<port>&token=<token>` (port and token are in `~/.code-visualizer/config.json`).
+
+## Codeville Server (its own app)
+
+The backend is a separate app. The window starts it on this computer by itself, or connects to one running elsewhere.
+
+```
+npm run server                    # or backend\server.cmd on Windows, backend/server elsewhere
+python backend/serve.py status    # is it running, where, which version
+python backend/serve.py config --port 4317 --name "Studio PC" --remote on
+python backend/serve.py token --new
+```
+
+`start` prints the address of its settings page. Open it in a browser and paste the token once: it shows the port,
+uptime, remote access, the AI that is set up, the local model servers it found, and lets you change the name, port, host,
+remote access or the token. Port, host and remote access apply at the next start. Settings live in
+`~/.code-visualizer/config.json` (readable only by you).
+
+By default the server listens on `127.0.0.1` only. With remote access on it listens on the network, and every call still
+needs the token. To use it from another computer, open the **AI Hub, Server**, pick **Another server**, paste its address
+and token, and press **Connect**; the window checks the server answers, saves the choice in `desktop.json` and restarts.
+If that server stops answering, the window starts this computer's server and says so.
 
 ## Build the installer
 
@@ -231,6 +258,10 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | Endpoint | Use |
 |---|---|
 | `GET /health` | Is it running (no token). |
+| `GET /` | The server's settings page (it asks for the token). |
+| `GET`/`POST /api/server` | The server's name, version, port, host, remote access and uptime; change them or make a new token. |
+| `GET /api/ai/local` | Which local model servers are running, with their models. |
+| `GET /api/ai/models?provider=` | The models a provider offers, asked from the provider. |
 | `GET /stream` | Server-sent events: agent, test, build and git events plus terminal output. |
 | `POST /hook/claude-code` | Where the plugin sends hook events. |
 | `POST /api/analyze`, `/api/file` | Read a project into features and files; read one file. |
@@ -324,7 +355,15 @@ suggestion) and press Enter. The model sends back the whole updated file and the
 saves it (and the block lights up in the town), **Reject** drops it, **Try again** keeps your instruction. Saving
 refuses if the file changed meanwhile, so nothing is overwritten.
 
-Pick the model in **Extensions, AI models**. Paste a key, choose a model, then **Use this one**; **Test** checks it.
+Pick the AI in the **AI Hub** (the gold **AI** button, top right). It has five tabs:
+
+| Tab | What goes there |
+|---|---|
+| Accounts | Claude Code, Codex and the other command-line agents, signed in with your own account. Sign in, Test, Use for the editor. |
+| Free keys | Groq, Gemini, OpenRouter. Paste a key, **Find models** asks the provider what it has, then **Use this one**. |
+| Paid keys | Anthropic, OpenAI, DeepSeek, and any OpenAI-compatible address. |
+| Local | Ollama, LM Studio, and any OpenAI-compatible local server (llama.cpp, vLLM). **Scan** finds which are running and lists their models; pick one and press **Use**. |
+| Server | Which Codeville Server this window uses, and a link to its settings page. |
 
 | Provider | Cost | Notes |
 |---|---|---|
@@ -332,6 +371,8 @@ Pick the model in **Extensions, AI models**. Paste a key, choose a model, then *
 | Google Gemini | Free tier | Gemini 2.5 Flash and Pro |
 | OpenRouter | Free models | Models ending in `:free`, plus paid ones |
 | Ollama | Free, on this computer | No key; install Ollama and `ollama pull qwen2.5-coder` |
+| LM Studio | Free, on this computer | No key; load a model and start its local server (port 1234) |
+| Local server | Free, on this computer | llama.cpp `llama-server`, vLLM or anything OpenAI-compatible (port 8080 by default; key optional) |
 | DeepSeek | Paid | `deepseek-chat`, `deepseek-reasoner` |
 | Anthropic Claude | Paid | Official SDK; Claude Opus 5.5 by default, with server-side refusal fallback |
 | OpenAI | Paid | |

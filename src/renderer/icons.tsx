@@ -36,6 +36,23 @@ const PATHS: Record<string, ReactNode> = {
   engine: <><rect x="6" y="6" width="12" height="12" rx="1" /><rect x="10" y="10" width="4" height="4" /><line x1="9" y1="2" x2="9" y2="6" /><line x1="15" y1="2" x2="15" y2="6" /><line x1="9" y1="18" x2="9" y2="22" /><line x1="15" y1="18" x2="15" y2="22" /><line x1="2" y1="9" x2="6" y2="9" /><line x1="2" y1="15" x2="6" y2="15" /><line x1="18" y1="9" x2="22" y2="9" /><line x1="18" y1="15" x2="22" y2="15" /></>,
   team: <><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M15 14.6c.6-.2 1.3-.3 2-.3 2.8 0 5 2.2 5 5" /></>,
   folder: <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />,
+  key: <><circle cx="7.5" cy="15.5" r="4.5" /><path d="M10.7 12.3L21 2" /><path d="M16 7l3 3" /><path d="M18.5 4.5l2 2" /></>,
+  cpu: <><rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" /><line x1="9" y1="1" x2="9" y2="5" /><line x1="15" y1="1" x2="15" y2="5" /><line x1="9" y1="19" x2="9" y2="23" /><line x1="15" y1="19" x2="15" y2="23" /><line x1="1" y1="9" x2="5" y2="9" /><line x1="1" y1="15" x2="5" y2="15" /><line x1="19" y1="9" x2="23" y2="9" /><line x1="19" y1="15" x2="23" y2="15" /></>,
+  server: <><rect x="2" y="3" width="20" height="7" rx="2" /><rect x="2" y="14" width="20" height="7" rx="2" /><line x1="6" y1="6.5" x2="6.01" y2="6.5" /><line x1="6" y1="17.5" x2="6.01" y2="17.5" /><line x1="11" y1="6.5" x2="18" y2="6.5" /><line x1="11" y1="17.5" x2="18" y2="17.5" /></>,
+  coin: <><circle cx="12" cy="12" r="9" /><path d="M14.8 9.2A3 3 0 0 0 12 8c-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2a3 3 0 0 1-2.8-1.2" /><line x1="12" y1="6" x2="12" y2="8" /><line x1="12" y1="16" x2="12" y2="18" /></>,
+  gift: <><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v9h14v-9" /><line x1="12" y1="8" x2="12" y2="21" /><path d="M12 8H8.5a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8z" /><path d="M12 8h3.5a2.5 2.5 0 1 0 0-5C13 3 12 8 12 8z" /></>,
+  bolt: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+  files: <><path d="M15 2H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z" /><polyline points="15 2 15 7 20 7" /><path d="M3 7v13a2 2 0 0 0 2 2h10" /></>,
+  flag: <><path d="M4 22V4" /><path d="M4 4h12l-2 4 2 4H4" /></>,
+  flask: <><path d="M9 2h6" /><path d="M10 2v6L4.5 18.5A2.3 2.3 0 0 0 6.5 22h11a2.3 2.3 0 0 0 2-3.5L14 8V2" /><line x1="7" y1="15" x2="17" y2="15" /></>,
+  branch: <><circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="8" r="2.5" /><line x1="6" y1="7.5" x2="6" y2="16.5" /><path d="M18 10.5c0 4-6 3.5-11 7" /></>,
+  bot: <><rect x="4" y="8" width="16" height="12" rx="3" /><line x1="12" y1="3" x2="12" y2="8" /><circle cx="12" cy="3" r="1" /><circle cx="9" cy="14" r="1.3" /><circle cx="15" cy="14" r="1.3" /><line x1="1" y1="13" x2="4" y2="13" /><line x1="20" y1="13" x2="23" y2="13" /></>,
+  plug: <><path d="M9 2v6" /><path d="M15 2v6" /><path d="M6 8h12v4a6 6 0 0 1-12 0z" /><path d="M12 18v4" /></>,
+  scan: <><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><line x1="7" y1="12" x2="17" y2="12" /></>,
+  external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>,
+  back: <><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></>,
+  copy: <><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
+  sparkle: <><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>,
 };
 
 export type IconName = keyof typeof PATHS;

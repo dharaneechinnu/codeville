@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,8 +18,53 @@ interface Config {
   token: string;
 }
 
+function home(): string {
+  return process.env.CV_HOME ?? join(homedir(), '.code-visualizer');
+}
+
 function configFile(): string {
-  return join(process.env.CV_HOME ?? join(homedir(), '.code-visualizer'), 'config.json');
+  return join(home(), 'config.json');
+}
+
+/** Which Codeville Server the window uses: the one on this computer (started by the app when needed), or another one,
+ * here or on the network, reached by its address and token. Kept in desktop.json beside the server's config. */
+interface ServerChoice {
+  mode: 'local' | 'remote';
+  url: string;
+  token: string;
+}
+
+function choiceFile(): string {
+  return join(home(), 'desktop.json');
+}
+
+function readChoice(): ServerChoice {
+  try {
+    const c = JSON.parse(readFileSync(choiceFile(), 'utf8')) as Partial<ServerChoice>;
+    if (c.mode === 'remote' && typeof c.url === 'string' && typeof c.token === 'string') return { mode: 'remote', url: c.url, token: c.token };
+  } catch {
+    // No file yet: use this computer.
+  }
+  return { mode: 'local', url: '', token: '' };
+}
+
+function saveChoice(c: ServerChoice): void {
+  mkdirSync(home(), { recursive: true });
+  writeFileSync(choiceFile(), JSON.stringify(c, null, 2), { encoding: 'utf8', mode: 0o600 });
+}
+
+/** Asks a server whether it is a Codeville Server and accepts this token. */
+async function probe(url: string, token: string): Promise<{ ok: boolean; name?: string; version?: string; error?: string }> {
+  try {
+    const h = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) });
+    const hd = (await h.json()) as { app?: string; name?: string; version?: string };
+    if (!h.ok) return { ok: false, error: `The server answered ${h.status}.` };
+    const a = await fetch(`${url}/api/server`, { headers: { 'x-cv-token': token }, signal: AbortSignal.timeout(3000) });
+    if (a.status === 401 || a.status === 403) return { ok: false, error: 'The server did not accept that token.' };
+    return { ok: a.ok, name: hd.name, version: hd.version, error: a.ok ? undefined : `The server answered ${a.status}.` };
+  } catch {
+    return { ok: false, error: 'Nothing answered at that address. Is Codeville Server running there, with remote access on?' };
+  }
 }
 
 function readConfig(): Config | null {
@@ -82,13 +127,20 @@ async function startBackend(): Promise<Config> {
 }
 
 /** Serves the built UI folder. Anything outside it is refused. */
-function serveUi(): void {
+function serveUi(serverBase: string): void {
   const ui = resolve(__dirname, '../renderer');
+  // The page's CSP allows this computer only. A Codeville Server on another computer is added to connect-src here,
+  // by its exact origin, so the page can reach the server the user chose and nothing else.
+  const origin = new URL(serverBase).origin;
   protocol.handle('app', async (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname);
     const full = resolve(ui, '.' + rel);
     if (full !== ui && !full.startsWith(ui + sep)) return new Response('Not found', { status: 404 });
     const res = await net.fetch(pathToFileURL(full).toString());
+    if (extname(full) === '.html') {
+      const html = (await res.text()).replace("connect-src 'self'", `connect-src 'self' ${origin}`);
+      return new Response(html, { status: res.status, headers: { 'content-type': 'text/html' } });
+    }
     const type = MIME[extname(full)];
     return type ? new Response(res.body, { status: res.status, headers: { 'content-type': type } }) : res;
   });
@@ -109,15 +161,28 @@ function limitPermissions(): void {
   });
 }
 
-async function start(): Promise<void> {
+/** The server the window will use: the remote one when chosen and reachable, else this computer's. */
+async function pickServer(): Promise<{ base: string; token: string; mode: 'local' | 'remote'; note: string }> {
+  const choice = readChoice();
+  if (choice.mode === 'remote') {
+    const p = await probe(choice.url, choice.token);
+    if (p.ok) return { base: choice.url, token: choice.token, mode: 'remote', note: '' };
+    const cfg = await startBackend();
+    return { base: `http://127.0.0.1:${cfg.port}`, token: cfg.token, mode: 'local', note: `Could not use ${choice.url}: ${p.error ?? 'no answer'} Using this computer instead.` };
+  }
   const cfg = await startBackend();
+  return { base: `http://127.0.0.1:${cfg.port}`, token: cfg.token, mode: 'local', note: '' };
+}
+
+async function start(): Promise<void> {
+  const server = await pickServer();
   limitPermissions();
   win = new BrowserWindow({
     width: 1480,
     height: 920,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#0a0c16',
+    backgroundColor: '#0D1226',
     title: 'Codeville',
     autoHideMenuBar: true,
     webPreferences: {
@@ -125,25 +190,49 @@ async function start(): Promise<void> {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--cv-base=http://127.0.0.1:${cfg.port}`, `--cv-token=${cfg.token}`, `--cv-plugin=${pluginDir()}`],
+      additionalArguments: [`--cv-base=${server.base}`, `--cv-token=${server.token}`, `--cv-plugin=${pluginDir()}`, `--cv-mode=${server.mode}`, `--cv-note=${encodeURIComponent(server.note)}`],
     },
   });
   // The window may only show the app itself. Links go to the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
+    // https links, and the settings page of the Codeville Server this window uses (its own address, nothing else).
+    if (/^https:\/\//.test(url) || url === `${server.base}/` || url === server.base) void shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 
   if (process.env.CV_DEV) await win.loadURL(process.env.CV_DEV_URL ?? 'http://localhost:5180');
   else {
-    serveUi();
+    serveUi(server.base);
     await win.loadURL('app://codeville/index.html');
   }
   win.on('closed', () => {
     win = null;
   });
 }
+
+ipcMain.handle('server-get', () => {
+  const c = readChoice();
+  return { mode: c.mode, url: c.url, hasToken: Boolean(c.token), configPath: configFile() };
+});
+
+/** Tries a server, and if it answers, saves the choice and restarts the window on it. */
+ipcMain.handle('server-set', async (_e, raw: unknown) => {
+  const c = raw as Partial<ServerChoice>;
+  if (c?.mode === 'local') {
+    saveChoice({ mode: 'local', url: '', token: '' });
+  } else {
+    const url = String(c?.url ?? '').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s/]+$/.test(url)) return { ok: false, error: 'Use an address such as http://192.168.1.20:4317.' };
+    const token = String(c?.token ?? '').trim() || readChoice().token;
+    const p = await probe(url, token);
+    if (!p.ok) return p;
+    saveChoice({ mode: 'remote', url, token });
+  }
+  app.relaunch();
+  app.exit(0);
+  return { ok: true };
+});
 
 ipcMain.handle('pick-folder', async () => {
   if (!win) return null;
