@@ -8,6 +8,7 @@ import { GestureLayer } from './gesturelayer.js';
 import { EditorDock } from './popups.js';
 import { LAYER_COLOR, LINK_COLOR, Town, type LinkMode, type Pick } from './town.js';
 import { STYLE_NAME, styleFor } from './buildings.js';
+import { CheckupPanel, changesByFeature, useCheckup } from './checkup.js';
 
 const OPEN_ICON = (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -353,8 +354,10 @@ function FlowView({ onShowInTown }: { onShowInTown: () => void }): JSX.Element {
 }
 
 function BuildView(): JSX.Element {
-  const { analysis, townRef, select, openEditor, selected, editorOpen, editorDocked, setEditorDocked } = useCv();
+  const { analysis, git, townRef, select, openEditor, selected, editorOpen, editorDocked, setEditorDocked } = useCv();
   const host = useRef<HTMLDivElement>(null);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const check = useCheckup();
   const [webgl, setWebgl] = useState(true);
   const [pick, setPick] = useState<Pick | null>(null);
   const [mode, setMode] = useState<LinkMode>('main');
@@ -392,6 +395,11 @@ function BuildView(): JSX.Element {
     townRef.current?.setLinkMode(mode);
   }, [mode, townRef]);
 
+  // Houses with uncommitted work carry a badge; it follows the changes list and every rebuild of the town.
+  useEffect(() => {
+    townRef.current?.setChanges(changesByFeature(analysis, git));
+  }, [analysis, git, townRef]);
+
   // The docked editor belongs to hand control: leaving it (or this tab) turns the editor back into a floating window.
   useEffect(() => {
     if (!hands) setEditorDocked(false);
@@ -418,6 +426,18 @@ function BuildView(): JSX.Element {
         <button onClick={() => t()?.overview()} title="Reset the view" aria-label="Reset the view"><Ico name="home" /></button>
         <button onClick={() => t()?.wholeProject()} title="See the whole project from above" aria-label="Whole project"><Ico name="whole" /></button>
         <button className={hands ? 'on' : ''} onClick={() => setHands(!hands)} title={hands ? 'Leave hand control (Esc)' : 'Hand control: turn the town, point at a block and pinch to open its file, with your hand in front of the camera'} aria-label="Hand control" aria-pressed={hands}><Ico name="hand" />{hands && <em>exit</em>}</button>
+        {analysis && (
+          <button
+            className={`checkbtn${checkOpen ? ' on' : ''}${check.broken ? ' bad' : ''}`}
+            onClick={() => setCheckOpen(!checkOpen)}
+            title="Town check-up: what needs attention, with a prompt ready for the AI"
+            aria-label={`Town check-up, ${check.items.length} to look at`}
+            aria-pressed={checkOpen}
+          >
+            <Ico name="scan" />
+            {check.items.length > 0 && <em className="cnum">{check.items.length}</em>}
+          </button>
+        )}
         <button className="modebtn" onClick={() => setMode(NEXT_MODE[mode])} title={`${MODE_NAME[mode]}. Click to change: main links, all links, or none.`} aria-label={MODE_NAME[mode]}><Ico name="links" /><em>{mode}</em></button>
       </div>
       {shown && (
@@ -446,6 +466,7 @@ function BuildView(): JSX.Element {
         </div>
       )}
       <About />
+      {analysis && checkOpen && <CheckupPanel onClose={() => setCheckOpen(false)} onShow={(id) => townRef.current?.focusFeature(id)} />}
     </div>
   );
 }

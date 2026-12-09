@@ -9,7 +9,7 @@ const P = (x: number, y: number, z: number): [number, number] => [OX + ((x - y) 
 const pts = (...p: [number, number][]): string => p.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
 
 // Layer colours of the town: screens, logic, tests, data, services.
-const C = { fe: ['#1FA2D2', '#147AA0', '#0F5E7C'], be: ['#E8892B', '#B8661C', '#8E4D14'], te: ['#3BB36A', '#2A8A50', '#1F6A3D'], db: ['#E7A88E', '#B9806A', '#93604F'], sv: ['#E3C24D', '#B69632', '#8C7224'] };
+const C = { fe: ['#1FA2D2', '#147AA0', '#0F5E7C'], be: ['#E8892B', '#B8661C', '#8E4D14'], te: ['#3BB36A', '#2A8A50', '#1F6A3D'], db: ['#8A5CFF', '#6A43CC', '#51339E'], sv: ['#E3C24D', '#B69632', '#8C7224'] };
 type Layer = keyof typeof C;
 
 // x, y on the grid, storeys, layer. Drawn back to front.

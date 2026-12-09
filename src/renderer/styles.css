@@ -938,3 +938,38 @@ input[type='text']:focus-visible, input[type='password']:focus-visible, .aiprovb
   .tbar { gap: 3px; padding-left: 6px; }
   .btn.proj { max-width: 150px; }
 }
+
+/* ---------- changes in the town, and the town check-up ---------- */
+.cv-label .chg { margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--gold); color: #1B1405; font-size: 10px; font-weight: 800; }
+.cv-label.changed { border-color: var(--gold); }
+.tools button.checkbtn { position: relative; }
+.tools button.checkbtn .cnum { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--gold); color: #1B1405; font: 800 10px/1 var(--ui); font-style: normal; }
+.tools button.checkbtn.bad .cnum { background: var(--bad); color: #fff; }
+.tools button.checkbtn.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.checkup {
+  position: absolute; right: 8px; top: 84px; z-index: 5; width: min(340px, calc(100% - 16px)); max-height: calc(100% - 100px);
+  display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1C2552, #151C3D 90px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 3px 0 #0A0E20, 0 18px 36px -18px rgba(0,0,0,.8);
+}
+.checkup header { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); }
+.checkup header b { font: 700 13px var(--ui); }
+.checkup header em { font: 600 11px var(--ui); font-style: normal; color: var(--muted); margin-left: auto; }
+.checkup .cmeter { flex: 0 0 64px; height: 6px; border-radius: 3px; background: #0F1530; overflow: hidden; }
+.checkup .cmeter i { display: block; height: 100%; background: var(--go); }
+.checkup header .ico { background: transparent; border: 0; color: var(--muted); padding: 2px; }
+.checkup header .ico:hover { color: #fff; }
+.checkup ul { list-style: none; margin: 0; padding: 6px; overflow: auto; }
+.checkup li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 8px; border-radius: 10px; }
+.checkup li + li { border-top: 1px solid rgba(44,56,112,.6); }
+.checkup .cico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #0F1530; border: 1px solid var(--line); }
+.checkup li.fail .cico { color: var(--bad); border-color: rgba(255,90,106,.5); }
+.checkup li.tests .cico { color: #5BE37A; }
+.checkup li.changes .cico { color: var(--gold); }
+.checkup li b { display: block; font: 600 12.5px/1.3 var(--ui); }
+.checkup li small { display: block; margin-top: 2px; color: var(--muted); font: 400 11.5px/1.4 var(--ui); overflow-wrap: anywhere; }
+.checkup .cact { display: flex; gap: 6px; margin-top: 8px; }
+.checkup .cact button { font: 600 11.5px var(--ui); padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); box-shadow: 0 2px 0 #0A0E20; display: inline-flex; align-items: center; gap: 5px; }
+.checkup .cact button:hover { border-color: var(--hi); }
+.checkup .cact .cask { background: linear-gradient(#FFD969, var(--gold) 55%, #F4B92A); color: #1B1405; border-color: transparent; box-shadow: 0 2px 0 var(--gold-d); }
+.checkup .cempty { margin: 0; padding: 16px 14px; color: var(--muted); font: 400 12.5px/1.5 var(--ui); display: flex; gap: 8px; }
+.checkup .cempty svg { color: var(--go); flex: none; }
