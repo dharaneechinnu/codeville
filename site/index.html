@@ -10,10 +10,139 @@
 <meta property="og:description" content="A desktop workspace for vibe coders: your project as a block town, your agent's work live, tests you can see, and git in one click.">
 <meta property="og:image" content="media/shot-hero.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231D4D3B'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='%23F3F0E8'/%3E%3Cpath d='M16 16l9-5v10l-9 5z' fill='%23C9CFC4'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=Overpass:wght@400;600;700;800&family=Overpass+Mono:wght@500;600&display=swap">
 <style>
+@font-face {
+  font-family: "Big Shoulders Stencil Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/big-shoulders-stencil-display-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Big Shoulders Stencil Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/big-shoulders-stencil-display-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Big Shoulders Stencil Display";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/big-shoulders-stencil-display-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Big Shoulders Stencil Display";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/big-shoulders-stencil-display-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/overpass-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/overpass-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/overpass-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/overpass-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Overpass Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/overpass-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/overpass-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/overpass-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Overpass Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/overpass-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+
 /* VOICE: plain site-office talk; say what is being built, what broke, what to do next.
    IDEA: a construction-site hoarding around the project your agent is building.
    PICTURE: the app window mounted on the development board, replaying a build block by block.
@@ -89,11 +218,15 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .textlink { color: var(--on-paint); font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
 
 /* hero */
-.hero { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(28px, 4vw, 56px); align-items: center; padding-block: clamp(40px, 6vw, 80px) clamp(56px, 7vw, 96px); }
-.hero h1 { font-size: clamp(56px, 7.4vw, 96px); }
+.hero { display: grid; grid-template-columns: minmax(0, 3.6fr) minmax(0, 8.4fr); grid-template-areas: "h board" "copy board"; column-gap: clamp(28px, 4vw, 56px); row-gap: 0; align-items: end; padding-block: clamp(40px, 6vw, 80px) clamp(56px, 7vw, 96px); }
+.hero h1 { font-size: clamp(46px, 7.4vw, 96px); grid-area: h; }
+.hero .hcopy { grid-area: copy; align-self: start; }
+.hero .devboard { grid-area: board; align-self: center; }
 .hero .lede { margin-top: 22px; font-size: 19px; color: var(--on-paint-soft); max-width: 34ch; }
 .hero .ctas { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 30px; }
-.hero .req { margin-top: 16px; font-size: 15px; color: var(--on-paint-soft); }
+.hero .req { margin-top: 16px; font-size: 15px; color: var(--on-paint-soft); display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.hero .req i { font-style: normal; }
+.hero .req a { flex-basis: 100%; }
 .devboard { padding: 14px; }
 .devboard .cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 4px 18px 12px; }
 .devboard .cap h2 { font-size: 30px; }
@@ -106,7 +239,7 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .pill { border: 1px solid var(--app-line); border-radius: 3px; padding: 2px 8px; color: var(--app-soft); font-size: 12px; white-space: nowrap; }
 .pill.ok { color: #7fdc9e; border-color: #2c5a3c; }
 .app .top .sp { flex: 1; }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, .85fr); min-height: 430px; }
+.cols { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 2.1fr) minmax(0, .8fr); min-height: 460px; }
 .col { border-right: 1px solid var(--app-line); display: flex; flex-direction: column; }
 .col:last-child { border-right: 0; }
 .col .h { margin: 0; padding: 8px 12px; font: 700 12px/1 var(--f-body); color: var(--app-soft); border-bottom: 1px solid var(--app-line); }
@@ -126,7 +259,7 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .fail p { color: var(--app-ink); font-size: 13px; }
 .fail p + p { color: var(--app-soft); margin-top: 4px; }
 .fail button { margin-top: 8px; min-height: 32px; background: var(--amber); color: #141714; border: 0; border-radius: 3px; padding: 4px 12px; font: 700 13px var(--f-body); cursor: pointer; }
-.fig { position: relative; flex: 1; min-height: 300px; background: radial-gradient(120% 80% at 50% 30%, #1f2a25, var(--app)); }
+.fig { position: relative; flex: 1; min-height: 340px; background: radial-gradient(120% 80% at 50% 30%, #1f2a25, var(--app)); }
 .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .walk { display: flex; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--app-line); flex-wrap: wrap; }
 .walk span { font-size: 12px; padding: 3px 8px; border-radius: 3px; border: 1px solid var(--app-line); color: var(--app-soft); white-space: nowrap; }
@@ -148,13 +281,13 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .head h2 { font-size: clamp(44px, 5.4vw, 72px); }
 .head p { margin-top: 16px; font-size: 19px; color: var(--on-paint-soft); max-width: 60ch; }
 
-/* what is going up: one printed board, four plots */
-.plots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
-.plot { padding: 34px 26px 30px; border-right: 1px dashed var(--rule); }
-.plot:last-child { border-right: 0; }
-.plot svg { width: 52px; height: 52px; margin-bottom: 14px; }
-.plot h3 { font-size: 20px; margin-bottom: 8px; }
-.plot p { font-size: 16px; }
+/* what is going up: the site plan, one printed board, four lines */
+.plan { list-style: none; margin: 0; padding: 0 clamp(22px, 3vw, 40px); max-width: 1040px; }
+.plan li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px dashed var(--rule); }
+.plan li:last-child { border-bottom: 0; }
+.plan b { font: 800 clamp(34px, 4vw, 54px)/.95 var(--f-display); text-transform: uppercase; color: var(--ink); }
+.plan p { font-size: 18px; max-width: 46ch; }
+.plan li.warnrow b { background: linear-gradient(transparent 62%, var(--amber) 62% 92%, transparent 92%); padding-right: 4px; }
 
 /* features: progress photos on boards */
 .feat { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0; padding: 0; overflow: hidden; }
@@ -162,9 +295,7 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .feat.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .feat.flip .copy { order: 2; }
 .feat .copy { padding: clamp(26px, 3.4vw, 44px); }
-.feat .tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--soft); }
-.feat .tag i { width: 12px; height: 12px; border-radius: 2px; background: var(--c); }
-.feat h3 { font: 800 clamp(34px, 3.6vw, 48px)/.98 var(--f-display); text-transform: uppercase; margin: 10px 0 14px; }
+.feat h3 { font: 800 clamp(34px, 3.6vw, 48px)/.98 var(--f-display); text-transform: uppercase; margin: 0 0 14px; padding-top: 14px; border-top: 8px solid var(--c); display: inline-block; }
 .feat ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .feat li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: 16px; }
 .feat li svg { width: 16px; height: 16px; margin-top: 4px; stroke: var(--ink); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -173,8 +304,8 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 .photo .pp { position: absolute; top: 10px; right: 10px; min-height: 40px; min-width: 76px; padding: 6px 12px; border-radius: 3px; border: 1px solid #ffffff55; background: #0d110fcc; color: #F3F0E8; font: 700 14px var(--f-body); cursor: pointer; }
 .photo figcaption { font-size: 13px; color: #c9cfc8; padding: 8px 14px; background: #0d110f; border-top: 1px solid #2a312d; }
 .testrow { margin-top: 22px; border: 1px solid var(--rule); border-radius: 4px; padding: 12px; background: var(--board-2); }
-.testrow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 4px; position: relative; }
-.testrow li { font-size: 13px; line-height: 1.25; padding: 8px 6px; border-radius: 3px; background: var(--board); border: 1px solid var(--rule); color: var(--soft); text-align: center; transition: background .2s, color .2s; }
+.testrow ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; position: relative; }
+.feat .testrow li { display: block; flex: 1 0 auto; white-space: nowrap; font-size: 13px; line-height: 1.25; padding: 8px 6px; border-radius: 3px; background: var(--board); border: 1px solid var(--rule); color: var(--soft); text-align: center; transition: background .2s, color .2s; }
 .testrow li.pass { color: #1c6b3f; border-color: #8cc3a0; }
 :root[data-theme=dark] .testrow li.pass { color: #7fdc9e; border-color: #2c5a3c; }
 .testrow li.here { outline: 3px solid var(--ink); outline-offset: -1px; }
@@ -191,7 +322,7 @@ nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
 :root[data-theme=dark] .access .n { color: var(--ply); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .access .n { color: var(--ply); } }
 .access h3 { margin-bottom: 8px; }
-pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 4px; background: #141714; color: #dfe6df; font: 500 13px/1.7 var(--f-mono); overflow-x: auto; }
+pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 4px; background: #141714; color: #dfe6df; font: 500 13px/1.7 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .copy-btn { margin-top: 8px; min-height: 36px; padding: 4px 12px; border-radius: 3px; border: 1px solid var(--rule); background: var(--board-2); color: var(--ink); font: 600 14px var(--f-body); cursor: pointer; }
 
 /* public notice, zip-tied to the fence */
@@ -227,11 +358,9 @@ footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
 footer a { min-height: 44px; display: inline-flex; align-items: center; }
 
 @media (max-width: 1080px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "board" "copy"; row-gap: 18px; padding-block: 28px 56px; }
+  .hero .devboard { margin-bottom: 6px; }
   .hero .lede { max-width: 56ch; }
-  .plots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .plot:nth-child(2) { border-right: 0; }
-  .plot:nth-child(-n+2) { border-bottom: 1px dashed var(--rule); }
 }
 @media (max-width: 900px) {
   nav.links { display: none; }
@@ -246,13 +375,12 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .col.town { order: -1; }
   .fig { min-height: 240px; }
-  .plots { grid-template-columns: minmax(0, 1fr); }
-  .plot { border-right: 0; border-bottom: 1px dashed var(--rule); }
-  .plot:last-child { border-bottom: 0; }
-  .testrow ol { grid-template-columns: minmax(0, 1fr); }
+  .plan li { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
+  .testrow ol { flex-direction: column; }
   .devboard { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .plaque, .steps li, .fail { transition: none; } }
+.sep { display: inline-block; margin: 0 .4em; }
 </style>
 </head>
 <body>
@@ -275,20 +403,20 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
 <main id="top">
   <div class="fence">
     <div class="wrap hero">
-      <div>
-        <h1>See what your AI builds.</h1>
+        <h1 class="hh">See what your AI builds.</h1>
+      <div class="hcopy">
         <p class="lede">Codeville is a Windows app that works beside Claude Code. It draws your project as a block town, shows every file your agent writes as it writes it, walks through your tests, and commits and pushes in one click.</p>
         <div class="ctas">
           <a class="plaque" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download for Windows</a>
           <a class="textlink" href="#features">See how it works</a>
         </div>
-        <p class="req">Windows 10 and 11 · Python is bundled · <a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></p>
+        <p class="req"><span>Windows 10 and 11</span><i aria-hidden="true">·</i><span>Python is bundled</span><a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></p>
       </div>
 
       <div class="board devboard">
-        <div class="cap"><h2>Now building: wishlist</h2><span>shop-app · Claude Code connected</span></div>
+        <div class="cap"><h2>Now building: wishlist</h2><span>shop-app<span class="sep" aria-hidden="true">·</span>Claude Code connected</span></div>
         <div class="app" role="img" aria-label="The Codeville window replaying a build: the chat lists each file the agent writes, each file appears as a block in the town, then a test walk stops at the failing step and says what to fix.">
-          <div class="top" aria-hidden="true"><b>Codeville</b><span class="pill">shop-app</span><span class="pill">Online shop · 31 files</span><span class="sp"></span><span class="pill ok">Claude Code connected</span><span class="pill ok">App ready</span></div>
+          <div class="top" aria-hidden="true"><b>Codeville</b><span class="pill">shop-app</span><span class="pill">Online shop<span class="sep" aria-hidden="true">·</span>31 files</span><span class="sp"></span><span class="pill ok">Claude Code connected</span><span class="pill ok">App ready</span></div>
           <div class="cols" aria-hidden="true">
             <div class="col">
               <div class="h">Chat</div>
@@ -304,12 +432,12 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
               </div>
             </div>
             <div class="col town">
-              <div class="h">Visualizer · Build</div>
+              <div class="h">Visualizer<span class="sep" aria-hidden="true">·</span>Build</div>
               <div class="fig"><svg id="town" viewBox="40 34 360 296" preserveAspectRatio="xMidYMid meet"></svg></div>
               <div class="walk" id="walk"></div>
             </div>
             <div class="col side">
-              <div class="h">Files · by feature</div>
+              <div class="h">Files<span class="sep" aria-hidden="true">·</span>by feature</div>
               <ul class="files">
                 <li class="grp">Wishlist</li>
                 <li><span>Wishlist.tsx</span><i>A</i></li>
@@ -321,7 +449,7 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
                 <li><span>cart.py</span></li>
                 <li><span>test_cart.py</span></li>
               </ul>
-              <div class="sc"><b>Source control · main</b><div class="msg">Add wishlist</div><div class="go">Commit and push</div></div>
+              <div class="sc"><b>Source control<span class="sep" aria-hidden="true">·</span>main</b><div class="msg">Add wishlist</div><div class="go">Commit and push</div></div>
             </div>
           </div>
         </div>
@@ -336,12 +464,12 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
         <h2>Your agent writes the code. Codeville shows you what it did.</h2>
         <p>Vibe coding is fast, but reading every diff is slow. Codeville keeps up with your agent so you always know what changed, what broke, and what to do next.</p>
       </div>
-      <div class="board plots">
-        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M26 6l18 10v20L26 46 8 36V16z"/><path d="M26 26l18-10M26 26L8 16M26 26v20"/></svg><h3>Understand any project</h3><p>Open a folder and see its stack, its features and how the parts connect, drawn as a town.</p></div>
-        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 12h36M8 22h28M8 32h20M8 42h12"/><circle cx="40" cy="38" r="5"/></svg><h3>Watch your agent work</h3><p>Every edit, tool call and sub-agent appears live, and new files light up where they belong.</p></div>
-        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M6 40h40L26 8z"/><path d="M26 22v8M26 35v1" stroke-linecap="round"/></svg><h3>See exactly what broke</h3><p>Tests run as a walk through your app and stop at the failing step, with the file and the fix.</p></div>
-        <div class="plot"><svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="14" cy="12" r="4"/><circle cx="14" cy="40" r="4"/><circle cx="38" cy="26" r="4"/><path d="M14 16v20M18 12c12 0 20 4 20 10"/></svg><h3>Ship from the same window</h3><p>Stage, commit and push in one click. Failures say what went wrong and the next step.</p></div>
-      </div>
+      <ol class="board plan">
+        <li><b>Understand</b><p>Open a folder and see its stack, its features and how the parts connect, drawn as a town.</p></li>
+        <li><b>Watch</b><p>Every edit, tool call and sub-agent appears live, and new files light up where they belong.</p></li>
+        <li class="warnrow"><b>See what broke</b><p>Tests run as a walk through your app and stop at the failing step, with the file and the fix.</p></li>
+        <li><b>Ship</b><p>Stage, commit and push in one click. Failures say what went wrong and the next step.</p></li>
+      </ol>
     </div>
   </section>
 
@@ -420,7 +548,7 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
 
 <footer>
   <div class="wrap">
-    <span>Codeville · Built for vibe coders and developers</span>
+    <span><b>Codeville</b>&ensp;Built for vibe coders and developers</span>
     <nav aria-label="Footer"><a href="https://github.com/dharaneechinnu/codeville">GitHub</a><a href="https://github.com/dharaneechinnu/codeville/releases">Releases</a><a href="#faq">FAQ</a></nav>
   </div>
 </footer>
@@ -446,7 +574,6 @@ footer a { min-height: 44px; display: inline-flex; align-items: center; }
   document.getElementById('feats').innerHTML = FEATS.map((f, i) => `
     <article class="board feat${i % 2 ? ' flip' : ''}" style="--c:${f.c}">
       <div class="copy">
-        <span class="tag"><i></i>${esc(f.tag)}</span>
         <h3>${esc(f.h)}</h3>
         <p>${esc(f.p)}</p>
         <ul>${f.li.map((l) => `<li>${tick}${esc(l)}</li>`).join('')}</ul>
