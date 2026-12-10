@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import agent, engines, gitops
+from . import agent, domain, engines, gitops
 from .analysis.knowledge import EXTENSIONS, IGNORE_DIRS
 from .config import config_dir
 from .events import new_id, problem
@@ -41,6 +41,11 @@ ROLES: dict = {
         "label": "Team lead", "color": "#8a93b8", "writes": "none", "tools": READ, "mcp": LOOK,
         "job": "Always on. Decides which specialists your request needs and calls only them.",
         "may": "Read the project. Never edits files.",
+    },
+    "domain": {
+        "label": "Domain Expert", "color": "#ffc93c", "writes": "none", "tools": READ, "mcp": LOOK,
+        "job": "Knows the project's business. Briefs the team on the rules a request touches, stops requests that break them, and checks the result.",
+        "may": "Read the project. Never edits files. Proposes new rules; you approve them.",
     },
     "architect": {
         "label": "Architect", "color": "#a892ff", "writes": "none", "tools": READ, "mcp": LOOK,
@@ -73,7 +78,7 @@ ROLES: dict = {
         "may": "Edit build and CI files. Run the project's own build command. Never pushes.",
     },
 }
-SPECIALISTS = ["architect", "ux", "developer", "tester", "security", "deployment"]
+SPECIALISTS = ["domain", "architect", "ux", "developer", "tester", "security", "deployment"]
 
 DONE_LINE = (
     'On the very last line, write one JSON object and nothing after it: {"status": "done" or "fail", "needs": [], '
@@ -89,6 +94,7 @@ INSTRUCTIONS: dict = {
 Read the request, look at the project (use the Codeville project_map tool, then read files as needed), and choose the SMALLEST team that can do the job well. Most requests need one or two specialists. Never call someone with nothing to do.
 
 The specialists, and when to call each:
+- domain: the request touches the project's business rules, money, private data, or words that mean something special in this project. When a domain pack is shown below, call it for anything that touches its rules.
 - architect: the change adds data, spans more than one feature, adds a new part such as a service or a package, or the request asks how something works.
 - ux: something people see changes: a screen, a form, wording.
 - developer: any code must change.
@@ -96,10 +102,27 @@ The specialists, and when to call each:
 - security: the change touches sign-in, payments, user input, uploaded files, secrets or new packages, or the request asks about safety.
 - deployment: only when the request asks for a release, a build or a deploy.
 
-Order: architect, ux, developer, tester, security, deployment. When tests are already failing, start with tester, then developer, then tester.
+Order: domain, architect, ux, developer, tester, security, deployment. When tests are already failing, start with tester, then developer, then tester.
 
 Reply with ONLY one JSON object, no other text:
 {"steps": [{"role": "developer", "why": "one short line"}], "tasks": ["short task"], "summary": "one sentence saying what will be done"}""",
+    "domain": """You are the Domain Expert of this team. You know the project's business: its rules, its words and what must never go wrong. You never change files.
+You work twice in a run. Your job this time is in "Your job now" below.
+
+BRIEF (before the others work): read the request and the domain pack, then the code that matters. Write a short brief for the team:
+- the request in the project's own terms, in two sentences
+- the rules it touches, quoted from the pack
+- the cases the Tester must cover
+If the request breaks a rule, say so and put it in "blocked" with a safer way that still gives the person what they need. Nobody will write code until the person decides.
+If a word or rule in the request can mean two things and the pack does not say which, put one question in "question" with two to four short options.
+
+CHECK (after the others worked): read the handoff notes and the changed files (use the Codeville git_status tool). Check the change against every rule it touches. Say "pass" or "fail" for each rule, with the file and line. Use "status": "fail" if a rule is broken, so the Developer is called back.
+
+In both: when the person states a business rule, a word's meaning or a must-test case that is not in the pack (for example "in our shop, refunds over $500 need a manager"), or the code shows one clearly, put it in "learn". Keep each line short. Nothing is saved until the person approves it.
+When there is no domain pack yet, put in "learn" what you can tell about the project: one or two brief lines, its most important rules, and its special words.
+
+On the very last line, write one JSON object and nothing after it:
+{"status": "done" or "fail", "needs": [], "severity": "none", "blocked": null or {"rule": "the rule", "safer": "the safer way, one sentence"}, "question": null or {"q": "the question", "options": ["a", "b"]}, "learn": [{"file": "rules" or "glossary" or "checks" or "brief", "text": "one line", "why": "short reason"}]}""",
     "architect": """You are the Architect. You never change files. Read the code that matters to the request and write a short design:
 1. The approach in two or three sentences.
 2. Files to change or add, one line each saying why.
@@ -322,6 +345,7 @@ class Stage:
     result: dict = field(default_factory=dict)
     outputId: str = ""
     added: str = ""  # why it was added during the run, when it was
+    mode: str = ""  # the Domain Expert's job: "brief" or "check"
 
 
 @dataclass
@@ -329,7 +353,7 @@ class Run:
     id: str
     root: str
     request: str
-    state: str = "picking"  # picking, pick, running, design, security, done, stopped, failed
+    state: str = "picking"  # picking, pick, running, domain, design, security, done, stopped, failed
     pick: list = field(default_factory=list)
     tasks: list = field(default_factory=list)
     plan: str = ""
@@ -342,6 +366,11 @@ class Run:
     # The tests could not be run at all (a missing package, no test command): the work is done but nobody checked it.
     untested: bool = False
     notes: str = ""
+    # What the Domain Expert asks the person, and what the person decided (passed to every agent after).
+    ask: Optional[dict] = None
+    decisions: list = field(default_factory=list)
+    # What the Domain Expert wants to add to the pack, waiting for the person's OK.
+    learned: list = field(default_factory=list)
     started: int = field(default_factory=lambda: int(time.time() * 1000))
     gate: threading.Event = field(default_factory=threading.Event, repr=False)
     answer: dict = field(default_factory=dict, repr=False)
@@ -352,12 +381,13 @@ class Run:
         def st(s: Stage) -> dict:
             return {"role": s.role, "label": ROLES[s.role]["label"], "color": ROLES[s.role]["color"], "why": s.why, "status": s.status,
                     "note": s.note, "file": s.file, "changed": s.changed, "putBack": s.putBack, "result": s.result,
-                    "outputId": s.outputId, "added": s.added}
+                    "outputId": s.outputId, "added": s.added, "mode": s.mode}
         return {
             "id": self.id, "root": self.root, "request": self.request, "state": self.state, "pick": self.pick,
             "tasks": self.tasks, "plan": self.plan, "stages": [st(s) for s in self.stages], "lead": st(self.lead) if self.lead else None,
             "changed": self.changed, "summary": self.summary, "problem": self.problem, "commit": self.commit, "notes": self.notes,
-            "started": self.started, "untested": self.untested,
+            "started": self.started, "untested": self.untested, "ask": self.ask, "decisions": self.decisions, "learned": self.learned,
+            "domain": bool(domain.load(self.root)),
         }
 
 
@@ -493,7 +523,19 @@ def _split_result(text: str) -> tuple:
     status = result.get("status") if result.get("status") in ("done", "fail") else "done"
     needs = [n for n in result.get("needs") or [] if n in SPECIALISTS] if isinstance(result.get("needs"), list) else []
     severity = result.get("severity") if result.get("severity") in ("none", "low", "medium", "high") else "none"
-    return "\n".join(lines).strip().strip("`").strip(), {"status": status, "needs": needs, "severity": severity}
+    out = {"status": status, "needs": needs, "severity": severity}
+    blocked = result.get("blocked")
+    if isinstance(blocked, dict) and str(blocked.get("rule") or "").strip():
+        out["blocked"] = {"rule": str(blocked["rule"])[:400], "safer": str(blocked.get("safer") or "")[:400]}
+    q = result.get("question")
+    if isinstance(q, dict) and str(q.get("q") or "").strip():
+        opts = [str(o)[:160] for o in q.get("options") or [] if str(o).strip()][:4] if isinstance(q.get("options"), list) else []
+        out["question"] = {"q": str(q["q"])[:300], "options": opts}
+    learn = result.get("learn")
+    if isinstance(learn, list):
+        out["learn"] = [{"file": x.get("file"), "text": str(x.get("text") or "")[:400], "why": str(x.get("why") or "")[:200]}
+                        for x in learn if isinstance(x, dict) and x.get("file") in domain.FILES and str(x.get("text") or "").strip()][:10]
+    return "\n".join(lines).strip().strip("`").strip(), out
 
 
 class Team:
@@ -569,7 +611,16 @@ class Team:
         parts = [INSTRUCTIONS[stage.role]]
         if s["roles"][stage.role]["extra"].strip():
             parts.append("Extra instructions from the person:\n" + s["roles"][stage.role]["extra"].strip())
+        pack = domain.context(run.root)
+        if pack:
+            parts.append(pack)
+        elif stage.role in ("lead", "domain"):
+            parts.append("This project has no domain pack yet.")
         parts.append(f"The request:\n{run.request}")
+        if run.decisions:
+            parts.append("Decisions from the person, follow them:\n" + "\n".join(f"- {d}" for d in run.decisions))
+        if stage.role == "domain":
+            parts.append("Your job now: " + ("CHECK the finished work." if stage.mode == "check" else "BRIEF the team before it works."))
         if run.plan or run.tasks:
             parts.append("The Lead's plan:\n" + run.plan + "".join(f"\n- {t}" for t in run.tasks))
         done = [x for x in run.stages if x.status == "done" and x.note]
@@ -640,6 +691,9 @@ class Team:
             return None
         run.tasks = [str(t)[:200] for t in data.get("tasks") or [] if isinstance(t, str)][:10]
         run.plan = str(data.get("summary") or "")[:400]
+        touched = domain.touches(run.root, run.request)
+        if touched and enabled["domain"]["enabled"] and not any(x["role"] == "domain" for x in out):
+            out.insert(0, {"role": "domain", "why": f"The request touches the domain pack: {', '.join(touched[:3])}.", "locked": False})
         words = sensitive_request(run.request)
         if words and any(x["role"] in ("developer", "tester", "deployment") for x in out):
             sec = next((x for x in out if x["role"] == "security"), None)
@@ -660,6 +714,10 @@ class Team:
             for s in run.stages:
                 if s.status in ("waiting", "working"):
                     s.status = "stopped"
+        try:
+            self._learn(run)
+        except OSError:
+            pass
         run.summary = self._summary(run)
         try:
             self._save(run, "summary.md", run.summary)
@@ -690,7 +748,10 @@ class Team:
         if not run.pick:
             run.stop = True
             return
-        run.stages = [Stage(p["role"], why=p["why"]) for p in run.pick]
+        run.stages = [Stage(p["role"], why=p["why"], mode="brief" if p["role"] == "domain" else "") for p in run.pick]
+        if any(s.role == "domain" for s in run.stages) and any(s.role == "developer" for s in run.stages):
+            at = next((k for k, s in enumerate(run.stages) if s.role == "deployment"), len(run.stages))
+            run.stages.insert(at, Stage("domain", why="Check the result against the domain rules", mode="check", added="The Domain Expert checks the work"))
         self._tell(run)
 
         settings = load_settings()
@@ -701,6 +762,8 @@ class Team:
             if (stage.role == "developer" and i > 0 and run.stages[i - 1].role == "tester" and run.stages[i - 1].result.get("status") == "fail"
                     and not run.untested):
                 extra = "The Tester found failures. Fix the application code so the tests pass. Do not weaken the tests."
+            elif stage.role == "developer" and i > 0 and run.stages[i - 1].role == "domain" and run.stages[i - 1].mode == "check" and run.stages[i - 1].result.get("status") == "fail":
+                extra = "The Domain Expert found a broken business rule. Fix the code so it follows the rule."
             self._work(run, stage, extra)
             if run.stop:
                 break
@@ -708,6 +771,14 @@ class Team:
                 run.state, run.problem = "failed", problem(f"The {ROLES[stage.role]['label']} could not finish", [stage.note.splitlines()[0][:300] if stage.note else "No answer"], "Check that Claude Code is signed in, then try again.")
                 return
             later = [s.role for s in run.stages[i + 1:]]
+            if stage.role == "domain" and stage.mode == "brief" and not self._domain_gate(run, stage):
+                run.stop = True
+                break
+            if (stage.role == "domain" and stage.mode == "check" and stage.result.get("status") == "fail" and rounds < MAX_FIX_ROUNDS
+                    and any(s.role == "developer" for s in run.stages) and len(run.stages) < MAX_STAGES):
+                rounds += 1
+                run.stages[i + 1:i + 1] = [Stage("developer", why="Follow the rule the Domain Expert found broken", added=f"Fix round {rounds} of {MAX_FIX_ROUNDS}"),
+                                           Stage("domain", why="Check the fix", mode="check", added=f"Fix round {rounds} of {MAX_FIX_ROUNDS}")]
             if stage.role == "architect" and settings["approveDesign"] and any(r in later for r in ("developer", "ux")):
                 if not self._wait(run, "design").get("approve"):
                     run.stop = True
@@ -744,6 +815,52 @@ class Team:
             run.commit = self._commit(run)
         run.state = "done"
 
+    def _domain_gate(self, run: Run, stage: Stage) -> bool:
+        """After the brief: a request that breaks a rule, or a word that can mean two things, waits for the person.
+        Returns False when the person stops the run."""
+        blocked, question = stage.result.get("blocked"), stage.result.get("question")
+        if blocked:
+            run.ask = {"kind": "blocked", "text": f"This request breaks a rule: {blocked['rule']}", "rule": blocked["rule"],
+                       "options": [o for o in [f"Use the safer way: {blocked['safer']}" if blocked["safer"] else "", "Override the rule this once"] if o]}
+        elif question:
+            run.ask = {"kind": "question", "text": question["q"], "options": question["options"] or ["Yes", "No"]}
+        else:
+            return True
+        answer = self._wait(run, "domain")
+        ask, run.ask = run.ask, None
+        if run.stop or answer.get("stop"):
+            return False
+        opts = ask["options"]
+        choice = answer.get("choice")
+        said = str(answer.get("text") or "").strip()[:400] or (opts[choice] if isinstance(choice, int) and 0 <= choice < len(opts) else opts[0])
+        if ask["kind"] == "blocked":
+            rule = ask["rule"].strip().rstrip(".")
+            if said.startswith("Override"):
+                run.decisions.append(f"The person overrode the rule \"{rule}\" for this request only. Do what they asked, and say in your note that the rule was overridden.")
+            else:
+                run.decisions.append(f"Do not break the rule \"{rule}\". Instead: {said.removeprefix('Use the safer way: ')}")
+        else:
+            run.decisions.append(f"{ask['text']} The person answered: {said}")
+            stage.result.setdefault("learn", []).append({"file": "glossary", "text": f"{ask['text'].rstrip('?')}: {said}", "why": "You answered this during a team run"})
+        self._tell(run)
+        return True
+
+    def _learn(self, run: Run) -> None:
+        """What the Domain Expert wants to add to the pack goes to the pack's waiting list; nothing is saved without the person."""
+        items = [x for s in run.stages if s.role == "domain" for x in s.result.get("learn") or []]
+        if not items:
+            return
+        if domain.load(run.root):
+            run.learned = domain.propose(run.root, items, f"Team run {run.id}")
+        else:  # no pack yet: shown in the run, and the person can make the pack with them
+            seen, out = set(), []
+            for x in items:
+                key = (x["file"], x["text"].lower())
+                if key not in seen:
+                    seen.add(key)
+                    out.append({"id": "", **x, "from": f"Team run {run.id}"})
+            run.learned = out[:12]
+
     def _commit(self, run: Run) -> Optional[dict]:
         """Deployment prepares and commits; the person pushes. Only the files the team changed go in the commit, even
         when the person has other files staged, and a file the team made and then removed is left out."""
@@ -778,6 +895,10 @@ class Team:
             for s in run.stages:
                 first = next((l.strip("# ").strip() for l in s.note.splitlines() if l.strip()), "")
                 lines.append(f"- {ROLES[s.role]['label']}: {s.status}" + (f". {first[:160]}" if first else "") + (f" ({s.added})" if s.added else ""))
+        if run.decisions:
+            lines += ["", "## Your decisions", *[f"- {d}" for d in run.decisions]]
+        if run.learned:
+            lines += ["", "## The Domain Expert wants to add (waiting for your OK)", *[f"- {x['file']}: {x['text']}" for x in run.learned]]
         stuck = sorted({w for s in run.stages for w in s.result.get("didNotRun", [])})
         if stuck:
             lines += ["", "## Checks that could not run", *[f"- {w}" for w in stuck],
@@ -792,9 +913,9 @@ class Team:
 
 
 def _ordered(pick: list) -> list:
-    """Keeps the Lead's order, except: Security comes after the last Developer, and Deployment comes last."""
-    rest = [p for p in pick if p["role"] not in ("security", "deployment")]
-    return rest + [p for p in pick if p["role"] == "security"][:1] + [p for p in pick if p["role"] == "deployment"][:1]
+    """Keeps the Lead's order, except: the Domain Expert comes first, Security comes after the last Developer, and Deployment comes last."""
+    rest = [p for p in pick if p["role"] not in ("domain", "security", "deployment")]
+    return [p for p in pick if p["role"] == "domain"][:1] + rest + [p for p in pick if p["role"] == "security"][:1] + [p for p in pick if p["role"] == "deployment"][:1]
 
 
 def _apply_choice(pick: list, roles: list) -> list:

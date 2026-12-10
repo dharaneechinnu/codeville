@@ -80,7 +80,7 @@ const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: 
 const sessionName = (s: Session): string => `${clock(s.start)} · ${s.first ? s.first.slice(0, 26) : 'Claude Code session'}`;
 
 export function ChatWidget(): JSX.Element {
-  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping } = useCv();
+  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping, draft } = useCv();
   // What is typed stays with its project, so switching projects or restarting does not lose it.
   const draftKey = `cv.chat.draft:${root}`;
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -125,6 +125,19 @@ export function ChatWidget(): JSX.Element {
   const [confirm, setConfirm] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // A prompt handed over from elsewhere (the check-up) lands in the box, to read and send; it never sends by itself.
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(150, el.scrollHeight + 2)}px`;
+    });
+  }, [draft]);
   const [picked, setPicked] = useState<string | null>(null);
   const [newSince, setNewSince] = useState(0);
   const [sesMenu, setSesMenu] = useState(false);

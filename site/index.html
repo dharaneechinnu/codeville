@@ -3,698 +3,789 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Codeville</title>
-<meta name="claude:search" content="The launch site for Codeville, a Windows app that shows what a coding agent builds as a 3D block town. Styled as a construction-site hoarding: green painted plywood panels with printed boards, a live replay of a build in the app window, real feature clips, a test walk you can play, a public notice with requirements and privacy, and an FAQ. Resembles a developer's site hoarding or building-site signage.">
-<meta name="description" content="Codeville is a Windows app for vibe coding with Claude Code. It shows your project as a 3D block town, every file your agent writes as it writes it, your tests as a walk-through, and git in one click.">
+<title>Codeville: see what your AI builds</title>
+<meta name="claude:search" content="The launch site for Codeville, a Windows app that draws a project as a 3D city and shows what a coding agent builds. Styled like the app: an arcade city-builder title screen at dusk, with an AI roster select (Claude Code, Codex and other agent accounts, free keys, paid keys, local models), a key for reading a house on the real city render, real app clips, Codeville Server, three setup steps and an FAQ. Resembles a video game character-select screen over a night city.">
+<meta name="description" content="Codeville is a Windows app for building with AI. It draws your project as a city, shows every file your AI writes as it writes it, walks through your tests, and works with Claude Code, Codex, free and paid API keys, or a model on your own computer.">
 <meta property="og:title" content="Codeville: see what your AI builds">
-<meta property="og:description" content="A desktop workspace for vibe coders: your project as a block town, your agent's work live, tests you can see, and git in one click.">
-<meta property="og:image" content="media/shot-hero.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231D4D3B'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='%23F3F0E8'/%3E%3Cpath d='M16 16l9-5v10l-9 5z' fill='%23C9CFC4'/%3E%3C/svg%3E">
+<meta property="og:description" content="Your project as a city, your AI's work live, tests you can see, and git in one click. Bring Claude Code, Codex, an API key or a local model.">
+<meta property="og:image" content="media/city-stage.jpg">
+<meta name="theme-color" content="#0D1226">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230D1226'/%3E%3Cpath d='M16 5l10 5.5v11L16 27 6 21.5v-11z' fill='%23FFC93C'/%3E%3Cpath d='M16 16l10-5.5v11L16 27z' fill='%23B9851A'/%3E%3Cpath d='M16 16L6 10.5 16 5l10 5.5z' fill='%23FFE08A'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="media/city-stage.jpg" as="image">
 <style>
 @font-face {
-  font-family: "Big Shoulders Stencil Display";
+  font-family: "Rubik";
   font-style: normal;
-  font-weight: 700;
+  font-weight: 300 900;
   font-display: swap;
-  src: url("fonts/big-shoulders-stencil-display-latin-ext.woff2") format("woff2");
+  src: url("fonts/rubik-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Big Shoulders Stencil Display";
+  font-family: "Rubik";
   font-style: normal;
-  font-weight: 700;
+  font-weight: 300 900;
   font-display: swap;
-  src: url("fonts/big-shoulders-stencil-display-latin.woff2") format("woff2");
+  src: url("fonts/rubik-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Big Shoulders Stencil Display";
+  font-family: "Cascadia Mono";
   font-style: normal;
-  font-weight: 800;
+  font-weight: 200 700;
   font-display: swap;
-  src: url("fonts/big-shoulders-stencil-display-latin-ext.woff2") format("woff2");
+  src: url("fonts/cascadia-mono-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Big Shoulders Stencil Display";
+  font-family: "Cascadia Mono";
   font-style: normal;
-  font-weight: 800;
+  font-weight: 200 700;
   font-display: swap;
-  src: url("fonts/big-shoulders-stencil-display-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/overpass-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("fonts/overpass-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/overpass-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("fonts/overpass-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("fonts/overpass-latin.woff2") format("woff2");
+  src: url("fonts/cascadia-mono-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-@font-face {
-  font-family: "Overpass Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("fonts/overpass-mono-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass Mono";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("fonts/overpass-mono-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Overpass Mono";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("fonts/overpass-mono-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Overpass Mono";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("fonts/overpass-mono-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-
-/* VOICE: plain site-office talk; say what is being built, what broke, what to do next.
-   IDEA: a construction-site hoarding around the project your agent is building.
-   PICTURE: the app window mounted on the development board, replaying a build block by block.
-   COLOUR and TYPE: painted site green, raw birch edges, printed off-white boards, ink; amber chevrons only for failure. Stencil caps, highway-sign sans, mono for paths.
-   LAYOUT: one fence of bolted panels; boards hang on it at varying widths; the notice is zip-tied. */
 :root {
-  color-scheme: light dark;
-  --paint: light-dark(#1D4D3B, #0F2A20);
-  --paint-2: light-dark(#184232, #0B2119);
-  --seam: light-dark(#143829, #081A13);
-  --ply: #C9A26B;
-  --board: light-dark(#F3F0E8, #1B1F1C);
-  --board-2: light-dark(#E7E2D6, #242A26);
-  --ink: light-dark(#141714, #EEEBE3);
-  --soft: light-dark(#4B524D, #B4B9B1);
-  --on-paint: #F3F0E8;
-  --on-paint-soft: #C4D6CB;
-  --amber: #F2A900;
-  --rule: light-dark(#CFC9BB, #343B36);
-  --fe: #1FA2D2; --be: #E8892B; --te: #3BB36A; --db: #E7A88E; --sv: #E3C24D;
-  --app: #151917; --app-2: #1D2320; --app-line: #2E3632; --app-ink: #E9EDE8; --app-soft: #9FAAA3;
-  --f-display: "Big Shoulders Stencil Display", "Arial Narrow", sans-serif;
-  --f-body: "Overpass", "Segoe UI", system-ui, sans-serif;
-  --f-mono: "Overpass Mono", Consolas, monospace;
+  --bg: #0D1226; --bg2: #10162F; --panel: #161D3A; --panel2: #1E2750; --line: #2C3870; --hi: #3A4A8F;
+  --text: #EEF1FF; --muted: #A9B4DE; --dim: #8E9ACB;
+  --gold: #FFC93C; --gold-l: #FFDD7A; --gold-d: #B9851A; --sky: #4D8DFF; --go: #3DDC84; --warn: #FFB020; --bad: #FF5A6A;
+  --fe: #19C6E6; --be: #FF9F43; --db: #8A5CFF; --te: #5BE37A; --door: #FFD23F;
+  --ui: "Rubik", system-ui, sans-serif;
+  --code: "Cascadia Mono", Consolas, monospace;
+  --r: 14px;
+  --bevel: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 0 #080B1A, 0 16px 34px -16px rgba(0,0,0,.7);
+  --wrap: min(1240px, calc(100vw - 48px));
+  --ease: cubic-bezier(.16,1,.3,1);
 }
-:root[data-theme=light] { color-scheme: light; }
-:root[data-theme=dark] { color-scheme: dark; }
-* { box-sizing: border-box; min-width: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: 76px; }
-body { margin: 0; background: var(--paint); color: var(--on-paint); font: 17px/1.55 var(--f-body); overflow-x: clip; -webkit-font-smoothing: antialiased; }
-::selection { background: var(--amber); color: #141714; }
-a { color: inherit; text-underline-offset: .2em; }
-img, video { display: block; max-width: 100%; }
-:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
-h1, h2, h3 { margin: 0; text-wrap: balance; }
-h1, h2 { font-family: var(--f-display); font-weight: 800; text-transform: uppercase; line-height: .95; letter-spacing: .005em; }
-h3 { font: 800 22px/1.2 var(--f-body); }
-p { margin: 0; }
-code, .mono { font-family: var(--f-mono); font-size: .88em; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; color: var(--text); font: 400 17px/1.6 var(--ui);
+  background-color: var(--bg);
+  /* the app's ground: a faint 2:1 diamond grid */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28'%3E%3Cpath d='M0 14L28 0l28 14-28 14z' fill='none' stroke='%234D8DFF' stroke-opacity='.07'/%3E%3C/svg%3E");
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--gold); color: #1B1405; }
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; border-radius: 8px; }
+a { color: var(--gold-l); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+a:hover { color: #fff; }
+img, video { display: block; max-width: 100%; height: auto; }
+code, pre, kbd { font-family: var(--code); }
+html { scrollbar-color: var(--hi) var(--bg); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--hi); border-radius: 8px; border: 3px solid var(--bg); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--gold); color: #1B1405; padding: 10px 16px; border-radius: 10px; font-weight: 700; }
+.skip:focus { top: 12px; }
+.skip:hover { color: #1B1405; }
+svg.i { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* the fence: painted plywood with seams every sheet and a bolt at each seam */
-.fence { background:
-  radial-gradient(circle at 1px 26px, #0008 0 3px, transparent 3.5px) 0 0 / 240px 100% repeat-x,
-  radial-gradient(circle at 1px calc(100% - 26px), #0008 0 3px, transparent 3.5px) 0 0 / 240px 100% repeat-x,
-  linear-gradient(90deg, var(--seam) 0 2px, transparent 2px) 0 0 / 240px 100%,
-  var(--paint); }
-.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(4vw, 18px); }
-.band { padding-block: clamp(56px, 8vw, 112px); }
-.band + .band { border-top: 6px solid var(--ply); }
+/* ---------- buttons: the app's gold 3D button and its quiet sibling ---------- */
+.gold {
+  display: inline-flex; align-items: center; gap: .55em; border: 0; cursor: pointer; text-decoration: none;
+  font: 700 1.08rem/1 var(--ui); color: #1B1405; letter-spacing: .005em;
+  padding: 17px 26px 16px; border-radius: 13px;
+  background: linear-gradient(#FFD969, var(--gold) 55%, #F4B92A);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 4px 0 var(--gold-d), 0 12px 22px -10px rgba(0,0,0,.6);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease), filter .2s;
+}
+.gold:hover { color: #1B1405; filter: brightness(1.06); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 5px 0 var(--gold-d), 0 16px 26px -10px rgba(0,0,0,.65); }
+.gold:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 0 var(--gold-d), 0 4px 10px -6px rgba(0,0,0,.5); }
+.gold.sm { font-size: .92rem; padding: 11px 16px 10px; border-radius: 11px; }
+.gold svg.i { stroke-width: 2.6; }
+.btn {
+  display: inline-flex; align-items: center; gap: .5em; cursor: pointer; text-decoration: none;
+  font: 600 .95rem/1 var(--ui); color: var(--text); padding: 11px 15px 10px; border-radius: 11px;
+  background: linear-gradient(var(--panel2), var(--panel)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 3px 0 #080B1A;
+  transition: transform .12s var(--ease), border-color .2s, box-shadow .12s;
+}
+.btn:hover { color: #fff; border-color: var(--hi); transform: translateY(-1px); }
+.btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 #080B1A; }
 
-/* boards: printed panels bolted to the fence */
-.board { position: relative; background: var(--board); color: var(--ink); border-radius: 3px; box-shadow: 0 2px 0 #0002, 0 18px 40px -22px #000a; padding: clamp(22px, 3vw, 40px); }
-.board::before, .board::after { content: ""; position: absolute; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff9, #8a8f88 45%, #4b504a); }
-.board::before { left: 12px; } .board::after { right: 12px; }
-.board p, .board li { color: var(--soft); }
-.board h2, .board h3 { color: var(--ink); }
-
-/* header plank */
-header.nav { position: sticky; top: 0; z-index: 20; background: var(--paint-2); border-bottom: 4px solid var(--ply); }
-header.nav .wrap { display: flex; align-items: center; gap: 24px; min-height: 64px; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 28px/1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
+/* ---------- the HUD bar ---------- */
+.hud {
+  position: sticky; top: 0; z-index: 30; height: 64px;
+  background: rgba(13,18,38,.82); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+.hud .in { width: var(--wrap); margin: 0 auto; height: 100%; display: flex; align-items: center; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 1.22rem; letter-spacing: -.01em; }
 .brand svg { width: 30px; height: 30px; }
-nav.links { display: flex; gap: 22px; margin-left: auto; font-weight: 600; font-size: 16px; }
-nav.links a { text-decoration: none; color: var(--on-paint-soft); padding-block: 10px; }
-nav.links a:hover { color: var(--on-paint); text-decoration: underline; }
-
-/* the download plaque */
-.plaque { display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 24px; background: var(--on-paint); color: #141714; border: 3px solid #141714; border-radius: 4px; box-shadow: 0 3px 2px #0b1f17cc, 0 14px 28px -16px #000; font: 800 18px/1 var(--f-body); text-decoration: none; transition: transform .15s ease-out, box-shadow .15s ease-out; }
-.plaque:hover { transform: translateY(-2px); box-shadow: 0 5px 3px #0b1f17cc, 0 18px 30px -16px #000; }
-.plaque:active { transform: translateY(2px); box-shadow: 0 1px 2px #0b1f17cc; }
-.plaque svg { width: 20px; height: 20px; flex: none; }
-.plaque.small { min-height: 44px; padding: 8px 16px; font-size: 15px; box-shadow: 0 2px 2px #0b1f17cc, 0 10px 20px -14px #000; }
-.textlink { color: var(--on-paint); font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
-
-/* hero */
-.hero { display: grid; grid-template-columns: minmax(0, 3.6fr) minmax(0, 8.4fr); grid-template-areas: "h board" "copy board"; column-gap: clamp(28px, 4vw, 56px); row-gap: 0; align-items: end; padding-block: clamp(40px, 6vw, 80px) clamp(56px, 7vw, 96px); }
-.hero h1 { font-size: clamp(46px, 7.4vw, 96px); grid-area: h; }
-.hero .hcopy { grid-area: copy; align-self: start; }
-.hero .devboard { grid-area: board; align-self: center; }
-.hero .lede { margin-top: 22px; font-size: 19px; color: var(--on-paint-soft); max-width: 34ch; }
-.hero .ctas { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 30px; }
-.hero .req { margin-top: 16px; font-size: 15px; color: var(--on-paint-soft); display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-.hero .req i { font-style: normal; }
-.hero .req a { flex-basis: 100%; }
-.devboard { padding: 14px; }
-.devboard .cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 4px 18px 12px; }
-.devboard .cap h2 { font-size: 30px; }
-.devboard .cap span { font-size: 14px; color: var(--soft); }
-
-/* the app window, in the same world */
-.app { background: var(--app); color: var(--app-ink); border-radius: 6px; overflow: hidden; font: 13px/1.45 var(--f-body); border: 1px solid #000; }
-.app .top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--app-2); border-bottom: 1px solid var(--app-line); flex-wrap: wrap; }
-.app .top b { font: 800 16px/1 var(--f-display); text-transform: uppercase; letter-spacing: .04em; }
-.pill { border: 1px solid var(--app-line); border-radius: 3px; padding: 2px 8px; color: var(--app-soft); font-size: 12px; white-space: nowrap; }
-.pill.ok { color: #7fdc9e; border-color: #2c5a3c; }
-.app .top .sp { flex: 1; }
-.cols { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 2.1fr) minmax(0, .8fr); min-height: 460px; }
-.col { border-right: 1px solid var(--app-line); display: flex; flex-direction: column; }
-.col:last-child { border-right: 0; }
-.col .h { margin: 0; padding: 8px 12px; font: 700 12px/1 var(--f-body); color: var(--app-soft); border-bottom: 1px solid var(--app-line); }
-.you { margin: 10px 12px 4px auto; max-width: 86%; background: var(--app-2); border: 1px solid var(--app-line); border-radius: 4px; padding: 6px 10px; }
-.steps { list-style: none; margin: 6px 0; padding: 0 12px; display: grid; gap: 2px; }
-.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 6px; padding: 4px 0; color: var(--app-soft); transition: opacity .3s ease-out; }
-.steps li b { font: 600 12px/1.6 var(--f-mono); color: #7d8a82; }
-.steps li.on { color: var(--app-ink); }
-.steps li.on b { color: #7fdc9e; }
-.steps li.bad b { color: var(--amber); }
-.steps li.wait { opacity: .28; }
-.steps li span { overflow: hidden; }
-.steps code { color: #8fd3ee; font-size: 12px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fail { margin: 8px 12px 12px; border: 2px solid var(--amber); border-radius: 4px; overflow: hidden; transition: opacity .3s ease-out; }
-.fail .chev { height: 10px; background: repeating-linear-gradient(-45deg, var(--amber) 0 8px, #141714 8px 16px); }
-.fail div { padding: 8px 10px; }
-.fail p { color: var(--app-ink); font-size: 13px; }
-.fail p + p { color: var(--app-soft); margin-top: 4px; }
-.fail button { margin-top: 8px; min-height: 32px; background: var(--amber); color: #141714; border: 0; border-radius: 3px; padding: 4px 12px; font: 700 13px var(--f-body); cursor: pointer; }
-.fig { position: relative; flex: 1; min-height: 340px; background: radial-gradient(120% 80% at 50% 30%, #1f2a25, var(--app)); }
-.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.walk { display: flex; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--app-line); flex-wrap: wrap; }
-.walk span { font-size: 12px; padding: 3px 8px; border-radius: 3px; border: 1px solid var(--app-line); color: var(--app-soft); white-space: nowrap; }
-.walk span.pass { color: #7fdc9e; border-color: #2c5a3c; }
-.walk span.bad { color: #141714; background: var(--amber); border-color: var(--amber); font-weight: 700; }
-.replay { position: absolute; right: 10px; top: 10px; min-height: 32px; background: #0009; color: var(--app-ink); border: 1px solid var(--app-line); border-radius: 3px; padding: 4px 10px; font: 600 12px var(--f-body); cursor: pointer; }
-.files { list-style: none; margin: 0; padding: 6px 12px; display: grid; gap: 2px; }
-.files li { display: flex; justify-content: space-between; gap: 8px; font: 500 12px/1.7 var(--f-mono); color: var(--app-soft); }
-.files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.files li i { font-style: normal; color: #7fdc9e; }
-.files .grp { font: 700 12px/1.9 var(--f-body); color: var(--app-ink); }
-.sc { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--app-line); display: grid; gap: 8px; }
-.sc .msg { border: 1px solid var(--app-line); border-radius: 3px; padding: 6px 8px; color: var(--app-soft); }
-.sc .go { background: #2f7a55; color: #fff; border-radius: 3px; padding: 6px 8px; text-align: center; font-weight: 700; }
-.sample { font-size: 13px; color: var(--soft); padding: 10px 6px 2px; }
-
-/* section heads painted on the fence */
-.head { max-width: 760px; margin-bottom: clamp(32px, 4vw, 52px); }
-.head h2 { font-size: clamp(44px, 5.4vw, 72px); }
-.head p { margin-top: 16px; font-size: 19px; color: var(--on-paint-soft); max-width: 60ch; }
-
-/* what is going up: the site plan, one printed board, four lines */
-.plan { list-style: none; margin: 0; padding: 0 clamp(22px, 3vw, 40px); max-width: 1040px; }
-.plan li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px dashed var(--rule); }
-.plan li:last-child { border-bottom: 0; }
-.plan b { font: 800 clamp(34px, 4vw, 54px)/.95 var(--f-display); text-transform: uppercase; color: var(--ink); }
-.plan p { font-size: 18px; max-width: 46ch; }
-.plan li.warnrow b { background: linear-gradient(transparent 62%, var(--amber) 62% 92%, transparent 92%); padding-right: 4px; }
-
-/* features: progress photos on boards */
-.feat { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0; padding: 0; overflow: hidden; }
-.feat + .feat { margin-top: 36px; }
-.feat.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-.feat.flip .copy { order: 2; }
-.feat .copy { padding: clamp(26px, 3.4vw, 44px); }
-.feat h3 { font: 800 clamp(34px, 3.6vw, 48px)/.98 var(--f-display); text-transform: uppercase; margin: 0 0 14px; padding-top: 14px; border-top: 8px solid var(--c); display: inline-block; }
-.feat ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.feat li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: 16px; }
-.feat li svg { width: 16px; height: 16px; margin-top: 4px; stroke: var(--ink); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.photo { position: relative; background: #0d110f; display: flex; flex-direction: column; }
-.photo video { width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; flex: 1; }
-.photo .pp { position: absolute; top: 10px; right: 10px; min-height: 40px; min-width: 76px; padding: 6px 12px; border-radius: 3px; border: 1px solid #ffffff55; background: #0d110fcc; color: #F3F0E8; font: 700 14px var(--f-body); cursor: pointer; }
-.photo figcaption { font-size: 13px; color: #c9cfc8; padding: 8px 14px; background: #0d110f; border-top: 1px solid #2a312d; }
-.testrow { margin-top: 22px; border: 1px solid var(--rule); border-radius: 4px; padding: 12px; background: var(--board-2); }
-.testrow ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; position: relative; }
-.feat .testrow li { display: block; flex: 1 0 auto; white-space: nowrap; font-size: 13px; line-height: 1.25; padding: 8px 6px; border-radius: 3px; background: var(--board); border: 1px solid var(--rule); color: var(--soft); text-align: center; transition: background .2s, color .2s; }
-.testrow li.pass { color: #1c6b3f; border-color: #8cc3a0; }
-:root[data-theme=dark] .testrow li.pass { color: #7fdc9e; border-color: #2c5a3c; }
-.testrow li.here { outline: 3px solid var(--ink); outline-offset: -1px; }
-.testrow li.bad { background: repeating-linear-gradient(-45deg, var(--amber) 0 7px, #141714 7px 14px); color: #141714; font-weight: 700; }
-.testrow li.bad span { background: var(--amber); padding: 1px 4px; border-radius: 2px; }
-.testrow .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
-.testrow button { min-height: 44px; padding: 6px 18px; border-radius: 3px; border: 2px solid var(--ink); background: var(--ink); color: var(--board); font: 700 15px var(--f-body); cursor: pointer; }
-.testrow output { font-size: 14px; color: var(--soft); }
-
-/* site access: three steps */
-.access { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.access .board { padding-top: 34px; }
-.access .n { font: 800 64px/.8 var(--f-display); color: var(--paint); display: block; margin-bottom: 14px; }
-:root[data-theme=dark] .access .n { color: var(--ply); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .access .n { color: var(--ply); } }
-.access h3 { margin-bottom: 8px; }
-pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 4px; background: #141714; color: #dfe6df; font: 500 13px/1.7 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.copy-btn { margin-top: 8px; min-height: 36px; padding: 4px 12px; border-radius: 3px; border: 1px solid var(--rule); background: var(--board-2); color: var(--ink); font: 600 14px var(--f-body); cursor: pointer; }
-
-/* public notice, zip-tied to the fence */
-.notice { max-width: 920px; margin-inline: auto; background: #FBFAF6; color: #141714; border: 3px solid #141714; padding: clamp(26px, 4vw, 48px); position: relative; box-shadow: 0 20px 40px -24px #000; }
-:root[data-theme=dark] .notice { background: #EDEAE2; }
-.notice .tie { position: absolute; top: -10px; width: 30px; height: 18px; border: 3px solid #141714; border-radius: 9px; background: transparent; }
-.notice .tie.l { left: 26px; } .notice .tie.r { right: 26px; }
-.notice h2 { font-size: clamp(42px, 5vw, 64px); color: #141714; border-bottom: 3px solid #141714; padding-bottom: 12px; }
-.notice .cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; margin-top: 24px; }
-.notice h3 { font-size: 19px; margin-bottom: 12px; }
-dl.spec { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; font-size: 16px; }
-dl.spec dt { color: #4B524D; } dl.spec dd { margin: 0; font-weight: 700; }
-ul.plain { margin: 0; padding: 0 0 0 18px; display: grid; gap: 8px; font-size: 16px; color: #2b302c; }
-
-/* site office questions */
-.faq { max-width: 860px; }
-details { border-top: 2px solid var(--rule); }
-details:last-child { border-bottom: 2px solid var(--rule); }
-summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 18px; min-height: 64px; padding-block: 14px; font: 700 19px/1.3 var(--f-body); color: var(--ink); }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: ""; flex: none; width: 14px; height: 14px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg) translateY(-4px); transition: transform .2s ease-out; }
-details[open] summary::after { transform: rotate(225deg) translateY(-2px); }
-details p { padding-bottom: 20px; max-width: 66ch; }
-
-/* close */
-.final { text-align: center; }
-.final h2 { font-size: clamp(60px, 9vw, 120px); }
-.final p { margin: 18px auto 0; color: var(--on-paint-soft); font-size: 19px; max-width: 44ch; }
-.final .ctas { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 22px; margin-top: 32px; align-items: center; }
-footer { background: var(--paint-2); border-top: 6px solid var(--ply); padding-block: 26px; font-size: 15px; color: var(--on-paint-soft); }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: center; }
-footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
-footer a { min-height: 44px; display: inline-flex; align-items: center; }
-
-@media (max-width: 1080px) {
-  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "h" "board" "copy"; row-gap: 18px; padding-block: 28px 56px; }
-  .hero .devboard { margin-bottom: 6px; }
-  .hero .lede { max-width: 56ch; }
+.hud nav { display: flex; gap: 6px; margin-left: 12px; }
+.hud nav a {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 10px;
+  color: var(--muted); text-decoration: none; font-weight: 600; font-size: .92rem;
+  border: 1px solid transparent; transition: color .2s, background .2s, border-color .2s;
 }
-@media (max-width: 900px) {
-  nav.links { display: none; }
-  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
-  .col.side { display: none; }
-  .feat, .feat.flip { grid-template-columns: minmax(0, 1fr); }
-  .feat.flip .copy { order: 0; }
-  .access, .notice .cols2 { grid-template-columns: minmax(0, 1fr); }
+.hud nav a:hover { color: #fff; background: var(--panel); border-color: var(--line); }
+.hud nav a svg.i { color: var(--dim); }
+.hud .gold { margin-left: auto; }
+.hud .lamp { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: .85rem; font-weight: 500; }
+.hud .lamp + .gold { margin-left: 4px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--go); box-shadow: 0 0 0 3px rgba(61,220,132,.16); flex: none; }
+
+/* ---------- the title screen ---------- */
+.stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: max(720px, calc(100svh - 64px));
 }
-@media (max-width: 600px) {
-  header.nav .wrap { justify-content: space-between; }
-  .cols { grid-template-columns: minmax(0, 1fr); }
-  .col.town { order: -1; }
-  .fig { min-height: 240px; }
-  .plan li { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
-  .testrow ol { flex-direction: column; }
-  .devboard { padding: 8px; }
+.stage::before {
+  content: ""; position: absolute; inset: 0; z-index: -2;
+  background: url("media/city-stage.jpg") center 58% / cover no-repeat;
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .plaque, .steps li, .fail { transition: none; } }
-.sep { display: inline-block; margin: 0 .4em; }
+.stage::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(13,18,38,.55) 0%, rgba(13,18,38,0) 30%),
+    linear-gradient(180deg, rgba(13,18,38,0) 52%, rgba(13,18,38,.78) 70%, var(--bg) 100%),
+    linear-gradient(90deg, rgba(13,18,38,.86) 0%, rgba(13,18,38,.72) 30%, rgba(13,18,38,.3) 46%, rgba(13,18,38,0) 60%);
+}
+.stage-in { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 440px); grid-template-rows: auto 1fr auto; column-gap: 32px; min-height: inherit; padding: 48px 0 36px; }
+.title { grid-column: 1; grid-row: 1; }
+h1 {
+  margin: 0; max-width: 11ch; font-weight: 800; letter-spacing: -.03em; line-height: .98;
+  font-size: clamp(2.8rem, 5.2vw, 4.6rem); text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(13,18,38,.65);
+}
+h1 em { font-style: normal; color: var(--gold); }
+.plate { display: none; }
+.lede { margin: 18px 0 0; max-width: 44ch; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: #D3DBFA; text-shadow: 0 1px 10px rgba(13,18,38,.8); }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 28px; }
+.act .gold { font-size: 1.15rem; padding: 19px 28px 18px; }
+.req { margin: 0; color: #C3CCEE; font-size: .92rem; display: flex; flex-wrap: wrap; gap: 4px 12px; text-shadow: 0 1px 8px rgba(13,18,38,.9); }
+.req span + span::before { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--dim); margin: 0 10px 3px 0; vertical-align: middle; }
+
+/* the roster */
+.roster { grid-column: 1; grid-row: 3; padding-top: 32px; }
+.stage-in > .card { grid-column: 2; grid-row: 1 / 4; align-self: end; }
+.roster h2 { margin: 0 0 4px; font-size: 1.75rem; letter-spacing: -.01em; text-shadow: 0 1px 10px rgba(13,18,38,.8); }
+.roster > p { margin: 0 0 16px; color: #C3CCEE; max-width: 52ch; text-shadow: 0 1px 10px rgba(13,18,38,.9); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile {
+  position: relative; text-align: left; cursor: pointer; color: var(--text); font: inherit;
+  padding: 14px 14px 13px; border-radius: var(--r); min-height: 138px;
+  display: flex; flex-direction: column; gap: 6px;
+  background: linear-gradient(rgba(30,39,80,.94), rgba(22,29,58,.94)); border: 1px solid var(--line);
+  box-shadow: var(--bevel);
+  transition: transform .25s var(--ease), border-color .2s, background .2s, box-shadow .25s var(--ease);
+}
+.tile:hover { transform: translateY(-3px); border-color: var(--hi); }
+.tile[aria-checked="true"] {
+  border-color: var(--sky); transform: translateY(-6px);
+  background: linear-gradient(#24357A, #1B2860);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px var(--sky), 0 3px 0 #0B1440, 0 22px 40px -18px rgba(0,0,0,.8);
+}
+.tile .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #0F1530; border: 1px solid var(--line); color: var(--c); }
+.tile .ico svg.i { width: 26px; height: 26px; }
+.tile b { font-size: 1.08rem; font-weight: 700; margin-top: 6px; }
+.tile small { color: var(--muted); font-size: .86rem; line-height: 1.35; }
+.tile .n { position: absolute; top: 12px; right: 12px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; font: 700 .8rem/1 var(--ui); color: #0D1226; background: var(--c); }
+.tile[aria-checked="true"] .ico { background: var(--c); color: #0D1226; border-color: transparent; }
+
+.card {
+  position: relative; border-radius: 18px; padding: 20px 20px 18px;
+  background: linear-gradient(rgba(30,39,80,.97), rgba(20,27,56,.97)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 3px 0 #080B1A, 0 30px 60px -24px rgba(0,0,0,.8);
+}
+.card header { display: flex; align-items: center; gap: 12px; }
+.card header .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--c); color: #0D1226; flex: none; }
+.card h3 { margin: 0; font-size: 1.3rem; letter-spacing: -.01em; line-height: 1.15; }
+.card header p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.3; }
+.members { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.members li { font-size: .86rem; font-weight: 600; padding: 5px 10px 4px; border-radius: 8px; background: #0F1530; border: 1px solid var(--line); color: #DCE3FF; }
+.stats { margin: 14px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .92rem; }
+.stats dt { color: var(--dim); font-weight: 600; }
+.stats dd { margin: 0; color: #DCE3FF; }
+.shot { margin: 14px 0 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #0F1530; aspect-ratio: 1220 / 440; }
+.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.card .cap { margin: 8px 0 0; font-size: .8rem; color: var(--dim); }
+.card.swap { animation: swap .42s var(--ease); }
+@keyframes swap { from { opacity: .2; transform: translateX(14px); } }
+.tiles.rise .tile { animation: rise .7s var(--ease) both; }
+.tiles.rise .tile:nth-child(2) { animation-delay: .07s; } .tiles.rise .tile:nth-child(3) { animation-delay: .14s; } .tiles.rise .tile:nth-child(4) { animation-delay: .21s; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+
+/* ---------- sections ---------- */
+section.band { width: var(--wrap); margin: 0 auto; padding: 112px 0 0; }
+.head { max-width: 720px; margin: 0 0 32px; }
+h2 { margin: 0; font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.06; letter-spacing: -.025em; font-weight: 800; text-wrap: balance; }
+.head p { margin: 14px 0 0; color: var(--muted); font-size: 1.1rem; max-width: 60ch; }
+.panel { background: linear-gradient(var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--bevel); }
+
+/* reading a house */
+.read { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.map { position: relative; margin: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--bevel); background: #151B33; }
+.map img { width: 100%; height: auto; transition: filter .35s var(--ease); }
+.map.focus img { filter: brightness(.62) saturate(.85); }
+.pin {
+  position: absolute; left: var(--x); top: var(--y); width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
+  border-radius: 50%; border: 3px solid #fff; background: var(--c); cursor: pointer; font: 800 .8rem/1 var(--ui); color: #0D1226;
+  box-shadow: 0 0 0 4px rgba(13,18,38,.5), 0 6px 14px rgba(0,0,0,.5);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease), opacity .3s;
+}
+.pin::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; transform: scale(.6); transition: opacity .3s, transform .45s var(--ease); }
+.pin:hover, .pin.on { transform: scale(1.22); }
+.pin.on::after { opacity: 1; transform: scale(1); }
+.map.focus .pin:not(.on) { opacity: .35; }
+.pin .tag {
+  position: absolute; top: 50%; left: calc(100% + 10px); transform: translateY(-50%); white-space: nowrap;
+  background: rgba(15,21,48,.94); color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px 4px; font: 600 .8rem/1.2 var(--ui);
+  pointer-events: none; transition: opacity .25s, border-color .25s;
+}
+.pin.l .tag { left: auto; right: calc(100% + 10px); }
+.pin .tag code { font-size: .78rem; color: var(--gold-l); }
+.pin.on .tag { border-color: var(--c); }
+.map.focus .pin:not(.on) .tag { opacity: .3; }
+.map figcaption { position: absolute; left: 14px; bottom: 12px; font-size: .8rem; color: #C9D2F2; background: rgba(13,18,38,.78); padding: 4px 9px; border-radius: 7px; }
+.key { list-style: none; margin: 0; padding: 8px; }
+.key li + li { margin-top: 4px; }
+.key button {
+  width: 100%; display: grid; grid-template-columns: 24px 1fr; gap: 4px 12px; align-items: start; text-align: left;
+  font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 12px; padding: 12px 12px 11px; cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.key button:hover, .key button.on { background: #0F1530; border-color: var(--line); }
+.key i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); margin-top: 1px; display: grid; place-items: center; font: 800 .72rem/1 var(--ui); font-style: normal; color: #0D1226; }
+.key code { grid-column: 2; font-size: .8rem; color: var(--gold-l); }
+.key b { font-size: 1.02rem; }
+.key span { grid-column: 2; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+
+/* the show: one stage, the app's own tab strip picks what plays */
+.show { padding: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 6px; border-radius: 14px; background: #0F1530; border: 1px solid var(--line); }
+.tab {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border-radius: 11px; cursor: pointer;
+  font: 600 .9rem/1.15 var(--ui); color: var(--muted); background: linear-gradient(var(--panel2), var(--panel)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 3px 0 #080B1A; transition: transform .15s var(--ease), color .2s, border-color .2s;
+}
+.tab svg.i { width: 22px; height: 22px; color: var(--c); }
+.tab:hover { color: #fff; border-color: var(--hi); transform: translateY(-1px); }
+.tab[aria-selected="true"] { color: #1B1405; border-color: transparent; background: linear-gradient(#FFD969, var(--gold) 55%, #F4B92A); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 var(--gold-d), 0 10px 18px -10px rgba(0,0,0,.6); }
+.tab[aria-selected="true"] svg.i { color: #1B1405; }
+.pane { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 28px; align-items: center; padding: 22px 12px 12px; }
+.pane[hidden] { display: none; }
+.pane.swap { animation: swap .42s var(--ease); }
+.pane h3 { margin: 0; font-size: clamp(1.45rem, 2.2vw, 1.85rem); line-height: 1.12; letter-spacing: -.015em; text-wrap: balance; }
+.pane .copy > p { margin: 12px 0 0; color: var(--muted); max-width: 46ch; }
+.pane .copy > ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.pane .copy > ul li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; color: #D6DDFB; font-size: .96rem; }
+.pane .copy > ul li svg.i { color: var(--c); margin-top: 3px; stroke-width: 2.6; }
+.clip { margin: 0; }
+.clip .scr { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0F1530; aspect-ratio: 16 / 9; }
+.clip video { width: 100%; height: 100%; object-fit: cover; }
+.clip figcaption { margin-top: 8px; font-size: .82rem; color: var(--dim); }
+.pp { position: absolute; right: 10px; bottom: 10px; z-index: 2; font: 600 .78rem/1 var(--ui); color: #fff; background: rgba(13,18,38,.82); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.pp:hover { border-color: var(--hi); }
+
+/* the test walk */
+.walk { margin-top: 18px; padding: 14px; border-radius: 12px; background: #0F1530; border: 1px solid var(--line); }
+.walk ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.walk li { flex: 1 1 auto; font-size: .82rem; font-weight: 600; padding: 7px 9px 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; transition: background .25s, border-color .25s, color .25s; }
+.walk li.pass { color: #0D1226; background: var(--go); border-color: var(--go); }
+.walk li.bad { color: #fff; background: var(--bad); border-color: var(--bad); }
+.walk li.now { border-color: var(--gold); color: #fff; }
+.walk .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.walk output { font-size: .88rem; color: var(--muted); flex: 1 1 220px; }
+.walk .note { margin: 8px 0 0; font-size: .78rem; color: var(--dim); }
+
+/* the server */
+.srv { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; padding: 28px; align-items: center; }
+.srv h3 { margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
+.srv p { color: var(--muted); margin: 10px 0 0; }
+.modes { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+.modes li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.modes .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: #0F1530; border: 1px solid var(--line); color: var(--sky); }
+.modes b { display: block; }
+.modes span { color: var(--muted); font-size: .94rem; }
+.term, .cmd pre { white-space: normal; }
+.term { margin: 18px 0 0; padding: 14px 16px; border-radius: 12px; background: #080B1A; border: 1px solid var(--line); font-size: .86rem; line-height: 1.6; color: #D6DDFB; }
+.term span.ln, .cmd span.ln { display: block; padding-left: 2ch; text-indent: -2ch; overflow-wrap: anywhere; }
+.term span.ln + span.ln { margin-top: 2px; }
+.term .c { color: var(--dim); }
+.term .p { color: var(--go); user-select: none; }
+.srv figure { margin: 0; }
+.srv figure img { border-radius: 12px; border: 1px solid var(--line); }
+.srv figcaption { margin-top: 8px; font-size: .8rem; color: var(--dim); }
+
+/* start: three levels */
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 8px; }
+.lvl { padding: 22px 22px 24px; position: relative; }
+.lvl + .lvl { border-left: 1px dashed var(--line); }
+.coin { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 800 1.2rem/1 var(--ui); color: #1B1405; background: radial-gradient(circle at 35% 30%, #FFE7A0, var(--gold) 55%, #E0A425); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), 0 3px 0 var(--gold-d); }
+.lvl h3 { margin: 16px 0 0; font-size: 1.3rem; }
+.lvl p { margin: 8px 0 0; color: var(--muted); font-size: .98rem; }
+.lvl .ways { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lvl .ways li { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; padding: 6px 10px 5px; border-radius: 9px; background: #0F1530; border: 1px solid var(--line); color: #DCE3FF; }
+.lvl .ways svg.i { width: 15px; height: 15px; color: var(--gold); }
+.cmd { margin: 14px 0 0; position: relative; }
+.cmd pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: #080B1A; border: 1px solid var(--line); font-size: .8rem; line-height: 1.6; color: #D6DDFB; }
+.cmd span.ln + span.ln { margin-top: 6px; }
+.cmd .btn { margin-top: 8px; font-size: .82rem; padding: 8px 11px 7px; }
+
+/* requirements and privacy */
+.facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+.facts .panel { padding: 24px; }
+.facts h3 { margin: 0 0 12px; font-size: 1.25rem; }
+.facts dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; }
+.facts dt { color: var(--dim); font-weight: 600; }
+.facts dd { margin: 0; }
+.facts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.facts li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; color: #D6DDFB; }
+.facts li svg.i { color: var(--go); margin-top: 3px; stroke-width: 2.6; }
+
+/* faq */
+.faq { padding: 6px 20px; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq details:last-child { border-bottom: 0; }
+.faq summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 2px; font-weight: 700; font-size: 1.06rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; width: 12px; height: 12px; flex: none; border-right: 2.5px solid var(--gold); border-bottom: 2.5px solid var(--gold); transform: rotate(45deg) translate(-3px, -3px); transition: transform .3s var(--ease); }
+.faq details[open] summary::after { transform: rotate(225deg) translate(-3px, -3px); }
+.faq details p { margin: 0 0 20px; color: var(--muted); max-width: 70ch; }
+
+/* the close */
+.final { width: var(--wrap); margin: 112px auto 0; position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line); box-shadow: var(--bevel); isolation: isolate; padding: 64px 48px; }
+.final::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("media/city-street.jpg") center 40% / cover; }
+.final::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(13,18,38,.96) 0%, rgba(13,18,38,.86) 45%, rgba(13,18,38,.35) 100%); }
+.final h2 { max-width: 14ch; }
+.final p { color: #D3DBFA; max-width: 46ch; margin: 14px 0 0; font-size: 1.1rem; }
+.final .act { margin-top: 26px; }
+footer { width: var(--wrap); margin: 0 auto; padding: 40px 0 48px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; color: var(--dim); font-size: .9rem; }
+footer nav { display: flex; gap: 18px; margin-left: auto; }
+footer a { color: var(--muted); }
+
+/* ---------- smaller screens ---------- */
+@media (max-width: 1100px) {
+  .hud nav a span { display: none; }
+  .stage-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .roster { grid-row: 2; padding-top: 220px; }
+  .stage-in > .card { grid-column: 1; grid-row: 3; max-width: 640px; margin-top: 20px; }
+  .read { grid-template-columns: 1fr; }
+  .key { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px; }
+  .key li + li { margin-top: 0; }
+}
+@media (max-width: 860px) {
+  .pin .tag { display: none; }
+  .hud nav { display: none; }
+  .stage { min-height: 0; }
+  .stage-in { padding-top: 32px; }
+  .stage::before, .stage::after { display: none; }
+  .plate { display: block; margin: 22px calc(50% - 50vw) 0; width: 100vw; height: 210px; overflow: hidden; border-block: 1px solid var(--line); }
+  .plate img { width: 180%; max-width: none; margin: -21% 0 0 -40%; }
+  .roster { padding-top: 36px; }
+  .hud .gold { margin-left: auto !important; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pane { grid-template-columns: minmax(0, 1fr); padding: 18px 6px 8px; gap: 18px; }
+  .pane .clip { order: -1; }
+  .tabs { gap: 5px; padding: 5px; }
+  .tab { font-size: .72rem; padding: 9px 3px 8px; gap: 5px; text-align: center; }
+  .tab svg.i { width: 19px; height: 19px; }
+  .srv { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  .levels { grid-template-columns: minmax(0, 1fr); }
+  .lvl + .lvl { border-left: 0; border-top: 1px dashed var(--line); }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .final { padding: 40px 24px; }
+  .final::after { background: linear-gradient(180deg, rgba(13,18,38,.94), rgba(13,18,38,.8)); }
+  section.band { padding-top: 84px; }
+}
+@media (max-width: 520px) {
+  :root { --wrap: calc(100vw - 32px); }
+  body { font-size: 16px; }
+  .hud .lamp { display: none; }
+  .act .gold { width: 100%; justify-content: center; }
+  .tile { min-height: 0; }
+  .pin { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-width: 2px; font-size: .72rem; }
+  .pin .tag { display: none; }
+  .req { flex-direction: column; gap: 2px; }
+  .req span + span::before { display: none; }
+  footer nav { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
-  <symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="14" r="1.3"/><circle cx="15" cy="14" r="1.3"/><line x1="1" y1="13" x2="4" y2="13"/><line x1="20" y1="13" x2="23" y2="13"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9"/><line x1="12" y1="8" x2="12" y2="21"/><path d="M12 8H8.5a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8z"/><path d="M12 8h3.5a2.5 2.5 0 1 0 0-5C13 3 12 8 12 8z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2A3 3 0 0 0 12 8c-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2a3 3 0 0 1-2.8-1.2"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="18"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="5"/><line x1="15" y1="1" x2="15" y2="5"/><line x1="9" y1="19" x2="9" y2="23"/><line x1="15" y1="19" x2="15" y2="23"/><line x1="1" y1="9" x2="5" y2="9"/><line x1="1" y1="15" x2="5" y2="15"/><line x1="19" y1="9" x2="23" y2="9"/><line x1="19" y1="15" x2="23" y2="15"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/><line x1="11" y1="6.5" x2="18" y2="6.5"/><line x1="11" y1="17.5" x2="18" y2="17.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-city" viewBox="0 0 24 24"><path d="M3 21V9l6-3v15"/><path d="M9 21V3l8 4v14"/><path d="M17 21v-9l4 2v7"/><line x1="2" y1="21" x2="22" y2="21"/><line x1="12" y1="8" x2="14" y2="8"/><line x1="12" y1="12" x2="14" y2="12"/><line x1="12" y1="16" x2="14" y2="16"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><line x1="8.5" y1="11" x2="15.5" y2="11"/><line x1="8.5" y1="14.5" x2="13" y2="14.5"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 2h6"/><path d="M10 2v6L4.5 18.5A2.3 2.3 0 0 0 6.5 22h11a2.3 2.3 0 0 0 2-3.5L14 8V2"/><line x1="7" y1="15" x2="17" y2="15"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><line x1="6" y1="7.5" x2="6" y2="16.5"/><path d="M18 10.5c0 4-6 3.5-11 7"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.4 16a2 2 0 0 1 3.2-2.4L8 15"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><line x1="12" y1="17.6" x2="12.01" y2="17.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></symbol>
 </svg>
+<a class="skip" href="#top">Skip to the content</a>
 
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="Codeville home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l11 6v12l-11 6-11-6V10z" fill="#F3F0E8"/><path d="M16 16l11-6v12l-11 6z" fill="#B9C4BC"/><path d="M16 16L5 10v12l11 6z" fill="#DCE2DA"/></svg>
+<header class="hud">
+  <div class="in">
+    <a class="brand" href="#top" aria-label="Codeville, back to the top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l11.5 6.3v13.4L16 29 4.5 22.7V9.3z" fill="#FFC93C"/><path d="M16 16l11.5-6.7v13.4L16 29z" fill="#B9851A"/><path d="M16 16L4.5 9.3 16 3l11.5 6.3z" fill="#FFE08A"/></svg>
       Codeville
     </a>
-    <nav class="links" aria-label="Sections"><a href="#what">What it does</a><a href="#features">Features</a><a href="#start">Get started</a><a href="#faq">FAQ</a></nav>
-    <a class="plaque small" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download</a>
+    <nav aria-label="Sections">
+      <a href="#roster"><svg class="i" aria-hidden="true"><use href="#i-bot"/></svg><span>AI roster</span></a>
+      <a href="#town"><svg class="i" aria-hidden="true"><use href="#i-city"/></svg><span>The town</span></a>
+      <a href="#features"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span>In action</span></a>
+      <a href="#server"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg><span>Server</span></a>
+      <a href="#start"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>Start</span></a>
+      <a href="#faq"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg><span>FAQ</span></a>
+    </nav>
+    <span class="lamp"><span class="dot" aria-hidden="true"></span>Windows 10 and 11</span>
+    <a class="gold sm" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
   </div>
 </header>
 
 <main id="top">
-  <div class="fence">
-    <div class="wrap hero">
-        <h1 class="hh">See what your AI builds.</h1>
-      <div class="hcopy">
-        <p class="lede">Codeville is a Windows app that works beside Claude Code. It draws your project as a block town, shows every file your agent writes as it writes it, walks through your tests, and commits and pushes in one click.</p>
-        <div class="ctas">
-          <a class="plaque" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download for Windows</a>
-          <a class="textlink" href="#features">See how it works</a>
-        </div>
-        <p class="req"><span>Windows 10 and 11</span><i aria-hidden="true">·</i><span>Python is bundled</span><a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></p>
-      </div>
-
-      <div class="board devboard">
-        <div class="cap"><h2>Now building: wishlist</h2><span>shop-app<span class="sep" aria-hidden="true">·</span>Claude Code connected</span></div>
-        <div class="app" role="img" aria-label="The Codeville window replaying a build: the chat lists each file the agent writes, each file appears as a block in the town, then a test walk stops at the failing step and says what to fix.">
-          <div class="top" aria-hidden="true"><b>Codeville</b><span class="pill">shop-app</span><span class="pill">Online shop<span class="sep" aria-hidden="true">·</span>31 files</span><span class="sp"></span><span class="pill ok">Claude Code connected</span><span class="pill ok">App ready</span></div>
-          <div class="cols" aria-hidden="true">
-            <div class="col">
-              <div class="h">Chat</div>
-              <div class="you">Add a wishlist feature with tests</div>
-              <ol class="steps" id="steps"></ol>
-              <div class="fail" id="fail">
-                <div class="chev"></div>
-                <div>
-                  <p><b>Stopped at Add to wishlist.</b> POST /wishlist returned 404.</p>
-                  <p><code>backend/urls.py</code> has no wishlist route. Register it, then run the tests again.</p>
-                  <button type="button" tabindex="-1">Send to Claude Code</button>
-                </div>
-              </div>
-            </div>
-            <div class="col town">
-              <div class="h">Visualizer<span class="sep" aria-hidden="true">·</span>Build</div>
-              <div class="fig"><svg id="town" viewBox="40 34 360 296" preserveAspectRatio="xMidYMid meet"></svg></div>
-              <div class="walk" id="walk"></div>
-            </div>
-            <div class="col side">
-              <div class="h">Files<span class="sep" aria-hidden="true">·</span>by feature</div>
-              <ul class="files">
-                <li class="grp">Wishlist</li>
-                <li><span>Wishlist.tsx</span><i>A</i></li>
-                <li><span>HeartButton.tsx</span><i>A</i></li>
-                <li><span>wishlist.py</span><i>A</i></li>
-                <li><span>test_wishlist.py</span><i>A</i></li>
-                <li class="grp">Cart</li>
-                <li><span>Cart.tsx</span></li>
-                <li><span>cart.py</span></li>
-                <li><span>test_cart.py</span></li>
-              </ul>
-              <div class="sc"><b>Source control<span class="sep" aria-hidden="true">·</span>main</b><div class="msg">Add wishlist</div><div class="go">Commit and push</div></div>
-            </div>
-          </div>
-        </div>
-        <p class="sample">Sample replay on the demo online store. <button type="button" class="copy-btn" id="replay">Replay</button></p>
+  <div class="stage">
+   <div class="stage-in">
+    <div class="title">
+      <h1>See what your AI <em>builds.</em></h1>
+      <p class="lede">Codeville draws your project as a city and shows every file your AI writes, the moment it writes it. Tests walk through your app and stop where it breaks.</p>
+      <div class="plate"><img src="media/city-stage.jpg" width="2000" height="1150" alt="The Codeville city of the sample shop at dusk: houses with lit windows and green roofs along streets, towers behind." loading="lazy"></div>
+      <div class="act">
+        <a class="gold" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download for Windows</a>
+        <p class="req"><span>Windows 10 and 11, 64-bit</span><span>Python inside the installer</span><span><a href="https://github.com/dharaneechinnu/codeville/releases">All releases</a></span></p>
       </div>
     </div>
+
+      <div class="roster" id="roster">
+        <h2>Bring the AI you already have.</h2>
+        <p>Sign in with an agent you use, paste a free or paid key, or run a model on your own computer. Pick one to see how it connects.</p>
+        <div class="tiles" role="radiogroup" aria-label="Kinds of AI" id="tiles"></div>
+      </div>
+      <article class="card" id="card" aria-live="polite"></article>
+   </div>
   </div>
 
-  <section id="what" class="fence band">
-    <div class="wrap">
-      <div class="head">
-        <h2>Your agent writes the code. Codeville shows you what it did.</h2>
-        <p>Vibe coding is fast, but reading every diff is slow. Codeville keeps up with your agent so you always know what changed, what broke, and what to do next.</p>
-      </div>
-      <ol class="board plan">
-        <li><b>Understand</b><p>Open a folder and see its stack, its features and how the parts connect, drawn as a town.</p></li>
-        <li><b>Watch</b><p>Every edit, tool call and sub-agent appears live, and new files light up where they belong.</p></li>
-        <li class="warnrow"><b>See what broke</b><p>Tests run as a walk through your app and stop at the failing step, with the file and the fix.</p></li>
-        <li><b>Ship</b><p>Stage, commit and push in one click. Failures say what went wrong and the next step.</p></li>
-      </ol>
+  <section class="band" id="town" aria-labelledby="town-h">
+    <div class="head">
+      <h2 id="town-h">Every feature is a house. Every part is a file.</h2>
+      <p>Open a folder and Codeville builds a town from it: one house per feature, standing on its own block. Read a house in one look, then point at any part to see its file.</p>
+    </div>
+    <div class="read">
+      <figure class="map" id="map">
+        <img src="media/city-street.jpg" width="1600" height="920" alt="The Codeville city for the sample shop project: houses on blocks between streets, with lit windows, orange floor bands, green roofs, the pale blue line of the bus route and cars." loading="lazy">
+        <figcaption>The real app, on the sample shop project</figcaption>
+      </figure>
+      <ul class="key panel" id="key"></ul>
     </div>
   </section>
 
-  <section id="features" class="fence band">
-    <div class="wrap">
-      <div class="head">
-        <h2>Everything in one window.</h2>
-        <p>Each clip is the real app, recorded on a sample online store.</p>
-      </div>
-      <div id="feats"></div>
+  <section class="band" id="features" aria-labelledby="feat-h">
+    <div class="head">
+      <h2 id="feat-h">Watch it build. See what broke. Ship it.</h2>
+      <p>Everything happens in one window. Pick a part to play its clip: each one is the real app on the sample shop.</p>
+    </div>
+    <div class="show panel" id="show">
+      <div class="tabs" role="tablist" aria-label="Parts of the app" id="tabs"></div>
+      <div id="panes"></div>
     </div>
   </section>
 
-  <section id="start" class="fence band">
-    <div class="wrap">
-      <div class="head"><h2>Up and running in three steps.</h2></div>
-      <div class="access">
-        <div class="board"><span class="n">1</span><h3>Install</h3><p>Download <b>Codeville-Setup.exe</b> and run it. Python comes inside the installer, so there is nothing else to set up.</p></div>
-        <div class="board"><span class="n">2</span><h3>Connect Claude Code</h3><p>The welcome screen checks Git, Claude Code and Node.js, then adds the Codeville plugin in one click. Or by hand:</p>
-<pre id="cmd"><code>/plugin marketplace add &lt;plugin folder&gt;
-/plugin install code-visualizer@code-visualizer</code></pre>
-          <button type="button" class="copy-btn" id="copy">Copy</button></div>
-        <div class="board"><span class="n">3</span><h3>Open a project</h3><p>Open a folder, start from a template (Empty, Node, Python) or copy a repository. Your town appears in seconds.</p></div>
+  <section class="band" id="server" aria-labelledby="srv-h">
+    <div class="head">
+      <h2 id="srv-h">Codeville Server: run it here, or on a bigger computer.</h2>
+      <p>The part that reads your projects, holds your keys and runs your tests is an app of its own. The window starts it for you, or connects to one running somewhere else.</p>
+    </div>
+    <div class="srv panel">
+      <div>
+        <ul class="modes">
+          <li><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></span><div><b>This computer</b><span>The default. It listens on this computer only, behind a token.</span></div></li>
+          <li><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg></span><div><b>Another server</b><span>Turn on remote access on a build box, then paste its address and token into the AI Hub. Every call still needs the token.</span></div></li>
+        </ul>
+        <pre class="term" aria-label="Server commands"><code><span class="ln c"># is it running, where, which version</span><span class="ln"><span class="p">&gt; </span>python backend/serve.py status</span><span class="ln c"># name it and open it to the network</span><span class="ln"><span class="p">&gt; </span>python backend/serve.py config --name "Build box" --remote on</span><span class="ln c"># a fresh token for the app to use</span><span class="ln"><span class="p">&gt; </span>python backend/serve.py token --new</span></code></pre>
       </div>
+      <figure>
+        <img src="media/hub-server.jpg" width="1220" height="437" alt="The Server tab of the AI Hub: the server's lamp, name, uptime, version and remote state, a Server settings button, and a choice between This computer and Another server." loading="lazy">
+        <figcaption>The Server tab in the AI Hub. Its settings page opens in a browser.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="fence band" aria-labelledby="notice-h">
-    <div class="wrap">
-      <div class="notice">
-        <span class="tie l" aria-hidden="true"></span><span class="tie r" aria-hidden="true"></span>
-        <h2 id="notice-h">Public notice</h2>
-        <div class="cols2">
-          <div>
-            <h3>Requirements</h3>
-            <dl class="spec">
-              <dt>System</dt><dd>Windows 10 or 11, 64-bit</dd>
-              <dt>Agent</dt><dd>Claude Code</dd>
-              <dt>Also needed</dt><dd>Git; Node.js for JavaScript projects</dd>
-              <dt>Bundled</dt><dd>Python 3.12 and the app's backend</dd>
-              <dt>Optional</dt><dd>A webcam, for hologram mode</dd>
-            </dl>
-          </div>
-          <div>
-            <h3>Private by design</h3>
-            <ul class="plain">
-              <li>The app's backend listens on your computer only, behind a local token.</li>
-              <li>Your code is read on your computer and never uploaded by Codeville.</li>
-              <li>Hand tracking runs locally; the camera picture is never shown, saved or sent.</li>
-              <li>Git uses your existing login; the app stores no credentials.</li>
-            </ul>
-          </div>
+  <section class="band" id="start" aria-labelledby="start-h">
+    <div class="head">
+      <h2 id="start-h">Three steps, and your town is up.</h2>
+    </div>
+    <ol class="levels panel" style="list-style:none;margin:0">
+      <li class="lvl">
+        <span class="coin" aria-hidden="true">1</span>
+        <h3>Install</h3>
+        <p>Download <code>Codeville-Setup.exe</code> and run it. Python and the server come inside the installer. The welcome screen then checks Git and Node.js for you.</p>
+      </li>
+      <li class="lvl">
+        <span class="coin" aria-hidden="true">2</span>
+        <h3>Connect an AI</h3>
+        <p>Optional, and you can change it any time in the AI Hub.</p>
+        <ul class="ways">
+          <li><svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>Claude Code, Codex &amp; more</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-gift"/></svg>Free key</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-coin"/></svg>Paid key</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-cpu"/></svg>Local model</li>
+        </ul>
+        <div class="cmd">
+          <pre id="cmd"><code><span class="ln">/plugin marketplace add &lt;plugin folder&gt;</span><span class="ln">/plugin install code-visualizer@code-visualizer</span></code></pre>
+          <button type="button" class="btn" id="copy" aria-label="Copy the Claude Code plugin commands">Copy</button>
         </div>
+        <p style="font-size:.86rem;margin-top:8px">For Claude Code, the welcome screen adds the Codeville plugin for you. These are the same commands by hand.</p>
+      </li>
+      <li class="lvl">
+        <span class="coin" aria-hidden="true">3</span>
+        <h3>Open a project</h3>
+        <p>Pick any folder. Codeville reads its stack and features, and the city appears in seconds. Then ask your AI for something and watch it go up.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="band" aria-labelledby="facts-h">
+    <div class="head"><h2 id="facts-h">What you need, and where your code goes.</h2></div>
+    <div class="facts">
+      <div class="panel">
+        <h3>Requirements</h3>
+        <dl>
+          <dt>System</dt><dd>Windows 10 or 11, 64-bit</dd>
+          <dt>Also needed</dt><dd>Git; Node.js for JavaScript projects</dd>
+          <dt>Bundled</dt><dd>Python 3.12 and Codeville Server</dd>
+          <dt>An AI</dt><dd>Any one from the roster, or none to just look around</dd>
+          <dt>Optional</dt><dd>A webcam, for hologram mode</dd>
+        </dl>
+      </div>
+      <div class="panel">
+        <h3>Private by design</h3>
+        <ul>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Your project is read on your computer, or on your own server. Codeville uploads nothing.</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Keys stay in a file on that computer, readable only by you, and are never sent back to the window.</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>An AI edit sends the file only to the AI you picked. A local model keeps it on your machine.</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Agent accounts stay with the agent: Codeville never sees their passwords or tokens.</span></li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Hand tracking runs locally; the camera picture is never shown, saved or sent.</span></li>
+        </ul>
       </div>
     </div>
   </section>
 
-  <section id="faq" class="fence band">
-    <div class="wrap">
-      <div class="head"><h2>Ask the site office.</h2></div>
-      <div class="board faq" id="faqs"></div>
-    </div>
+  <section class="band" id="faq" aria-labelledby="faq-h">
+    <div class="head"><h2 id="faq-h">Questions</h2></div>
+    <div class="faq panel" id="faqs"></div>
   </section>
 
-  <section class="fence band final">
-    <div class="wrap">
-      <h2>Vibe code.<br>See it build.</h2>
-      <p>Download Codeville for Windows and open your first project in a minute.</p>
-      <div class="ctas">
-        <a class="plaque" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg aria-hidden="true"><use href="#dl"/></svg>Download for Windows</a>
-        <a class="textlink" href="https://github.com/dharaneechinnu/codeville">View on GitHub</a>
-      </div>
+  <section class="final" aria-labelledby="final-h">
+    <h2 id="final-h">Build with AI. Watch the city grow.</h2>
+    <p>Download Codeville for Windows and open your first project in a minute.</p>
+    <div class="act">
+      <a class="gold" href="https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Download for Windows</a>
+      <a class="btn" href="https://github.com/dharaneechinnu/codeville">View on GitHub</a>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <span><b>Codeville</b>&ensp;Built for vibe coders and developers</span>
-    <nav aria-label="Footer"><a href="https://github.com/dharaneechinnu/codeville">GitHub</a><a href="https://github.com/dharaneechinnu/codeville/releases">Releases</a><a href="#faq">FAQ</a></nav>
-  </div>
+  <span>Codeville, for people who build with AI.</span>
+  <nav aria-label="Footer"><a href="https://github.com/dharaneechinnu/codeville">GitHub</a><a href="https://github.com/dharaneechinnu/codeville/releases">Releases</a><a href="#faq">FAQ</a></nav>
 </footer>
 
 <script>
 {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-  /* ---------- features ---------- */
-  const tick = '<svg aria-hidden="true"><use href="#tick"/></svg>';
+  /* ---------- the roster: every way the app takes an AI, as in its AI Hub ---------- */
+  const KINDS = [
+    { id: 'accounts', name: 'Accounts', ico: 'bot', c: '#FFC93C', line: 'Agents you sign in to',
+      members: ['Claude Code', 'Codex CLI', 'GitHub Copilot CLI', 'Gemini CLI', 'OpenCode', 'Qwen Code', 'Amp'],
+      sub: 'Agents you already use, with your own account',
+      stats: [['Connects', 'Install the tool and sign in with its own login. Codeville starts it like you would in a terminal.'], ['Powers', 'The Chat, working in your project, and AI edits in the editor'], ['Costs', 'Whatever your plan with that tool already is']],
+      shot: 'hub-accounts', alt: 'The Accounts tab: Claude Code signed in, and Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode, Qwen Code and Amp with their install commands.' },
+    { id: 'free', name: 'Free keys', ico: 'gift', c: '#3DDC84', line: 'Free tiers, paste a key',
+      members: ['Groq', 'Google Gemini', 'OpenRouter'],
+      sub: 'Providers with a free tier',
+      stats: [['Connects', 'Get a key from the provider, paste it, press Use. The app lists the models for you.'], ['Powers', 'AI edits in the editor: one file, one instruction'], ['Costs', 'The provider’s free tier and its limits']],
+      shot: 'hub-free', alt: 'The Free keys tab with cards for Groq, Google Gemini and OpenRouter, each with a key field and a link to get a key.' },
+    { id: 'paid', name: 'Paid keys', ico: 'coin', c: '#4D8DFF', line: 'Pay per use, any model',
+      members: ['Anthropic Claude', 'OpenAI', 'DeepSeek', 'Any OpenAI-compatible address'],
+      sub: 'Paid APIs, or any address that speaks the OpenAI API',
+      stats: [['Connects', 'Paste the key, pick a model from the list, press Use.'], ['Powers', 'AI edits in the editor: one file, one instruction'], ['Costs', 'Billed by the provider for what you use']],
+      shot: 'hub-paid', alt: 'The Paid keys tab with cards for DeepSeek, Anthropic Claude, OpenAI and a custom OpenAI-compatible address.' },
+    { id: 'local', name: 'Local', ico: 'cpu', c: '#19C6E6', line: 'Runs on your machine',
+      members: ['Ollama', 'LM Studio', 'llama.cpp', 'vLLM', 'Any local server'],
+      sub: 'A model running on your own computer',
+      stats: [['Connects', 'Start the model server, press Scan. Codeville finds it and lists its models; no key needed.'], ['Powers', 'AI edits in the editor: one file, one instruction'], ['Costs', 'Nothing per use, and the code never leaves your machine']],
+      shot: 'hub-local', alt: 'The Local tab with cards for Ollama, LM Studio and a local server for llama.cpp, vLLM or any other, each with its address, Use and Test.' },
+  ];
+  const tiles = document.getElementById('tiles');
+  const card = document.getElementById('card');
+  tiles.innerHTML = KINDS.map((k, i) => `
+    <button type="button" class="tile" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-i="${i}" style="--c:${k.c}">
+      <span class="ico">${icon(k.ico)}</span>
+      <span class="n" aria-hidden="true">${k.members.length}</span>
+      <b>${esc(k.name)}</b>
+      <small>${esc(k.line)}</small>
+    </button>`).join('');
+  const show = (i, animate) => {
+    const k = KINDS[i];
+    [...tiles.children].forEach((t, j) => { t.setAttribute('aria-checked', String(j === i)); t.tabIndex = j === i ? 0 : -1; });
+    card.style.setProperty('--c', k.c);
+    card.innerHTML = `
+      <header><span class="ico">${icon(k.ico)}</span><div><h3>${esc(k.name)}</h3><p>${esc(k.sub)}</p></div></header>
+      <ul class="members" aria-label="${esc(k.name)} you can use">${k.members.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+      <dl class="stats">${k.stats.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+      <div class="shot"><img src="media/${k.shot}.jpg" alt="${esc(k.alt)}" width="1220" height="520" decoding="async"></div>
+      <p class="cap">The ${esc(k.name)} tab in the app’s AI Hub.</p>`;
+    if (animate && !still) { card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap'); }
+  };
+  tiles.addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t) show(+t.dataset.i, true); });
+  tiles.addEventListener('keydown', (e) => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const cur = KINDS.findIndex((_, j) => tiles.children[j].getAttribute('aria-checked') === 'true');
+    const n = e.key === 'Home' ? 0 : e.key === 'End' ? KINDS.length - 1 : (cur + keys[e.key] + KINDS.length) % KINDS.length;
+    show(n, true);
+    tiles.children[n].focus();
+  });
+  show(0, false);
+  if (!still) tiles.classList.add('rise');
+  // the other screens, ready before anyone picks them
+  addEventListener('load', () => KINDS.slice(1).forEach((k) => { const im = new Image(); im.src = `media/${k.shot}.jpg`; }));
+
+  /* ---------- reading a house: a key whose rows light their spot on the render ---------- */
+  // Spots measured on media/city-street.jpg; paths are what the app's analysis gives each part of the sample shop.
+  const PARTS = [
+    { id: 'door', c: 'var(--door)', name: 'Door', what: 'The way in: the page or route people enter through.', x: 56.1, y: 54.7, file: 'catalog/Filters.tsx', house: 'Search' },
+    { id: 'window', c: 'var(--fe)', name: 'Window', what: 'A screen people see: one frontend file each.', x: 27.1, y: 28.3, file: 'auth/Signup.tsx', short: 'Signup.tsx', house: 'Login & Auth', l: true },
+    { id: 'floor', c: 'var(--be)', name: 'Floor', what: 'A storey with an orange band: the work inside, one backend file each.', x: 30.1, y: 13.9, file: 'store/auth/views.py', house: 'Login & Auth' },
+    { id: 'roof', c: 'var(--te)', name: 'Roof', what: 'One piece per test file. No roof means no tests.', x: 40.8, y: 34.2, file: 'tests/test_catalog_models.py', house: 'Products' },
+    { id: 'bus', c: 'var(--sky)', name: 'Bus route', what: 'Your app’s user flow, not a file. The bus stops at each step’s house, in order.', x: 55.0, y: 65.4, stop: 'Stop 3 · Search' },
+  ];
+  const map = document.getElementById('map');
+  const key = document.getElementById('key');
+  const where = (p) => (p.file ? `${p.name} · <code>${esc(p.short || p.file)}</code>` : esc(p.stop));
+  map.insertAdjacentHTML('beforeend', PARTS.map((p, n) => `<button type="button" class="pin${p.l ? ' l' : ''}" data-p="${p.id}" style="--x:${p.x}%;--y:${p.y}%;--c:${p.c}" aria-label="${n + 1}, ${esc(p.name)}: ${esc(p.file || p.stop)}"><span aria-hidden="true">${n + 1}</span><span class="tag" aria-hidden="true">${where(p)}</span></button>`).join(''));
+  key.innerHTML = PARTS.map((p, n) => `<li><button type="button" data-p="${p.id}" style="--c:${p.c}"><i aria-hidden="true">${n + 1}</i><b>${esc(p.name)}</b><span>${esc(p.what)}</span><code>${p.file ? `${esc(p.house)}: ${esc(p.file)}` : esc(p.stop)}</code></button></li>`).join('');
+  let pinned = null;
+  const light = (id) => {
+    map.classList.toggle('focus', !!id);
+    document.querySelectorAll('[data-p]').forEach((el) => el.classList.toggle('on', el.dataset.p === id));
+  };
+  document.querySelectorAll('#key [data-p], #map .pin').forEach((el) => {
+    el.addEventListener('mouseenter', () => light(el.dataset.p));
+    el.addEventListener('mouseleave', () => light(pinned));
+    el.addEventListener('focus', () => light(el.dataset.p));
+    el.addEventListener('blur', () => light(pinned));
+    el.addEventListener('click', () => { pinned = pinned === el.dataset.p ? null : el.dataset.p; light(pinned); });
+  });
+
+  /* ---------- clips ---------- */
   const FEATS = [
-    { c: 'var(--sv)', tag: 'Project analysis', h: 'Know a new project in seconds.', p: 'When you open a folder, an analysis agent reads the README, the package files and the code, then reports what the project is and how it is built.', li: ['Frontend, backend, database and outside services, found from your files', 'Files grouped into features across layers', 'Finds your own test, lint, type check and build commands'], v: 'analysis', cap: 'The analysis report for the sample store' },
-    { c: 'var(--fe)', tag: 'Block town', h: 'Your codebase as a town you can walk around.', p: 'Every feature becomes a district, every layer a building, every file a block. Rotate and zoom to see the whole project at once.', li: ['Colours for frontend, backend, tests, database and services', 'Links show calls, imports and database use between buildings', 'Click a block to see the file and open it in the editor'], v: 'town', cap: 'The block town turning' },
-    { c: 'var(--te)', tag: 'Chat with Claude Code', h: 'Prompt it, and watch every file land.', p: 'Type what you want in the chat. Claude Code runs in your project, and each step it takes appears as it happens, while new files light up in the town.', li: ['Edits, tool calls and sub-agents, listed live', 'Uses your own Claude Code settings and hooks', 'Changed files collect in Source control for review'], v: 'prompt', cap: 'A prompt building a wishlist feature' },
-    { c: 'var(--amber)', tag: 'Test view', h: 'Tests you can see.', p: 'Press play and a shopper walks your test cases one by one. It stops at the first failure and tells you what broke, in which file, and what to do next.', li: ['Every test case becomes a step on the route', 'The failing building is marked in the town', 'Clear next steps you can hand straight to your agent'], v: 'tests', cap: 'A test run stopping at the failing test', row: true },
-    { c: 'var(--be)', tag: 'Source control', h: 'Commit and push in one click.', p: 'Changed files show their git status. Stage them, write a message, and commit and push without leaving the app.', li: ['Uses the git login already on your computer', 'Push problems explained, with a fix button where there is one', 'No credentials stored by the app'], v: 'git', cap: 'Committing and pushing to origin/main' },
-    { c: '#5CC8D6', tag: 'Hologram mode', h: 'Steer your project with your hands.', p: 'Turn on the camera and the town becomes a see-through hologram you control with gestures. Only your hand is tracked: the camera picture is never shown or saved.', li: ['Open hand to turn, two hands to zoom, fist to hold, double pinch to reset', 'A live hand tracker shows each gesture as it is recognised', 'Optional: everything else works with the mouse'], v: 'holo', cap: 'The hologram town following hand gestures' },
+    { c: 'var(--fe)', ico: 'city', tag: 'City', h: 'Your codebase as a city you can walk around.', p: 'Streets, blocks and traffic around houses made of your files. Drag to turn it, scroll to zoom, point at a part to see its file, click to open it.', li: ['Houses stand in the order people use your app', 'Links show calls, imports and database use between houses', 'Hologram mode: steer it with your hands, camera picture never shown or saved'], v: 'city', cap: 'Turning the city of the sample shop' },
+    { c: 'var(--gold)', ico: 'chat', tag: 'Chat', h: 'Ask for a feature, and watch every file land.', p: 'Type what you want. Your agent works in your project, each step it takes shows up as it happens, and new files light up in the city.', li: ['Edits, tool calls and sub-agents, listed live', 'Runs Claude Code, Codex or another agent from your roster', 'Changed files collect in Source control for review'], v: 'prompt', cap: 'A prompt building a wishlist feature', old: true },
+    { c: 'var(--te)', ico: 'flask', tag: 'Tests', h: 'Tests you can see.', p: 'Press play and a shopper walks your test cases one by one. It stops at the first failure and says what broke, in which file, and what to do next.', li: ['Every test case is a step on the route', 'The failing house is marked in the city', 'A next step you can hand straight to your AI'], v: 'tests', cap: 'A test run stopping at the failing test', old: true, walk: true },
+    { c: 'var(--sky)', ico: 'branch', tag: 'Source control', h: 'Commit and push in one click.', p: 'Changed files show their git status. Stage them, write a message, and commit and push without leaving the window.', li: ['Uses the git login already on your computer', 'Push problems explained, with a fix where there is one', 'No credentials stored by the app'], v: 'git', cap: 'Committing and pushing to origin/main', old: true },
+    { c: 'var(--db)', ico: 'scan', tag: 'Analysis', h: 'Know a new project in seconds.', p: 'Open a folder and the analysis reads the README, the package files and the code, then reports what the project is and how it is built.', li: ['Frontend, backend, database and outside services, found from your files', 'Files grouped into features across layers', 'Finds your own test, lint, type check and build commands'], v: 'analysis', cap: 'The analysis report for the sample store', old: true },
   ];
   const TESTS = ['Open the store', 'Log in', 'Add to cart', 'Add to wishlist', 'Check out'];
-  const row = `<div class="testrow"><ol id="trow">${TESTS.map((t) => `<li><span>${esc(t)}</span></li>`).join('')}</ol>
-    <div class="bar"><button type="button" id="play">Play the test walk</button><output id="tout" aria-live="polite">5 test cases on the route.</output></div></div>`;
-  document.getElementById('feats').innerHTML = FEATS.map((f, i) => `
-    <article class="board feat${i % 2 ? ' flip' : ''}" style="--c:${f.c}">
+  const walk = `<div class="walk"><ol id="trow">${TESTS.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+    <div class="bar"><button type="button" class="btn" id="play">${icon('play')}Play the test walk</button><output id="tout" aria-live="polite">5 test cases on the route.</output></div>
+    <p class="note">A sample walk, to show how a run reads.</p></div>`;
+  const tabs = document.getElementById('tabs'), panes = document.getElementById('panes');
+  tabs.innerHTML = FEATS.map((f, i) => `<button type="button" class="tab" role="tab" id="tab-${f.v}" aria-controls="pane-${f.v}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-i="${i}" style="--c:${f.c}">${icon(f.ico)}<span>${esc(f.tag)}</span></button>`).join('');
+  panes.innerHTML = FEATS.map((f, i) => `
+    <div class="pane" role="tabpanel" id="pane-${f.v}" aria-labelledby="tab-${f.v}" style="--c:${f.c}"${i ? ' hidden' : ''}>
       <div class="copy">
         <h3>${esc(f.h)}</h3>
         <p>${esc(f.p)}</p>
-        <ul>${f.li.map((l) => `<li>${tick}${esc(l)}</li>`).join('')}</ul>
-        ${f.row ? row : ''}
+        <ul>${f.li.map((l) => `<li>${icon('check')}<span>${esc(l)}</span></li>`).join('')}</ul>
+        ${f.walk ? walk : ''}
       </div>
-      <figure class="photo" style="margin:0">
-        <button type="button" class="pp" aria-label="Pause clip: ${esc(f.cap)}">Pause</button>
-        <video src="media/clip-${f.v}.mp4" poster="media/clip-${f.v}.jpg" muted loop playsinline preload="none" aria-label="${esc(f.cap)}"></video>
-        <figcaption>Progress photo: ${esc(f.cap.charAt(0).toLowerCase() + f.cap.slice(1))}</figcaption>
+      <figure class="clip">
+        <div class="scr">
+          <video src="media/clip-${f.v}.mp4" poster="media/clip-${f.v}.jpg" muted loop playsinline preload="${i ? 'none' : 'metadata'}" aria-label="${esc(f.cap)}"></video>
+          <button type="button" class="pp" aria-label="Pause clip: ${esc(f.cap)}">Pause</button>
+        </div>
+        <figcaption>${esc(f.cap)}.${f.old ? ' Recorded on an earlier version of the app.' : ''}</figcaption>
       </figure>
-    </article>`).join('');
-
-  /* ---------- faq ---------- */
-  const FAQ = [
-    ['Who is Codeville for?', 'Anyone who builds with a coding agent: vibe coders, people learning to code, and developers who want to see what their agent changed without reading every diff.'],
-    ['Windows warns me when I run the installer. Is that normal?', 'Yes. The installer is not code signed yet, so SmartScreen shows a warning the first time. Choose More info, then Run anyway. Each release lists the installer’s SHA-256 checksum so you can check the file.'],
-    ['Does my code leave my computer?', 'Not through Codeville. Its backend runs on your computer only. Claude Code itself talks to Anthropic as it always does.'],
-    ['Which coding agents work with it?', 'Claude Code, through the Codeville plugin. Other agents can use the same project tools (project map, analysis, test runs, git status) over the app’s local API.'],
-    ['What kinds of projects can I open?', 'Any folder. The analysis recognises common stacks such as React, Vite, Django, Node and Python, and finds your test and build commands.'],
-    ['Do I need a camera?', 'No. The camera is only for hologram mode. Rotate, zoom and reset buttons sit in the corner of the town.'],
-  ];
-  document.getElementById('faqs').innerHTML = FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
-
-  /* ---------- the town ---------- */
-  const svg = document.getElementById('town');
-  const TW = 46, TH = 23, BH = 19, OX = 181, OY = 104;
-  const P = (x, y, z) => [OX + (x - y) * TW / 2, OY + (x + y) * TH / 2 - z * BH];
-  const pts = (a) => a.map((p) => p.join(',')).join(' ');
-  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  const COL = { fe: '#1FA2D2', be: '#E8892B', te: '#3BB36A', db: '#E7A88E', sv: '#E3C24D' };
-  const block = (x, y, z, c, s = .78, extra = '') => {
-    const a = P(x, y, z + 1), b = P(x + s, y, z + 1), cc = P(x + s, y + s, z + 1), d = P(x, y + s, z + 1);
-    const b0 = P(x + s, y, z), c0 = P(x + s, y + s, z), d0 = P(x, y + s, z);
-    return `<g ${extra}><polygon points="${pts([a, b, cc, d])}" fill="${shade(c, 1.12)}"/><polygon points="${pts([d, cc, c0, d0])}" fill="${shade(c, .82)}"/><polygon points="${pts([cc, b, b0, c0])}" fill="${shade(c, .62)}"/></g>`;
-  };
-  const DIST = [
-    { n: 'Login & Auth', x: 0, y: 0, b: [[0, 0, 'fe', 3], [1, 0, 'be', 2], [0, 1, 'te', 1]] },
-    { n: 'Cart', x: 3.4, y: 0, b: [[0, 0, 'fe', 2], [1, 0, 'be', 2], [1, 1, 'te', 1]] },
-    { n: 'Products', x: 6.8, y: 0, b: [[0, 0, 'fe', 2], [1, 0, 'be', 4], [0, 1, 'db', 2]] },
-    { n: 'Payment', x: 0, y: 3.4, b: [[0, 0, 'be', 2], [1, 1, 'sv', 2]] },
-    { n: 'Search', x: 3.4, y: 3.4, b: [[0, 0, 'fe', 1], [1, 0, 'be', 1]] },
-    { n: 'Wishlist', x: 6.8, y: 3.4, b: [], fresh: true },
-  ];
-  const NEW = [[0, 0, 'fe', 1, 0], [0, 0, 'fe', 1, 1], [1, 0, 'be', 1, 0], [0, 1, 'te', 1, 0]];
-  const plot = (d) => { const s = 2.2, a = P(d.x - .2, d.y - .2, 0), b = P(d.x + s, d.y - .2, 0), c = P(d.x + s, d.y + s, 0), e = P(d.x - .2, d.y + s, 0);
-    return `<polygon class="slab${d.fresh ? ' fresh' : ''}" points="${pts([a, b, c, e])}" fill="${d.fresh ? 'url(#chev0)' : '#26332c'}" stroke="#3a4a41" stroke-width="1"/>`; };
-  const label = (d) => { const [x, y] = P(d.x + 2.2, d.y + 2.2, 0); const w = d.n.length * 6.6 + 12;
-    return `<g><rect x="${x - w / 2}" y="${y + 3}" width="${w}" height="17" rx="2" fill="#0d110f" stroke="#3a4a41"/><text x="${x}" y="${y + 15.5}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#E9EDE8" font-family="Overpass, sans-serif">${esc(d.n)}</text></g>`; };
-  const drawTown = (built, failed) => {
-    const parts = [];
-    for (const d of DIST) {
-      const list = d.fresh ? NEW.slice(0, built).map(([x, y, l, h, z]) => [x, y, l, h, z]) : d.b.map(([x, y, l, h]) => [x, y, l, h, 0]);
-      list.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[4] - q[4]);
-      parts.push({ k: d.x + d.y, s: plot(d) + list.map(([x, y, l, h, z]) => Array.from({ length: h }, (_, i) => block(d.x + x + .1, d.y + y + .1, z + i, COL[l])).join('')).join('') });
-    }
-    parts.sort((a, b) => a.k - b.k);
-    const fail = failed ? (() => { const [x, y] = P(9, 5.6, 0); return `<g><rect x="${x - 62}" y="${y + 24}" width="124" height="22" rx="2" fill="#F2A900"/><text x="${x}" y="${y + 39.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#141714" font-family="Overpass, sans-serif">Test stopped here</text></g>`; })() : '';
-    svg.innerHTML = `<defs><pattern id="chev0" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#26332c"/>${failed ? '<rect width="5" height="10" fill="#F2A900"/>' : ''}</pattern></defs>` + parts.map((p) => p.s).join('') + DIST.map(label).join('') + fail;
-  };
-
-  /* ---------- the replay ---------- */
-  const STEPS = [
-    ['Sub-agent planned the wishlist feature', null],
-    ['Wrote', 'wishlist/Wishlist.tsx'],
-    ['Wrote', 'wishlist/HeartButton.tsx'],
-    ['Wrote', 'store/wishlist.py'],
-    ['Wrote', 'tests/test_wishlist.py'],
-    ['Ran the tests: 3 passed, 1 failed', null],
-  ];
-  const stepsEl = document.getElementById('steps'), failEl = document.getElementById('fail'), walkEl = document.getElementById('walk');
-  const WALK = ['Open the store', 'Log in', 'Add to cart', 'Add to wishlist'];
-  const render = (n, w) => {
-    stepsEl.innerHTML = STEPS.map(([t, f], i) => `<li class="${i < n ? 'on' : 'wait'}${i === 5 && n > 5 ? ' bad' : ''}"><b>${String(i + 1).padStart(2, '0')}</b><span>${esc(t)}${f ? ` <code>${esc(f)}</code>` : ''}</span></li>`).join('');
-    const built = Math.max(0, Math.min(4, n - 1));
-    walkEl.innerHTML = WALK.map((t, i) => `<span class="${i < w ? (i === 3 ? 'bad' : 'pass') : ''}">${esc(t)}</span>`).join('');
-    failEl.style.opacity = w >= 4 ? 1 : 0;
-    drawTown(built, w >= 4);
-  };
-  let timer = null;
-  const play = () => {
-    clearTimeout(timer);
-    if (still) { render(6, 4); return; }
-    let n = 0, w = 0;
-    const tick = () => { if (n < 6) n++; else w++; render(n, w); if (w < 4) timer = setTimeout(tick, n < 6 ? 750 : 600); };
-    render(0, 0); timer = setTimeout(tick, 500);
-  };
-  document.getElementById('replay').addEventListener('click', play);
-  const heroIO = new IntersectionObserver((es) => { if (es[0].isIntersecting) { play(); heroIO.disconnect(); } }, { threshold: .3 });
-  render(6, 4); heroIO.observe(svg);
+    </div>`).join('');
 
   /* ---------- the test walk ---------- */
   const trow = document.getElementById('trow'), tout = document.getElementById('tout');
-  let walking = null;
+  let timer = 0;
   document.getElementById('play').addEventListener('click', () => {
-    clearTimeout(walking);
+    clearTimeout(timer);
     const li = [...trow.children]; li.forEach((x) => (x.className = ''));
     let i = 0;
     const step = () => {
-      li.forEach((x, k) => x.classList.toggle('here', k === i));
+      li.forEach((x) => x.classList.remove('now'));
       if (i === 3) { li[3].className = 'bad'; tout.textContent = 'Stopped at Add to wishlist: POST /wishlist returned 404. Fix backend/urls.py, then run again.'; return; }
       li[i].classList.add('pass'); tout.textContent = `Passed: ${TESTS[i]}`; i++;
-      walking = setTimeout(step, still ? 0 : 650);
+      if (li[i]) li[i].classList.add('now');
+      timer = setTimeout(step, still ? 0 : 650);
     };
     step();
   });
 
-  /* ---------- clips and copy ---------- */
-  const clips = document.querySelectorAll('video[loop]');
-  const setBtn = (v) => { const b = v.parentElement.querySelector('.pp'); const on = v.dataset.held !== '1' && !still; b.textContent = on ? 'Pause' : 'Play'; b.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} clip: ${v.getAttribute('aria-label')}`); };
-  clips.forEach((v) => { if (still) v.dataset.held = '1'; setBtn(v);
+  /* ---------- faq ---------- */
+  const FAQ = [
+    ['Who is Codeville for?', 'Anyone who builds with AI: vibe coders, people learning to code, and developers who want to see what their agent changed without reading every diff.'],
+    ['Which AIs work with it?', 'Agents you sign in to (Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode, Qwen Code and Amp) run in the Chat and can do AI edits. Free keys (Groq, Google Gemini, OpenRouter), paid keys (Anthropic, OpenAI, DeepSeek, any OpenAI-compatible address) and local models (Ollama, LM Studio, llama.cpp, vLLM) do AI edits in the editor.'],
+    ['Can I use it without paying for an AI?', 'Yes. Use a provider’s free tier, or run a model on your own computer with Ollama or LM Studio. You can also open a project with no AI at all and just look around the city.'],
+    ['Does my code leave my computer?', 'Not through Codeville itself. Its server runs on your computer, or on a server of your own if you choose one. An AI you pick sees what you send it, the same as using it directly; a local model keeps everything on your machine.'],
+    ['Windows warns me when I run the installer. Is that normal?', 'Yes. The installer is not code signed yet, so SmartScreen shows a warning the first time. Choose More info, then Run anyway. Each release lists the installer’s SHA-256 checksum so you can check the file.'],
+    ['What kinds of projects can I open?', 'Any folder. The analysis recognises common stacks such as React, Vite, Django, Node and Python, and finds your test and build commands.'],
+    ['Do I need a camera?', 'No. The camera is only for hologram mode. Rotate, zoom and reset buttons sit in the corner of the city.'],
+  ];
+  document.getElementById('faqs').innerHTML = FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
+
+  /* the shown clip plays while on screen, unless paused or the visitor asked for less motion */
+  const clips = [...document.querySelectorAll('.clip video')];
+  let cur = 0, onScreen = false;
+  const label = (v, t) => { const b = v.parentElement.querySelector('.pp'); b.textContent = t; b.setAttribute('aria-label', `${t} clip: ${v.getAttribute('aria-label')}`); };
+  const sync = () => clips.forEach((v, i) => {
+    if (i === cur && onScreen && !still && v.dataset.held !== '1') { v.play().catch(() => {}); label(v, 'Pause'); }
+    else { v.pause(); if (i === cur) label(v, 'Play'); }
+  });
+  clips.forEach((v) => {
+    label(v, 'Play');
     v.parentElement.querySelector('.pp').addEventListener('click', () => {
-      if (v.dataset.held === '1') { v.dataset.held = '0'; v.play().catch(() => {}); b2(v, 'Pause'); } else { v.dataset.held = '1'; v.pause(); b2(v, 'Play'); }
-    }); });
-  function b2(v, t) { const b = v.parentElement.querySelector('.pp'); b.textContent = t; b.setAttribute('aria-label', `${t} clip: ${v.getAttribute('aria-label')}`); }
-  if ('IntersectionObserver' in window) {
-    const clipIO = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting && e.target.dataset.held !== '1' ? e.target.play().catch(() => {}) : e.target.pause())), { threshold: .25 });
-    clips.forEach((v) => clipIO.observe(v));
-  }
+      if (v.paused) { v.dataset.held = '0'; v.play().catch(() => {}); label(v, 'Pause'); } else { v.dataset.held = '1'; v.pause(); label(v, 'Play'); }
+    });
+  });
+  new IntersectionObserver((es) => { onScreen = es[0].isIntersecting; sync(); }, { threshold: .3 }).observe(document.getElementById('show'));
+  const pick = (n, focus) => {
+    cur = n;
+    [...tabs.children].forEach((t, i) => { t.setAttribute('aria-selected', String(i === n)); t.tabIndex = i === n ? 0 : -1; });
+    [...panes.children].forEach((p, i) => { p.hidden = i !== n; if (i === n && !still) { p.classList.remove('swap'); void p.offsetWidth; p.classList.add('swap'); } });
+    if (focus) tabs.children[n].focus();
+    sync();
+  };
+  tabs.addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) pick(+t.dataset.i); });
+  tabs.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step == null && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    pick(e.key === 'Home' ? 0 : e.key === 'End' ? FEATS.length - 1 : (cur + step + FEATS.length) % FEATS.length, true);
+  });
+
   document.getElementById('copy').addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(document.getElementById('cmd').textContent); e.target.textContent = 'Copied'; }
-    catch { e.target.textContent = 'Select the text to copy'; }
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText([...document.querySelectorAll('#cmd .ln')].map((l) => l.textContent).join('\n')); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select to copy'; }
+    setTimeout(() => (b.textContent = 'Copy'), 1800);
   });
 }
 </script>

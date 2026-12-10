@@ -1,7 +1,7 @@
 /** The development team: a Lead that is always on, and six specialists it calls only when a request needs them.
  * This file holds the Team page (who is on the team and what each may do) and the run card the Chat shows. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { TeamRun, TeamStage } from '../shared/types.js';
+import type { DomainFile, DomainPack, TeamRun, TeamStage } from '../shared/types.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
@@ -36,7 +36,7 @@ const problemOf = (e: unknown): Problem => {
   return p ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' };
 };
 
-export const SPECIALISTS = ['architect', 'ux', 'developer', 'tester', 'security', 'deployment'];
+export const SPECIALISTS = ['domain', 'architect', 'ux', 'developer', 'tester', 'security', 'deployment'];
 
 /** Opens the Team page (App listens for this). */
 export function openTeam(): void {
@@ -74,6 +74,7 @@ const STATE_LABEL: Record<TeamRun['state'], string> = {
   picking: 'The Lead is reading your request',
   pick: 'Waiting for you: agree the team',
   running: 'Working',
+  domain: 'Waiting for you: the Domain Expert asks',
   design: 'Waiting for you: approve the design',
   security: 'Waiting for you: a serious security finding',
   done: 'Done',
@@ -142,7 +143,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
           {run.stages.map((s, i) => (
             <li key={i} className={`st-${s.status}`} style={{ ['--c' as string]: s.color }} title={s.added || s.why}>
               <i aria-hidden="true">{STATUS_MARK[s.status]}</i>
-              {s.label}
+              {s.mode === 'check' ? `${s.label} · check` : s.label}
             </li>
           ))}
         </ol>
@@ -176,6 +177,10 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
             <button className="btn sm" disabled={busy} onClick={() => void stop()}>Cancel</button>
           </div>
         </div>
+      )}
+
+      {run.state === 'domain' && run.ask && (
+        <DomainAsk run={run} brief={[...run.stages].reverse().find((s) => s.role === 'domain' && s.status === 'done')?.note ?? ''} busy={busy} onAnswer={(b) => void answer({ gate: 'domain', ...b })} />
       )}
 
       {run.state === 'design' && (
@@ -242,6 +247,13 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
               </ul>
             </>
           )}
+          {(run.decisions?.length ?? 0) > 0 && (
+            <>
+              <span className="trlabel">Your decisions</span>
+              <ul className="trfiles">{run.decisions!.map((d, i) => <li key={i}>{d}</li>)}</ul>
+            </>
+          )}
+          {(run.learned?.length ?? 0) > 0 && <DomainLearned run={run} />}
           {run.commit?.hash && <p className="small okmsg">Committed as {run.commit.hash} on {run.commit.branch}. Push it from Source control when you are ready.</p>}
           {run.commit?.error && <p className="small badmsg">Not committed: {run.commit.error}. {run.commit.next}</p>}
           <button className="lnk" onClick={() => open(`${run.notes}/summary.md`)}>Open the team's notes</button>
@@ -283,6 +295,7 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
         {!info && <p className="mut">Loading the team…</p>}
         {info && (
           <>
+            <DomainPanel />
             <label className="teamopt">
               <input id="team-approve-design" type="checkbox" checked={info.approveDesign} onChange={(e) => void act({ approveDesign: e.target.checked }, e.target.checked ? 'You will approve each design before code is written.' : 'The team will build without waiting for design approval.')} />
               <span><b>Approve the design before code is written.</b> When the Architect is called, the team waits for you before anyone changes a file.</span>
@@ -297,6 +310,7 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
             <ul className="pagenotes">
               <li>Each agent is started with its own tool list. The Lead, Architect, UI and UX designer and Security reviewer cannot change files at all.</li>
               <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, nobody .env files.</li>
+              <li>The Domain Expert never edits files. What it learns waits in the domain pack until you approve it, and joins the team whenever a request uses the pack's words.</li>
               <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands.</li>
               <li>Security always reviews changes that touch sign-in, payments, user input, uploaded files, secrets or packages, even when it is switched off here.</li>
               <li>Failed tests send the Developer back at most twice. Deployment commits the team's files; you push.</li>
@@ -379,3 +393,291 @@ export const teamModels = (
     {['default', 'sonnet', 'opus', 'haiku'].map((m) => <option key={m} value={m} />)}
   </datalist>
 );
+
+// ---------------------------------------------------------------------------------------------- the Domain Expert
+
+const FILE_LABEL: Record<DomainFile, string> = { brief: 'Brief', rules: 'Rules', glossary: 'Words', checks: 'Always test' };
+const DOMAIN_FILES: DomainFile[] = ['brief', 'rules', 'glossary', 'checks'];
+
+interface DomainInfo {
+  pack: DomainPack | null;
+  detect: { domain: string; label: string; confidence: 'low' | 'medium' | 'high'; evidence: string[]; also: { domain: string; label: string }[] };
+  starters: { id: string; label: string; rules: string[] }[];
+  questions: { id: string; q: string; hint: string }[];
+}
+
+/** The project's domain pack, kept fresh when it changes (from the Team page, a team run, or another window). */
+export function useDomain(root: string | null): { info: DomainInfo | null; set: (d: DomainInfo) => void; reload: () => Promise<void> } {
+  const { events } = useCv();
+  const [info, set] = useState<DomainInfo | null>(null);
+  const reload = useCallback(async () => {
+    if (!root) return set(null);
+    set(await api<DomainInfo>(`/api/team/domain?path=${encodeURIComponent(root)}`));
+  }, [root]);
+  useEffect(() => {
+    void reload().catch(() => undefined);
+  }, [reload]);
+  const last = events.length ? events[events.length - 1] : undefined;
+  useEffect(() => {
+    if (last?.type === 'domain.pack' && root && same(last.root, root)) set((old) => (old ? { ...old, pack: last.pack } : old));
+    if (last?.type === 'team.run' && (last.run.state === 'done' || last.run.state === 'stopped')) void reload().catch(() => undefined);
+  }, [last, root, reload]);
+  return { info, set, reload };
+}
+
+/** The run waits: the request breaks a rule, or a word can mean two things. */
+function DomainAsk({ run, brief, busy, onAnswer }: { run: TeamRun; brief: string; busy: boolean; onAnswer: (b: Record<string, unknown>) => void }): JSX.Element {
+  const ask = run.ask!;
+  const [own, setOwn] = useState('');
+  const blocked = ask.kind === 'blocked';
+  return (
+    <div className={`trgate ${blocked ? 'bad' : ''}`}>
+      <p>
+        <b>{blocked ? 'The Domain Expert stopped this before any code was written.' : 'The Domain Expert has a question.'}</b> {ask.text}
+      </p>
+      {brief && (
+        <details>
+          <summary>Read the Domain Expert's brief</summary>
+          <pre className="trnote">{brief}</pre>
+        </details>
+      )}
+      <div className="domopts" role="group" aria-label={blocked ? 'How to go on' : 'Your answer'}>
+        {ask.options.map((o, i) => (
+          <button key={i} className={i === 0 ? 'big' : 'btn'} disabled={busy} onClick={() => onAnswer({ choice: i })}>{o}</button>
+        ))}
+      </div>
+      {!blocked && (
+        <form className="domown" onSubmit={(e) => { e.preventDefault(); if (own.trim()) onAnswer({ text: own.trim() }); }}>
+          <label htmlFor="domain-own">Or answer in your own words</label>
+          <input id="domain-own" type="text" value={own} maxLength={400} onChange={(e) => setOwn(e.target.value)} />
+          <button type="submit" className="btn sm" disabled={busy || !own.trim()}>Answer</button>
+        </form>
+      )}
+      <div className="mbtn">
+        <button className="btn sm" disabled={busy} onClick={() => onAnswer({ stop: true })}>Stop the run</button>
+      </div>
+    </div>
+  );
+}
+
+/** What the Domain Expert learned in a run. Saved into the pack only when the person says so. */
+function DomainLearned({ run }: { run: TeamRun }): JSX.Element {
+  const { info, set } = useDomain(run.root);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [off, setOff] = useState<Set<number>>(new Set());
+  const items = run.learned ?? [];
+  const waiting = new Set((info?.pack?.pending ?? []).map((p) => p.id));
+  const hasPack = items.every((x) => x.id);
+  const open = hasPack ? items.filter((x) => waiting.has(x.id)) : items;
+  const act = async (fn: () => Promise<DomainInfo>, text: string): Promise<void> => {
+    try {
+      set(await fn());
+      setMsg({ ok: true, text });
+    } catch (e) {
+      const p = problemOf(e);
+      setMsg({ ok: false, text: `${p.what}. ${p.next}` });
+    }
+  };
+  const picked = open.filter((_, i) => !off.has(i));
+  const saveAll = (): void => {
+    if (hasPack) {
+      const reject = open.filter((_, i) => off.has(i)).map((x) => x.id);
+      void act(() => api<DomainInfo>('/api/team/domain/decide', { path: run.root, approve: picked.map((x) => x.id), reject }), `Saved ${picked.length} to the domain pack. The skill was updated.`);
+    } else {
+      void act(() => api<DomainInfo>('/api/team/domain/setup', { path: run.root, domain: info?.detect.domain ?? 'general', learn: picked.map(({ file, text }) => ({ file, text })) }), 'Made the domain pack. Fill in the rest on the Team page.');
+    }
+  };
+  return (
+    <div className="domlearn" style={{ ['--c' as string]: '#ffc93c' }}>
+      <span className="trlabel">{hasPack ? 'The Domain Expert wants to remember' : 'The Domain Expert suggests a domain pack for this project'}</span>
+      {open.length === 0 && !msg && <p className="small mut">Already decided.</p>}
+      {open.length > 0 && (
+        <>
+          <ul>
+            {open.map((x, i) => (
+              <li key={`${x.id}-${i}`}>
+                <label>
+                  <input id={`domain-learn-${i}`} type="checkbox" checked={!off.has(i)} onChange={() => setOff((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                  <span className="chip">{FILE_LABEL[x.file]}</span> {x.text}
+                  {x.why && <span className="mut small"> · {x.why}</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="mbtn">
+            <button className="big" disabled={!picked.length} onClick={saveAll}>{hasPack ? `Save ${picked.length} to the pack` : 'Make the domain pack'}</button>
+            {hasPack && (
+              <button className="btn sm" onClick={() => void act(() => api<DomainInfo>('/api/team/domain/decide', { path: run.root, reject: open.map((x) => x.id) }), 'Not saved.')}>Don't save</button>
+            )}
+          </div>
+        </>
+      )}
+      {msg && <p className={`small ${msg.ok ? 'okmsg' : 'badmsg'}`} role="status">{msg.text}</p>}
+    </div>
+  );
+}
+
+/** The Team page's Domain pack: make it from five questions, read and edit it, and approve what the Domain Expert learned. */
+function DomainPanel(): JSX.Element {
+  const { root } = useCv();
+  const { info, set } = useDomain(root);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const act = async (fn: () => Promise<DomainInfo>, text: string): Promise<void> => {
+    try {
+      set(await fn());
+      setMsg({ ok: true, text });
+    } catch (e) {
+      const p = problemOf(e);
+      setMsg({ ok: false, text: `${p.what}. ${p.next}` });
+    }
+  };
+  return (
+    <section className="dompanel" aria-labelledby="domain-h">
+      <h2 id="domain-h">Domain pack</h2>
+      {!root && <p className="mut">Open a project to give the Domain Expert its rules.</p>}
+      {root && !info && <p className="mut">Reading the project…</p>}
+      {root && info && !info.pack && <DomainSetup info={info} root={root} act={act} />}
+      {root && info?.pack && <DomainView pack={info.pack} root={root} act={act} />}
+      {msg && <p className={`small ${msg.ok ? 'okmsg' : 'badmsg'}`} role="status">{msg.text}</p>}
+    </section>
+  );
+}
+
+type Act = (fn: () => Promise<DomainInfo>, text: string) => Promise<void>;
+
+function DomainSetup({ info, root, act }: { info: DomainInfo; root: string; act: Act }): JSX.Element {
+  const [dom, setDom] = useState(info.detect.domain);
+  const [name, setName] = useState('');
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const d = info.detect;
+  const starter = info.starters.find((s) => s.id === dom);
+  return (
+    <form
+      className="domsetup"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act(() => api<DomainInfo>('/api/team/domain/setup', { path: root, domain: dom, name, answers }), 'Made the domain pack. The whole team uses it from the next request.');
+      }}
+    >
+      <p className="pagelead">
+        The <b>Domain Expert</b> knows your business: its rules, its words and what must never go wrong. It briefs the team before work starts, stops
+        requests that break a rule, and checks the result. Answer five questions once to give it the rules.
+      </p>
+      <p className="domguess">
+        {d.evidence.length ? (
+          <>Best guess: <b>{d.label}</b> <span className={`chip ${d.confidence === 'high' ? 'ok' : ''}`}>{d.confidence} confidence</span> <span className="mut small">from {d.evidence.slice(0, 5).join(', ')}</span></>
+        ) : (
+          <>The Domain Expert could not tell what this project does. Pick the closest.</>
+        )}
+      </p>
+      <div className="domrow">
+        <label>
+          <span>Kind of project</span>
+          <select id="domain-kind" value={dom} onChange={(e) => setDom(e.target.value)}>
+            {info.starters.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Name</span>
+          <input id="domain-name" type="text" value={name} maxLength={80} placeholder={starter?.label} onChange={(e) => setName(e.target.value)} />
+        </label>
+      </div>
+      {starter && starter.rules.length > 0 && <p className="mut small">Starts with {starter.rules.length} rules for {starter.label.toLowerCase()} projects, such as: {starter.rules[0]}</p>}
+      <ol className="domqs">
+        {info.questions.map((q) => (
+          <li key={q.id}>
+            <label htmlFor={`domain-q-${q.id}`}><b>{q.q}</b></label>
+            {q.id === 'words' ? (
+              <textarea id={`domain-q-${q.id}`} rows={3} placeholder={q.hint} value={answers[q.id] ?? ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
+            ) : (
+              <input id={`domain-q-${q.id}`} type="text" placeholder={q.hint} value={answers[q.id] ?? ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="mbtn">
+        <button type="submit" className="big">Make the domain pack</button>
+      </div>
+    </form>
+  );
+}
+
+function DomainView({ pack, root, act }: { pack: DomainPack; root: string; act: Act }): JSX.Element {
+  const { openEditor } = useCv();
+  const [tab, setTab] = useState<DomainFile>('rules');
+  const [edit, setEdit] = useState<string | null>(null);
+  const [teach, setTeach] = useState('');
+  const [teachTo, setTeachTo] = useState<DomainFile>('rules');
+  useEffect(() => setEdit(null), [tab, pack.version]);
+  const lines = pack.files[tab];
+  const decide = (approve: string[], reject: string[], text: string): void => void act(() => api<DomainInfo>('/api/team/domain/decide', { path: root, approve, reject }), text);
+  return (
+    <div className="domview">
+      <div className="domhead">
+        <b>{pack.name}</b>
+        <span className="chip ok">Version {pack.version}</span>
+        <button className="lnk" onClick={() => openEditor(pack.skill)}>{pack.skill}</button>
+      </div>
+      <p className="mut small">Every agent reads this pack. It is saved in <code>{pack.dir}</code> and exported as a Claude Code skill, so commit it with your code to share it.</p>
+
+      {pack.pending.length > 0 && (
+        <div className="dompending">
+          <span className="trlabel">Waiting for your OK ({pack.pending.length})</span>
+          <ul>
+            {pack.pending.map((p) => (
+              <li key={p.id}>
+                <span className="chip">{FILE_LABEL[p.file]}</span>
+                <span className="t">{p.text}{p.from && <span className="mut small"> · {p.from}</span>}</span>
+                <button className="btn sm" onClick={() => decide([p.id], [], 'Saved. The skill was updated.')}>Save</button>
+                <button className="btn sm" onClick={() => decide([], [p.id], 'Dropped.')}>Drop</button>
+              </li>
+            ))}
+          </ul>
+          {pack.pending.length > 1 && <button className="big" onClick={() => decide(pack.pending.map((p) => p.id), [], `Saved ${pack.pending.length}. The skill was updated.`)}>Save all</button>}
+        </div>
+      )}
+
+      <div className="domtabs" role="tablist" aria-label="Pack files">
+        {DOMAIN_FILES.map((f) => (
+          <button key={f} role="tab" aria-selected={tab === f} className="btn sm" onClick={() => setTab(f)}>
+            {FILE_LABEL[f]} <span className="mut">{pack.files[f].length}</span>
+          </button>
+        ))}
+      </div>
+      {edit === null ? (
+        <>
+          {lines.length ? <ul className="domlines">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <p className="mut small">Nothing here yet.</p>}
+          <button className="btn sm" onClick={() => setEdit(lines.join('\n'))}>Edit {FILE_LABEL[tab].toLowerCase()}</button>
+        </>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); void act(() => api<DomainInfo>('/api/team/domain/save', { path: root, files: { [tab]: edit.split('\n').map((x) => x.trim()).filter(Boolean) } }), 'Saved. The skill was updated.'); }}>
+          <label className="mut small" htmlFor="domain-edit">One per line</label>
+          <textarea id="domain-edit" className="domedit" rows={Math.min(14, Math.max(4, lines.length + 2))} value={edit} onChange={(e) => setEdit(e.target.value)} />
+          <div className="mbtn">
+            <button type="submit" className="big">Save</button>
+            <button type="button" className="btn sm" onClick={() => setEdit(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      <form className="domteach" onSubmit={(e) => { e.preventDefault(); if (!teach.trim()) return; void act(() => api<DomainInfo>('/api/team/domain/learn', { path: root, file: teachTo, text: teach.trim() }), 'Added to the list. Save it to use it.').then(() => setTeach('')); }}>
+        <label htmlFor="domain-teach"><b>Teach the Domain Expert</b> <span className="mut small">For example: refunds over $500 need a manager.</span></label>
+        <div className="domrow">
+          <select id="domain-teach-to" aria-label="Where it goes" value={teachTo} onChange={(e) => setTeachTo(e.target.value as DomainFile)}>
+            {DOMAIN_FILES.map((f) => <option key={f} value={f}>{FILE_LABEL[f]}</option>)}
+          </select>
+          <input id="domain-teach" type="text" maxLength={400} value={teach} onChange={(e) => setTeach(e.target.value)} />
+          <button type="submit" className="btn" disabled={!teach.trim()}>Add</button>
+        </div>
+      </form>
+
+      {pack.history.length > 0 && (
+        <details>
+          <summary>History</summary>
+          <ul className="domlines">{[...pack.history].reverse().map((h, i) => <li key={i}>Version {h.version}: {h.what}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+

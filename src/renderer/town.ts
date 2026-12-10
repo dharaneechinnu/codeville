@@ -78,6 +78,16 @@ interface District {
   group: THREE.Group;
   label: HTMLDivElement;
   buildings: Building[];
+  /** The label's size on screen, measured when its text changes, so labels can be kept from covering each other. */
+  lw?: number;
+  lh?: number;
+}
+
+/** Uncommitted work in one feature: how many of its files changed, and the lines added and removed. */
+export interface FeatureChanges {
+  n: number;
+  add: number;
+  del: number;
 }
 
 interface Building {
@@ -480,9 +490,70 @@ export class Town {
   }
 
   /** Shows only the links of one building, or all of them again when null. */
+  /** Marks each house that has uncommitted work with a badge on its label: how many of its files changed. */
+  setChanges(byFeature: Record<string, FeatureChanges>): void {
+    for (const d of this.districts) {
+      const c = byFeature[d.id];
+      let badge = d.label.querySelector<HTMLElement>('.chg');
+      if (!c || c.n === 0) {
+        if (badge) {
+          badge.remove();
+          d.lw = undefined;
+        }
+        d.label.classList.remove('changed');
+        continue;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'chg';
+        d.label.appendChild(badge);
+      }
+      const text = `${c.n} changed`;
+      if (badge.textContent !== text) {
+        badge.textContent = text;
+        d.lw = undefined;
+      }
+      d.label.title = `${c.n} file${c.n === 1 ? '' : 's'} changed and not committed: +${c.add} −${c.del} lines`;
+      d.label.classList.add('changed');
+    }
+  }
+
   focusBuilding(id: string | null): void {
     this.focusB = id ? (this.buildings.get(id) ?? null) : null;
     this.applyLinks();
+  }
+
+  /** Puts each house's label above it. Nearer labels keep their spot; one that would cover another moves up above it. */
+  private placeLabels(rect: DOMRect, now: number): void {
+    const spots: { d: District; x: number; y: number }[] = [];
+    for (const d of this.districts) {
+      const top = Math.max(0.5, ...d.buildings.map((b) => b.height));
+      const v = this.spot.set(d.x, top + 2.4, d.z).project(this.camera);
+      const hidden = v.z > 1;
+      d.label.style.display = hidden ? 'none' : 'block';
+      d.label.classList.toggle('active', d.buildings.some((b) => now < b.activeUntil));
+      if (hidden) continue;
+      if (d.lw === undefined || !d.lh) {
+        d.lw = d.label.offsetWidth;
+        d.lh = d.label.offsetHeight;
+      }
+      spots.push({ d, x: ((v.x + 1) / 2) * rect.width, y: ((1 - v.y) / 2) * rect.height });
+    }
+    // Lower on screen is nearer the camera: those are placed first.
+    spots.sort((a, b) => b.y - a.y);
+    const placed: { l: number; r: number; t: number; b: number }[] = [];
+    for (const s of spots) {
+      const w = s.d.lw ?? 0, h = s.d.lh ?? 0;
+      let y = s.y;
+      for (let tries = 0; tries < 8; tries++) {
+        const l = s.x - w / 2, r = s.x + w / 2;
+        const hit = placed.find((p) => l < p.r + 4 && r > p.l - 4 && y - h < p.b + 3 && y > p.t - 3);
+        if (!hit) break;
+        y = hit.t - 3;
+      }
+      placed.push({ l: s.x - w / 2, r: s.x + w / 2, t: y - h, b: y });
+      s.d.label.style.transform = `translate(${s.x}px, ${y}px) translate(-50%, -100%)`;
+    }
   }
 
   private makeLabel(name: string, extra = ''): HTMLDivElement {
@@ -777,9 +848,12 @@ export class Town {
   focusFeature(id: string): void {
     const d = this.districts.find((x) => x.id === id);
     if (!d) return;
-    const t = new THREE.Vector3(d.x, Math.max(1.5, Math.max(...d.buildings.map((b) => b.height)) / 2), d.z);
+    const h = Math.max(...d.buildings.map((b) => b.height));
+    const t = new THREE.Vector3(d.x, Math.max(1.5, h / 2), d.z);
+    // Far enough back that a tall house fits in view with some street around it.
+    const k = Math.max(9, h * 2.2);
     this.controls.target.copy(t);
-    this.camera.position.set(t.x + 9, t.y + 8, t.z + 9);
+    this.camera.position.set(t.x + k, t.y + k * 0.9, t.z + k);
   }
 
   select(path: string | null): void {
@@ -997,13 +1071,7 @@ export class Town {
       const v = this.hovered.mesh.getWorldPosition(new THREE.Vector3()).project(this.camera);
       this.tip.style.transform = `translate(${((v.x + 1) / 2) * rect.width}px, ${((1 - v.y) / 2) * rect.height}px) translate(14px, -130%)`;
     }
-    for (const d of this.districts) {
-      const top = Math.max(0.5, ...d.buildings.map((b) => b.height));
-      const v = this.spot.set(d.x, top + 2.4, d.z).project(this.camera);
-      d.label.style.display = v.z > 1 ? 'none' : 'block';
-      d.label.style.transform = `translate(${((v.x + 1) / 2) * rect.width}px, ${((1 - v.y) / 2) * rect.height}px) translate(-50%, -100%)`;
-      d.label.classList.toggle('active', d.buildings.some((b) => now < b.activeUntil));
-    }
+    this.placeLabels(rect, now);
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   };
