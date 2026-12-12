@@ -28,6 +28,11 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      # Some tests start real `node --test` runs and read Node 22's report format,
+      # so use the same Node as release.yml instead of the runner's default.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
