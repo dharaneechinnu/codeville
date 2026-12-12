@@ -250,6 +250,8 @@ function ServerTab(): JSX.Element {
   const [mode, setMode] = useState<'local' | 'remote'>(b.serverMode ?? 'local');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
+  const [fingerprint, setFingerprint] = useState('');
+  const [savedFingerprint, setSavedFingerprint] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [hasToken, setHasToken] = useState(false);
@@ -258,11 +260,15 @@ function ServerTab(): JSX.Element {
     void b.getServer?.().then((c) => {
       setMode(c.mode);
       setHasToken(c.mode === 'remote' && c.hasToken);
-      if (c.mode === 'remote') setUrl(c.url);
+      if (c.mode === 'remote') {
+        setUrl(c.url);
+        setFingerprint(c.fingerprint ?? '');
+        setSavedFingerprint(c.fingerprint ?? '');
+      }
     });
   }, [b]);
   const canSwitch = !!b.setServer;
-  const changed = mode !== (b.serverMode ?? 'local') || (mode === 'remote' && (url.replace(/\/$/, '') !== b.baseUrl || token !== ''));
+  const changed = mode !== (b.serverMode ?? 'local') || (mode === 'remote' && (url.replace(/\/$/, '') !== b.baseUrl || token !== '' || fingerprint.trim() !== savedFingerprint));
 
   return (
     <>
@@ -312,7 +318,7 @@ function ServerTab(): JSX.Element {
           setBusy(true);
           setMsg(null);
           void b
-            .setServer(mode === 'local' ? { mode } : { mode, url, token })
+            .setServer(mode === 'local' ? { mode } : { mode, url, token, fingerprint })
             .then((r) => setMsg(r.ok ? { ok: true, text: 'Connected. Codeville restarts now.' } : { ok: false, text: r.error ?? 'That server did not answer.' }))
             .catch(() => setMsg({ ok: false, text: 'That server did not answer.' }))
             .finally(() => setBusy(false));
@@ -322,12 +328,18 @@ function ServerTab(): JSX.Element {
           <>
             <label>
               <span>Address</span>
-              <input type="text" spellCheck={false} placeholder="http://192.168.1.20:4317" value={url} onChange={(e) => setUrl(e.target.value)} required />
+              <input type="text" spellCheck={false} placeholder="https://192.168.1.20:4317" value={url} onChange={(e) => setUrl(e.target.value)} required />
             </label>
             <label>
               <span>Token</span>
               <input type="password" autoComplete="off" spellCheck={false} placeholder={hasToken ? 'Leave empty to keep the saved token' : "From the server's settings page"} value={token} onChange={(e) => setToken(e.target.value)} required={!hasToken} />
             </label>
+            {url.trim().startsWith('https://') && (
+              <label>
+                <span>Fingerprint</span>
+                <input type="text" spellCheck={false} placeholder="sha256/… from the server's settings page" value={fingerprint} onChange={(e) => setFingerprint(e.target.value)} required />
+              </label>
+            )}
           </>
         )}
         <div className="aiprovacts">

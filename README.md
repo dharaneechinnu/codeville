@@ -76,8 +76,14 @@ so `port` always says where the running server is. A new token works at once and
 new one. Settings live in `~/.code-visualizer/config.json` (readable only by you).
 
 By default the server listens on `127.0.0.1` only. With remote access on it listens on the network as well (every
-network with host `0.0.0.0`, or one IPv4 address plus `127.0.0.1`), and every call still needs the token. To use it from another computer, open the **AI Hub, Server**, pick **Another server**, paste its address
-and token, and press **Connect**; the window checks the server answers, saves the choice in `desktop.json` and restarts.
+network with host `0.0.0.0`, or one IPv4 address plus `127.0.0.1`), and every call still needs the token. Other
+computers connect over **https**: on first start with remote access on, the server makes a self-signed certificate in
+`~/.code-visualizer/tls/`, and plain http from another computer is refused, so the token never crosses the network
+unencrypted. This computer (the app, the plugin, the CLI) keeps using plain http on `127.0.0.1`. To use it from another
+computer, open the **AI Hub, Server**, pick **Another server**, paste its `https://` address, token and certificate
+fingerprint (all three are on the server's settings page; `python backend/serve.py status` prints the fingerprint), and
+press **Connect**; the window checks the server answers with that certificate, saves the choice in `desktop.json` and
+restarts. Deleting the `tls` folder makes a new certificate at the next start; clients then need the new fingerprint.
 If that server stops answering, the window starts this computer's server and says so.
 
 ## Build the installer
@@ -94,7 +100,8 @@ Windows SmartScreen will warn (More info, then Run anyway).
 
 ## Release
 
-Releases are built on GitHub, on a Windows runner, by `.github/workflows/release.yml`:
+`.github/workflows/test.yml` runs the backend tests (Ubuntu and Windows), the type check and the gesture checks on
+every push and pull request. Releases are built on GitHub, on a Windows runner, by `.github/workflows/release.yml`:
 
 ```
 git tag v0.2.0
@@ -266,7 +273,7 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 |---|---|
 | `GET /health` | Is it running (no token). |
 | `GET /` | The server's settings page (it asks for the token). |
-| `GET`/`POST /api/server` | The server's name, version, port, host, remote access and uptime; change them or make a new token. |
+| `GET`/`POST /api/server` | The server's name, version, port, host, remote access, uptime and https certificate fingerprint; change them or make a new token. |
 | `GET /api/ai/local` | Which local model servers are running, with their models. |
 | `GET /api/ai/models?provider=` | The models a provider offers, asked from the provider. |
 | `GET /stream` | Server-sent events: agent, test, build and git events plus terminal output. |
@@ -458,11 +465,12 @@ burned in). `voice.py --vtt` writes the demo's and social cut's caption files th
 
 ## Not done yet
 
-Per-feature test steps drawn as the shopper's route (login, cart, payment, admin), code signing, an app icon, and
+See [ROADMAP.md](ROADMAP.md). In short: per-feature test steps drawn as the shopper's route (login, cart, payment, admin), code signing, an app icon, and
 auto-update.
 
 ## Security
 
 The backend listens on this computer only. Every call except `/health` needs the token; the Host must be local and the
-Origin must be the app or a local dev page. `run_check` only runs a command that matches the kind you ask for. Pushing
+Origin must be the app or a local dev page. With remote access on, other computers can only connect over https with the
+server's self-signed certificate, which the app accepts only for the chosen address and the fingerprint you pasted. `run_check` only runs a command that matches the kind you ask for. Pushing
 uses the git login already on the computer; the app stores no credentials.

@@ -87,7 +87,9 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
       <dl class="conn">
         <dt>Address</dt><dd class="mono" id="addr">–</dd><button type="button" data-copy="addr">Copy</button>
         <dt>Token</dt><dd class="mono" id="tokShow">••••••••</dd><button type="button" id="copyTok">Copy</button>
+        <dt class="fpRow hidden">Fingerprint</dt><dd class="mono fpRow hidden" id="fp">–</dd><button type="button" class="fpRow hidden" data-copy="fp">Copy</button>
       </dl>
+      <p class="sub fpRow hidden">Other computers connect with https:// and this server's network address. The app checks the fingerprint, so paste it too.</p>
     </section>
 
     <section class="card" aria-labelledby="s-h">
@@ -99,7 +101,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
           <div><label for="port">Port</label><input id="port" type="number" min="1024" max="65535"></div>
           <div><label for="host">Network address</label><input id="host" type="text" placeholder="0.0.0.0"></div>
         </div>
-        <label class="switch"><input id="remote" type="checkbox"> Let other computers connect (token still required)</label>
+        <label class="switch"><input id="remote" type="checkbox"> Let other computers connect over https (token still required)</label>
         <div class="btns"><button class="gold" type="submit">Save</button><button type="button" class="danger" id="newTok">New token</button></div>
         <div class="msg" id="cfgMsg" role="status"></div>
       </form>
@@ -139,6 +141,8 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
     $('hPort').textContent = s.listening.port; $('hUp').textContent = dur(s.uptime); $('hRemote').textContent = s.listening.host !== '127.0.0.1' ? 'On' : 'Off';
     $('addr').textContent = `${location.protocol}//${location.host}`;
+    $('fp').textContent = s.tlsFingerprint || '–';
+    document.querySelectorAll('.fpRow').forEach((el) => el.classList.toggle('hidden', !(s.tlsFingerprint && s.listening.host !== '127.0.0.1')));
     $('cfgPath').textContent = s.configPath;
     $('name').value = s.name; $('port').value = s.port; $('host').value = s.allowRemote ? s.host : ''; $('remote').checked = s.allowRemote;
     const ai = await call('/api/ai/settings');
@@ -175,6 +179,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
   });
   const copy = async (text, btn) => { try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = 'Select and copy'; } setTimeout(() => (btn.textContent = 'Copy'), 1500); };
   document.querySelector('[data-copy=addr]').addEventListener('click', (e) => copy($('addr').textContent, e.target));
+  document.querySelector('[data-copy=fp]').addEventListener('click', (e) => copy($('fp').textContent, e.target));
   $('copyTok').addEventListener('click', (e) => copy(token, e.target));
   start(); setInterval(health, 10000);
 }
