@@ -57,7 +57,7 @@ def fresh_settings():
 @pytest.fixture
 def project(tmp_path):
     (tmp_path / "store").mkdir()
-    (tmp_path / "store" / "pricing.py").write_text(ORIGINAL)
+    (tmp_path / "store" / "pricing.py").write_text(ORIGINAL, newline="")  # exact bytes, as the app reads them
     return tmp_path
 
 
