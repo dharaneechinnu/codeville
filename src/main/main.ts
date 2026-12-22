@@ -32,6 +32,35 @@ interface ServerChoice {
   mode: 'local' | 'remote';
   url: string;
   token: string;
+  /** The remote server's certificate fingerprint (sha256/…), from its settings page. Remote access is https only. */
+  fingerprint?: string;
+}
+
+const FINGERPRINT = /^sha256\/[A-Za-z0-9+/]{43}=$/;
+/** A server being tried in the Connect form, trusted by its fingerprint until the choice is saved or refused. */
+let trying: { host: string; fingerprint: string } | null = null;
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+function isThisComputer(url: string): boolean {
+  return ['127.0.0.1', 'localhost', '[::1]'].includes(hostOf(url));
+}
+
+/** Remote servers use a self-signed certificate. Chromium accepts it only for the chosen server's address and only
+ * when its fingerprint is the one the user pasted; every other site keeps Chromium's normal checks. */
+function pinRemoteCertificate(): void {
+  session.defaultSession.setCertificateVerifyProc((req, callback) => {
+    const choice = readChoice();
+    const pins = [trying, choice.mode === 'remote' && choice.fingerprint ? { host: hostOf(choice.url), fingerprint: choice.fingerprint } : null];
+    const pinned = pins.some((p) => p && p.host === req.hostname && p.fingerprint === req.certificate.fingerprint);
+    callback(pinned ? 0 : -3);
+  });
 }
 
 function choiceFile(): string {
@@ -41,7 +70,10 @@ function choiceFile(): string {
 function readChoice(): ServerChoice {
   try {
     const c = JSON.parse(readFileSync(choiceFile(), 'utf8')) as Partial<ServerChoice>;
-    if (c.mode === 'remote' && typeof c.url === 'string' && typeof c.token === 'string') return { mode: 'remote', url: c.url, token: c.token };
+    if (c.mode === 'remote' && typeof c.url === 'string' && typeof c.token === 'string') {
+      const fingerprint = typeof c.fingerprint === 'string' && FINGERPRINT.test(c.fingerprint) ? c.fingerprint : undefined;
+      return { mode: 'remote', url: c.url, token: c.token, fingerprint };
+    }
   } catch {
     // No file yet: use this computer.
   }
@@ -53,17 +85,26 @@ function saveChoice(c: ServerChoice): void {
   writeFileSync(choiceFile(), JSON.stringify(c, null, 2), { encoding: 'utf8', mode: 0o600 });
 }
 
-/** Asks a server whether it is a Codeville Server and accepts this token. */
+/** Asks a server whether it is a Codeville Server and accepts this token. Uses Chromium's network stack (net.fetch),
+ * so a remote server's certificate goes through pinRemoteCertificate. */
 async function probe(url: string, token: string): Promise<{ ok: boolean; name?: string; version?: string; error?: string }> {
+  if (!url.startsWith('https://') && !isThisComputer(url)) {
+    return { ok: false, error: 'Another computer is reached over https now. Use https:// and paste the fingerprint from its settings page.' };
+  }
   try {
-    const h = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) });
+    const h = await net.fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) });
     const hd = (await h.json()) as { app?: string; name?: string; version?: string };
     if (!h.ok) return { ok: false, error: `The server answered ${h.status}.` };
-    const a = await fetch(`${url}/api/server`, { headers: { 'x-cv-token': token }, signal: AbortSignal.timeout(3000) });
+    const a = await net.fetch(`${url}/api/server`, { headers: { 'x-cv-token': token }, signal: AbortSignal.timeout(3000) });
     if (a.status === 401 || a.status === 403) return { ok: false, error: 'The server did not accept that token.' };
     return { ok: a.ok, name: hd.name, version: hd.version, error: a.ok ? undefined : `The server answered ${a.status}.` };
   } catch {
-    return { ok: false, error: 'Nothing answered at that address. Is Codeville Server running there, with remote access on?' };
+    return {
+      ok: false,
+      error: url.startsWith('https://')
+        ? 'No answer, or the certificate did not match that fingerprint. Check the address and copy the fingerprint again from the server\'s settings page.'
+        : 'Nothing answered at that address. Is Codeville Server running there, with remote access on?',
+    };
   }
 }
 
@@ -175,6 +216,7 @@ async function pickServer(): Promise<{ base: string; token: string; mode: 'local
 }
 
 async function start(): Promise<void> {
+  pinRemoteCertificate();
   const server = await pickServer();
   limitPermissions();
   win = new BrowserWindow({
@@ -213,7 +255,7 @@ async function start(): Promise<void> {
 
 ipcMain.handle('server-get', () => {
   const c = readChoice();
-  return { mode: c.mode, url: c.url, hasToken: Boolean(c.token), configPath: configFile() };
+  return { mode: c.mode, url: c.url, hasToken: Boolean(c.token), fingerprint: c.fingerprint ?? '', configPath: configFile() };
 });
 
 /** Tries a server, and if it answers, saves the choice and restarts the window on it. */
@@ -223,11 +265,25 @@ ipcMain.handle('server-set', async (_e, raw: unknown) => {
     saveChoice({ mode: 'local', url: '', token: '' });
   } else {
     const url = String(c?.url ?? '').trim().replace(/\/+$/, '');
-    if (!/^https?:\/\/[^\s/]+$/.test(url)) return { ok: false, error: 'Use an address such as http://192.168.1.20:4317.' };
-    const token = String(c?.token ?? '').trim() || readChoice().token;
-    const p = await probe(url, token);
+    if (!/^https?:\/\/[^\s/]+$/.test(url)) return { ok: false, error: 'Use an address such as https://192.168.1.20:4317.' };
+    const saved = readChoice();
+    const token = String(c?.token ?? '').trim() || saved.token;
+    let fingerprint: string | undefined;
+    if (url.startsWith('https://')) {
+      fingerprint = String(c?.fingerprint ?? '').trim() || (hostOf(saved.url) === hostOf(url) ? saved.fingerprint : undefined);
+      if (!fingerprint || !FINGERPRINT.test(fingerprint)) {
+        return { ok: false, error: "Paste the certificate fingerprint from the server's settings page (it starts with sha256/)." };
+      }
+      trying = { host: hostOf(url), fingerprint };
+    }
+    let p: Awaited<ReturnType<typeof probe>>;
+    try {
+      p = await probe(url, token);
+    } finally {
+      trying = null;
+    }
     if (!p.ok) return p;
-    saveChoice({ mode: 'remote', url, token });
+    saveChoice({ mode: 'remote', url, token, fingerprint });
   }
   // app.exit skips before-quit, so stop the server this app started here, or it would keep running with no owner
   backend?.kill();

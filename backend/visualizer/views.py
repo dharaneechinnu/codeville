@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from . import state
 from .claude_hooks import from_claude_hook
-from .config import bind_host, config_path, effective, load_config, update_config
+from .config import bind_host, config_dir, config_path, effective, load_config, update_config
 from .events import parse_new_event
 from .git import NotARepo, git_status
 from .hub import hub
@@ -30,6 +30,7 @@ from .serializers import (
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
+from .tls import current_fingerprint
 
 
 STARTED = time.time()
@@ -45,6 +46,8 @@ def server_info() -> dict:
         "bindHost": bind_host(nxt), "restartNeeded": bool(cfg.get("next")), "configPath": str(config_path()), "uptime": int(time.time() - STARTED), "pid": os.getpid(),
         "python": sys.version.split()[0], "platform": platform.system(), "listening": {"port": cfg["port"], "host": bind_host(cfg)},
         "tokenHint": cfg["token"][:4] + "…" + cfg["token"][-4:],
+        # remote access is served over https with a self-signed certificate; clients pin this fingerprint
+        "tlsFingerprint": current_fingerprint(config_dir()),
     }
 
 

@@ -6,6 +6,8 @@
     python serve.py config --port 4400 --remote on --host 0.0.0.0 --name "Build box"
     python serve.py token --new     make a new token (clients must use the new one)
 
+With remote access on, other computers connect over https and check the certificate fingerprint that `status` prints.
+
 The desktop app starts it for you, or connects to one that is already running here or on another computer.
 Open http://127.0.0.1:<port>/ in a browser for the settings page.
 """
@@ -81,14 +83,32 @@ def start(port_arg: int | None) -> None:
         save_config({**cfg, "port": port})
 
     from cv_backend.wsgi import application
-    from waitress import serve
+    from waitress import create_server, serve
 
     print(f"Codeville Server {VERSION}: http://127.0.0.1:{port}", flush=True)
-    if cfg["allowRemote"]:
-        print(f"Remote access is ON: listening on {', '.join(hosts)} port {port}. Every call needs the token.", flush=True)
     print(f"Settings page: http://127.0.0.1:{port}/", flush=True)
     print(f"Config (port and token): {config_path()}", flush=True)
-    serve(application, listen=" ".join(f"{h}:{port}" for h in hosts), threads=32, ident="codeville-server")
+    if not cfg["allowRemote"]:
+        serve(application, listen=f"127.0.0.1:{port}", threads=32, ident="codeville-server")
+        return
+
+    # Remote access: waitress takes a private port on this computer and the gateway takes the public one, so other
+    # computers can only connect over HTTPS (see visualizer/gateway.py).
+    from visualizer.gateway import Gateway
+    from visualizer.tls import ensure_certificate, fingerprint_of_pem, server_context
+
+    cert, key = ensure_certificate(config_dir(), cfg["name"], hosts)
+    gateway = Gateway(hosts, port, 0, server_context(cert, key))
+    gateway.bind()
+    inner = create_server(application, host="127.0.0.1", port=0, threads=32, ident="codeville-server")
+    gateway.upstream = ("127.0.0.1", inner.effective_port)
+    gateway.start()
+    print(f"Remote access is ON: https on {', '.join(hosts)} port {port}. Every call needs the token.", flush=True)
+    print(f"Certificate fingerprint (clients check it): {fingerprint_of_pem(cert.read_text(encoding='ascii'))}", flush=True)
+    try:
+        inner.run()
+    finally:
+        gateway.stop()
 
 
 def status() -> int:
@@ -98,7 +118,13 @@ def status() -> int:
     h = _health(cfg["port"])
     print(f"Codeville Server: {'running' if h else 'stopped'}")
     print(f"  port         {cfg['port']}")
-    print(f"  remote       {'on, ' + cfg['host'] if cfg['allowRemote'] else 'off (this computer only)'}")
+    print(f"  remote       {'on (https), ' + cfg['host'] if cfg['allowRemote'] else 'off (this computer only)'}")
+    from visualizer.config import config_dir
+    from visualizer.tls import current_fingerprint
+
+    fp = current_fingerprint(config_dir())
+    if fp:
+        print(f"  fingerprint  {fp}")
     print(f"  name         {cfg['name']}")
     if cfg.get("next"):
         print(f"  next start   {json.dumps(cfg['next'])}")
