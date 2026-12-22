@@ -1,0 +1,605 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T09:45:34+00:00",
+  "title": "Design System: Codeville",
+  "extensions": {
+    "colorMeta": {
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#0D1226",
+        "tonalRamp": [
+          "#080B14",
+          "#202432",
+          "#3C4154",
+          "#596078",
+          "#7A819A",
+          "#9DA4BA",
+          "#C3C9DB",
+          "#E9EEFD"
+        ]
+      },
+      "code-well": {
+        "role": "neutral",
+        "displayName": "Code Well",
+        "canonical": "#080B1A",
+        "tonalRamp": [
+          "#090B12",
+          "#22252F",
+          "#3D4150",
+          "#5B6073",
+          "#7C8295",
+          "#A0A4B5",
+          "#C4C9D7",
+          "#EBEEFA"
+        ]
+      },
+      "inset-well": {
+        "role": "neutral",
+        "displayName": "Inset Well",
+        "canonical": "#0F1530",
+        "tonalRamp": [
+          "#070A16",
+          "#1F2436",
+          "#3A4159",
+          "#57607E",
+          "#7781A1",
+          "#9BA4C0",
+          "#C1C8E0",
+          "#E8EEFF"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#161D3A",
+        "tonalRamp": [
+          "#070A17",
+          "#1F2437",
+          "#39415A",
+          "#56607F",
+          "#7781A2",
+          "#9BA4C1",
+          "#C0C8E1",
+          "#E7EEFF"
+        ]
+      },
+      "panel-raised": {
+        "role": "neutral",
+        "displayName": "Panel Raised",
+        "canonical": "#1E2750",
+        "tonalRamp": [
+          "#060A1B",
+          "#1D233C",
+          "#374062",
+          "#535F89",
+          "#7380AD",
+          "#97A4CB",
+          "#BEC8E9",
+          "#E5EEFF"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Panel Line",
+        "canonical": "#2C3870",
+        "tonalRamp": [
+          "#05091F",
+          "#1B2243",
+          "#343F6A",
+          "#4F5D94",
+          "#6F7FB9",
+          "#94A3D5",
+          "#BAC8F2",
+          "#E3EDFF"
+        ]
+      },
+      "line-hi": {
+        "role": "neutral",
+        "displayName": "Hover Line",
+        "canonical": "#3A4A8F",
+        "tonalRamp": [
+          "#040822",
+          "#182148",
+          "#313E71",
+          "#4B5C9E",
+          "#6B7EC2",
+          "#90A2DE",
+          "#B7C7FA",
+          "#E0EDFF"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Moon White",
+        "canonical": "#EEF1FF",
+        "tonalRamp": [
+          "#0A0B0F",
+          "#23252B",
+          "#40414A",
+          "#5E616C",
+          "#7F828D",
+          "#A2A4AF",
+          "#C7C9D1",
+          "#EDEEF5"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#A9B4DE",
+        "tonalRamp": [
+          "#070A18",
+          "#1F2438",
+          "#3A405C",
+          "#575F82",
+          "#7780A5",
+          "#9BA4C4",
+          "#C1C8E3",
+          "#E8EEFF"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dusk",
+        "canonical": "#8E9ACB",
+        "tonalRamp": [
+          "#07091A",
+          "#1E233C",
+          "#384061",
+          "#555E88",
+          "#7580AC",
+          "#99A3CA",
+          "#BFC8E8",
+          "#E6EDFF"
+        ]
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "Arcade Gold",
+        "canonical": "#FFC93C",
+        "tonalRamp": [
+          "#190600",
+          "#3A1E00",
+          "#5E3A00",
+          "#855800",
+          "#A97A00",
+          "#C79F3B",
+          "#E6C57A",
+          "#FFECB2"
+        ]
+      },
+      "gold-light": {
+        "role": "primary",
+        "displayName": "Lit Gold",
+        "canonical": "#FFDD7A",
+        "tonalRamp": [
+          "#150800",
+          "#332200",
+          "#553E00",
+          "#7A5D00",
+          "#9C7F1C",
+          "#BCA35A",
+          "#DCC88D",
+          "#FEEEC0"
+        ]
+      },
+      "gold-deep": {
+        "role": "primary",
+        "displayName": "Gold Drop",
+        "canonical": "#B9851A",
+        "tonalRamp": [
+          "#180600",
+          "#391E00",
+          "#5E3900",
+          "#845700",
+          "#A87918",
+          "#C79E58",
+          "#E6C48C",
+          "#FFEABF"
+        ]
+      },
+      "gold-ink": {
+        "role": "primary",
+        "displayName": "Gold Ink",
+        "canonical": "#1B1405",
+        "tonalRamp": [
+          "#0E0B05",
+          "#29251B",
+          "#474134",
+          "#686050",
+          "#8A8170",
+          "#ABA495",
+          "#CFC9BC",
+          "#F3EEE4"
+        ]
+      },
+      "sky": {
+        "role": "secondary",
+        "displayName": "Pick Blue",
+        "canonical": "#4D8DFF",
+        "tonalRamp": [
+          "#000430",
+          "#001E5C",
+          "#0E3C8C",
+          "#225BBF",
+          "#447EE6",
+          "#71A4FE",
+          "#9ECAFF",
+          "#CDF0FF"
+        ]
+      },
+      "go": {
+        "role": "tertiary",
+        "displayName": "Lamp Green",
+        "canonical": "#3DDC84",
+        "tonalRamp": [
+          "#001400",
+          "#003304",
+          "#005519",
+          "#007A2F",
+          "#009E51",
+          "#50BE7B",
+          "#8BDFA7",
+          "#C0FFD4"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Lamp Amber",
+        "canonical": "#FFB020",
+        "tonalRamp": [
+          "#1D0200",
+          "#411800",
+          "#683300",
+          "#924F00",
+          "#B67100",
+          "#D4983A",
+          "#F1BF79",
+          "#FFE8B2"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Lamp Red",
+        "canonical": "#FF5A6A",
+        "tonalRamp": [
+          "#280000",
+          "#52000A",
+          "#81001F",
+          "#B21735",
+          "#DB4555",
+          "#F7787E",
+          "#FFA6A9",
+          "#FFD4D5"
+        ]
+      },
+      "layer-frontend": {
+        "role": "tertiary",
+        "displayName": "Frontend Cyan",
+        "canonical": "#19C6E6",
+        "tonalRamp": [
+          "#00101C",
+          "#002D3E",
+          "#004E64",
+          "#00718C",
+          "#0093B0",
+          "#4AB5CD",
+          "#87D7EC",
+          "#BDFAFF"
+        ]
+      },
+      "layer-backend": {
+        "role": "tertiary",
+        "displayName": "Backend Orange",
+        "canonical": "#FF9F43",
+        "tonalRamp": [
+          "#1F0000",
+          "#451300",
+          "#6D2D00",
+          "#994800",
+          "#BE6A00",
+          "#DB9251",
+          "#F8BB87",
+          "#FFE4BC"
+        ]
+      },
+      "layer-database": {
+        "role": "tertiary",
+        "displayName": "Database Violet",
+        "canonical": "#8A5CFF",
+        "tonalRamp": [
+          "#110035",
+          "#2B0264",
+          "#481E97",
+          "#6839CD",
+          "#8860F5",
+          "#A78CFF",
+          "#CAB7FF",
+          "#EEE2FF"
+        ]
+      },
+      "layer-tests": {
+        "role": "tertiary",
+        "displayName": "Tests Green",
+        "canonical": "#5BE37A",
+        "tonalRamp": [
+          "#001300",
+          "#003200",
+          "#005503",
+          "#00791A",
+          "#049D3F",
+          "#5BBE6F",
+          "#91DF9D",
+          "#C5FFCC"
+        ]
+      },
+      "layer-door": {
+        "role": "tertiary",
+        "displayName": "Door Yellow",
+        "canonical": "#FFD23F",
+        "tonalRamp": [
+          "#170700",
+          "#382000",
+          "#5B3C00",
+          "#815A00",
+          "#A47C00",
+          "#C3A138",
+          "#E2C778",
+          "#FFEDB1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one hero headline over the city render."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card, pane and panel heads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Site copy at 17px; the app runs at 14px/1.45."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, nav links, chips, tab and tile names."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Literal code, paths and shell commands only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "bevel",
+        "value": "inset 0 1px 0 rgba(255,255,255,.08), 0 3px 0 #080B1A, 0 16px 34px -16px rgba(0,0,0,.7)",
+        "purpose": "Every panel, tile and framed image."
+      },
+      {
+        "name": "card-lift",
+        "value": "inset 0 1px 0 rgba(255,255,255,.09), 0 3px 0 #080B1A, 0 30px 60px -24px rgba(0,0,0,.8)",
+        "purpose": "The single floating card over the render."
+      },
+      {
+        "name": "gold-press",
+        "value": "inset 0 1px 0 rgba(255,255,255,.65), 0 4px 0 #B9851A, 0 12px 22px -10px rgba(0,0,0,.6)",
+        "purpose": "Gold buttons at rest."
+      },
+      {
+        "name": "tile-selected",
+        "value": "inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px #4D8DFF, 0 3px 0 #0B1440, 0 22px 40px -18px rgba(0,0,0,.8)",
+        "purpose": "A checked roster tile."
+      },
+      {
+        "name": "app-lift",
+        "value": "inset 0 1px 0 rgba(255,255,255,.07), 0 3px 0 #0A0E20",
+        "purpose": "App cards and hub tabs."
+      },
+      {
+        "name": "lamp-glow",
+        "value": "0 0 8px currentColor",
+        "purpose": "Status lamps only."
+      },
+      {
+        "name": "focus-glow",
+        "value": "0 0 0 3px rgba(77,141,255,.25)",
+        "purpose": "Focused text fields."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-house",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Every hover, press, swap and rise."
+      },
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Button press and lift (80ms in the app)."
+      },
+      {
+        "name": "hover",
+        "value": "200ms",
+        "purpose": "Colour and border changes."
+      },
+      {
+        "name": "swap",
+        "value": "420ms",
+        "purpose": "Card and pane swap: fade from .2 and slide from 14px right."
+      },
+      {
+        "name": "rise",
+        "value": "700ms, 70ms stagger",
+        "purpose": "Roster tiles rise 26px once on load."
+      },
+      {
+        "name": "toast-spring",
+        "value": "300ms cubic-bezier(.2,1.4,.4,1)",
+        "purpose": "App toasts spring in from 16px below."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1100px"
+      },
+      {
+        "name": "narrow",
+        "value": "860px"
+      },
+      {
+        "name": "phone",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Gold Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The 3D gold button for every build or do action; presses into its own drop.",
+      "html": "<a class=\"ds-gold\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12m0 0l-5-5m5 5l5-5M4 20h16\"/></svg>Download for Windows</a>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-gold{display:inline-flex;align-items:center;gap:.55em;text-decoration:none;font:700 1.08rem/1 \"Rubik\",system-ui,sans-serif;color:#1B1405;padding:17px 26px 16px;border-radius:13px;background:linear-gradient(#FFD969,#FFC93C 55%,#F4B92A);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 4px 0 #B9851A,0 12px 22px -10px rgba(0,0,0,.6);transition:transform .12s cubic-bezier(.16,1,.3,1),box-shadow .12s cubic-bezier(.16,1,.3,1),filter .2s}.ds-gold:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 5px 0 #B9851A,0 16px 26px -10px rgba(0,0,0,.65)}.ds-gold:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 0 #B9851A,0 4px 10px -6px rgba(0,0,0,.5)}.ds-gold:focus-visible{outline:3px solid #4D8DFF;outline-offset:3px}"
+    },
+    {
+      "name": "Panel Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The quiet bevelled sibling for secondary actions such as Copy.",
+      "html": "<button class=\"ds-btn\" type=\"button\">Copy command</button>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-btn{display:inline-flex;align-items:center;gap:.5em;cursor:pointer;font:600 .95rem/1 \"Rubik\",system-ui,sans-serif;color:#EEF1FF;padding:11px 15px 10px;border-radius:11px;background:linear-gradient(#1E2750,#161D3A);border:1px solid #2C3870;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 3px 0 #080B1A;transition:transform .12s cubic-bezier(.16,1,.3,1),border-color .2s,box-shadow .12s}.ds-btn:hover{color:#fff;border-color:#3A4A8F;transform:translateY(-1px)}.ds-btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 0 #080B1A}.ds-btn:focus-visible{outline:3px solid #4D8DFF;outline-offset:3px}"
+    },
+    {
+      "name": "Roster Tile",
+      "kind": "custom",
+      "refersTo": "tile",
+      "description": "Signature radio tile: accent icon well and count badge; checked lifts and turns sky blue.",
+      "html": "<div class=\"ds-tiles\" role=\"radiogroup\" aria-label=\"AI class\"><button class=\"ds-tile\" role=\"radio\" aria-checked=\"true\" style=\"--c:#FFC93C\"><span class=\"ds-ico\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"8\" width=\"16\" height=\"12\" rx=\"3\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"8\"/><circle cx=\"9\" cy=\"14\" r=\"1.3\"/><circle cx=\"15\" cy=\"14\" r=\"1.3\"/></svg></span><b>Accounts</b><small>Agents you sign in to</small><span class=\"ds-n\">4</span></button><button class=\"ds-tile\" role=\"radio\" aria-checked=\"false\" style=\"--c:#3DDC84\"><span class=\"ds-ico\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"8\" width=\"16\" height=\"12\" rx=\"3\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"8\"/><circle cx=\"9\" cy=\"14\" r=\"1.3\"/><circle cx=\"15\" cy=\"14\" r=\"1.3\"/></svg></span><b>Free keys</b><small>Free tiers, paste a key</small><span class=\"ds-n\">6</span></button></div>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:12px;padding:12px 0}.ds-tile{position:relative;text-align:left;cursor:pointer;color:#EEF1FF;font:400 17px/1.6 \"Rubik\",system-ui,sans-serif;padding:14px 14px 13px;border-radius:14px;min-height:138px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(rgba(30,39,80,.94),rgba(22,29,58,.94));border:1px solid #2C3870;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 0 #080B1A,0 16px 34px -16px rgba(0,0,0,.7);transition:transform .25s cubic-bezier(.16,1,.3,1),border-color .2s,background .2s}.ds-tile:hover{transform:translateY(-3px);border-color:#3A4A8F}.ds-tile[aria-checked=\"true\"]{border-color:#4D8DFF;transform:translateY(-6px);background:linear-gradient(#24357A,#1B2860);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px #4D8DFF,0 3px 0 #0B1440,0 22px 40px -18px rgba(0,0,0,.8)}.ds-tile:focus-visible{outline:3px solid #4D8DFF;outline-offset:3px}.ds-ico{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:#0F1530;border:1px solid #2C3870;color:var(--c)}.ds-tile[aria-checked=\"true\"] .ds-ico{background:var(--c);color:#0D1226;border-color:transparent}.ds-tile b{font-size:1.08rem;font-weight:700;margin-top:6px;line-height:1.2}.ds-tile small{color:#A9B4DE;font-size:.86rem;line-height:1.35}.ds-n{position:absolute;top:12px;right:12px;min-width:26px;height:26px;padding:0 7px;border-radius:13px;display:grid;place-items:center;font:700 .8rem/1 \"Rubik\",system-ui,sans-serif;color:#0D1226;background:var(--c)}"
+    },
+    {
+      "name": "Bevelled Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The raised panel every container is built from.",
+      "html": "<article class=\"ds-card\"><h3>Codeville Server</h3><p>Run the backend on another machine and point the app at it.</p><ul class=\"ds-members\"><li>Claude Code</li><li>Codex</li><li>Ollama</li></ul></article>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-card{max-width:420px;border-radius:18px;padding:20px 20px 18px;color:#EEF1FF;font:400 17px/1.6 \"Rubik\",system-ui,sans-serif;background:linear-gradient(#1E2750,#161D3A);border:1px solid #2C3870;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 0 #080B1A,0 16px 34px -16px rgba(0,0,0,.7)}.ds-card h3{margin:0;font-size:1.3rem;font-weight:700;letter-spacing:-.01em;line-height:1.15}.ds-card p{margin:8px 0 0;color:#A9B4DE;font-size:.98rem}.ds-members{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.ds-members li{font-size:.86rem;font-weight:600;padding:5px 10px 4px;border-radius:8px;background:#0F1530;border:1px solid #2C3870;color:#DCE3FF}"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Recessed tag for members and setup ways, optionally with a gold icon.",
+      "html": "<span class=\"ds-chip\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#FFC93C\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"20 6 9 17 4 12\"/></svg>Git</span>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-chip{display:inline-flex;align-items:center;gap:6px;font:600 .86rem/1.2 \"Rubik\",system-ui,sans-serif;padding:6px 10px 5px;border-radius:8px;background:#0F1530;border:1px solid #2C3870;color:#DCE3FF}"
+    },
+    {
+      "name": "HUD Nav",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "The sticky HUD bar: brand cube, icon links, a lamp and the small gold Download.",
+      "html": "<header class=\"ds-hud\"><a class=\"ds-brand\" href=\"#\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M16 3l11.5 6.3v13.4L16 29 4.5 22.7V9.3z\" fill=\"#FFC93C\"/><path d=\"M16 16l11.5-6.7v13.4L16 29z\" fill=\"#B9851A\"/><path d=\"M16 16L4.5 9.3 16 3l11.5 6.3z\" fill=\"#FFE08A\"/></svg>Codeville</a><nav><a href=\"#\">AI roster</a><a href=\"#\">The town</a><a href=\"#\">FAQ</a></nav><span class=\"ds-lamp\"><i></i>Windows 10 and 11</span></header>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-hud{display:flex;align-items:center;gap:14px;height:64px;padding:0 16px;background:rgba(13,18,38,.82);border-bottom:1px solid #2C3870;font-family:\"Rubik\",system-ui,sans-serif}.ds-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:1.22rem;letter-spacing:-.01em}.ds-hud nav{display:flex;gap:6px}.ds-hud nav a{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;color:#A9B4DE;text-decoration:none;font-weight:600;font-size:.92rem;border:1px solid transparent;transition:color .2s,background .2s,border-color .2s}.ds-hud nav a:hover{color:#fff;background:#161D3A;border-color:#2C3870}.ds-hud a:focus-visible{outline:3px solid #4D8DFF;outline-offset:3px}.ds-lamp{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:#A9B4DE;font-size:.85rem}.ds-lamp i{width:9px;height:9px;border-radius:50%;background:#3DDC84;box-shadow:0 0 0 3px rgba(61,220,132,.16)}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "App text field: dark well, sky focus glow; paths and keys in Cascadia Mono.",
+      "html": "<label class=\"ds-field\">Project folder<input type=\"text\" value=\"C:\\\\code\\\\shop\"></label>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-field{display:flex;flex-direction:column;gap:4px;font:600 12px \"Rubik\",system-ui,sans-serif;color:#A9B4DE;max-width:360px}.ds-field input{background:#0A0F24;border:1px solid #2C3870;border-radius:8px;color:#EEF1FF;padding:8px 10px;font:13px \"Cascadia Mono\",Consolas,monospace}.ds-field input:hover{border-color:#3A4A8F}.ds-field input:focus-visible{outline:none;border-color:#4D8DFF;box-shadow:0 0 0 3px rgba(77,141,255,.25)}"
+    },
+    {
+      "name": "Tab Strip",
+      "kind": "custom",
+      "refersTo": "button-secondary",
+      "description": "Inset tray of raised tabs; the selected tab becomes a gold button.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\" style=\"--c:#19C6E6\">City</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" style=\"--c:#5BE37A\">Tests</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" style=\"--c:#4D8DFF\">Source control</button></div>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px;border-radius:14px;background:#0F1530;border:1px solid #2C3870;max-width:520px}.ds-tab{padding:12px 8px 10px;border-radius:11px;cursor:pointer;font:600 .9rem/1.15 \"Rubik\",system-ui,sans-serif;color:#A9B4DE;background:linear-gradient(#1E2750,#161D3A);border:1px solid #2C3870;border-top:3px solid var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 0 #080B1A;transition:transform .15s cubic-bezier(.16,1,.3,1),color .2s,border-color .2s}.ds-tab:hover{color:#fff;border-color:#3A4A8F;transform:translateY(-1px)}.ds-tab[aria-selected=\"true\"]{color:#1B1405;border-color:transparent;background:linear-gradient(#FFD969,#FFC93C 55%,#F4B92A);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 0 #B9851A,0 10px 18px -10px rgba(0,0,0,.6)}.ds-tab:focus-visible{outline:3px solid #4D8DFF;outline-offset:3px}"
+    },
+    {
+      "name": "Command Block",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Code well for real commands; prompt in lamp green, comments in dusk.",
+      "html": "<pre class=\"ds-term\"><span><i>$</i> codeville-server --port 8765</span><span class=\"c\"># listening on 127.0.0.1</span></pre>",
+      "css": ":root{--bg:#0D1226;--panel:#161D3A;--panel2:#1E2750;--line:#2C3870;--hi:#3A4A8F;--text:#EEF1FF;--muted:#A9B4DE;--dim:#8E9ACB;--gold:#FFC93C;--gold-l:#FFDD7A;--gold-d:#B9851A;--sky:#4D8DFF;--go:#3DDC84;--bad:#FF5A6A;--ui:\"Rubik\",system-ui,sans-serif;--code:\"Cascadia Mono\",Consolas,monospace;--ease:cubic-bezier(.16,1,.3,1)} .ds-term{margin:0;padding:14px 16px;border-radius:12px;background:#080B1A;border:1px solid #2C3870;font:400 .86rem/1.6 \"Cascadia Mono\",Consolas,monospace;color:#D6DDFB;white-space:normal;max-width:420px}.ds-term span{display:block}.ds-term i{font-style:normal;color:#3DDC84;user-select:none}.ds-term .c{color:#8E9ACB}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Title Screen at Dusk",
+    "overview": "Codeville looks like the menu of a city-builder game played at night. The ground is a deep night blue with a faint isometric diamond grid, as if the town were about to be built on it. Everything you can touch sits on that ground as a chunky, bevelled panel with a lit top edge and a solid drop beneath, so it reads as a physical piece you can press. Gold means build or do; blue means picked; small green, amber and red lamps say how things are. The real city render, the real app screens and real file names do the persuading; the chrome stays out of their way.\n\nThe same world runs at two densities. The launch site is roomy and theatrical: a full-bleed dusk render behind the title, 112px between sections, headlines in heavy Rubik pulled tight. The desktop app is dense and operational: 14px body, 8 to 14px corners, a resource HUD of counters and lamps. Both share one palette, one bevel, one gold button and one rule for when monospace appears.\n\nRejected outright by the build: grey IDE chrome with text chips everywhere, a split hero with a laptop mock, and rows of identical feature cards.",
+    "keyCharacteristics": [
+      "Night-blue ground with a faint 2:1 diamond grid (sky at 5 to 7% opacity).",
+      "Bevelled panels: 1px white top highlight, a 3px straight-down solid drop, a soft ambient shadow.",
+      "Gold 3D buttons that press down into their own drop.",
+      "Selection in sky blue; state in round glowing lamps; counts in round badges.",
+      "Rubik for every word of interface; Cascadia Mono only for real code, paths and commands.",
+      "Every picture is the real app or the real city render."
+    ],
+    "rules": [
+      {
+        "name": "The Gold Means Do Rule",
+        "body": "Gold fills only things that start an action (download, build, send, run) or the currently active tab of a tab strip. Selection of an option is never gold.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blue Means Picked Rule",
+        "body": "A chosen tile, a pressed segment, a focused field: sky blue border plus a 1px inner ring. If it is blue, the user picked it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lamps Not Labels Rule",
+        "body": "State is a round lamp with a soft glow of its own colour, or a counter, not a text chip. Every lamp-only control keeps a title and an aria-label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Per-Item Ink Rule",
+        "body": "In a set of peers (roster classes, feature tabs, toasts), each item may carry its own accent through a local `--c`. The accent fills small solids (icon wells, badges, pins, a selected tile's icon) with night-ground ink, or tints an icon stroke. Body text is never set in it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Real Code Only Rule",
+        "body": "Cascadia Mono appears only for literal code, file paths and shell commands. Labels, counters and headings are always Rubik, however technical they sound.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy And Tight Rule",
+        "body": "Headlines are 800 with negative tracking; nothing above body size is set light.",
+        "section": "typography"
+      },
+      {
+        "name": "The Straight Drop Rule",
+        "body": "The solid drop is always straight down (0 x-offset, 2 to 5px), in code-well or gold-deep. Diagonal block shadows belong to the app's retired pixel layer, not this world.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do put every action on a gold 3D button with gold-ink text and a gold-deep drop.",
+      "Do show selection with sky blue: border plus a 1px inner ring, and lift the chosen piece.",
+      "Do give every raised surface the bevel: 1px top highlight, straight 3px code-well drop, soft ambient shadow.",
+      "Do lay the faint 2:1 diamond grid (sky, 5 to 7% opacity) under the ground.",
+      "Do colour town parts with the exact layer colours: frontend #19C6E6, backend #FF9F43, database #8A5CFF, tests #5BE37A, door #FFD23F.",
+      "Do use real renders, screenshots and clips of the app for every picture, and keep real file names visible on the parts they name.",
+      "Do state status with lamps and counters, and keep a title and aria-label on every icon-only control.",
+      "Do draw icons as 24px line SVGs on round caps, stroke 2 (2.6 on gold or for checks), in currentColor."
+    ],
+    "donts": [
+      "Don't use grey IDE chrome or rows of text status chips.",
+      "Don't set labels, counters or headings in monospace; Cascadia Mono is for real code only.",
+      "Don't use gold to mark a selected option, or blue to mark an action.",
+      "Don't put white text on gold.",
+      "Don't cast diagonal block shadows; the drop is straight down.",
+      "Don't place a small uppercase eyebrow or kicker above a headline.",
+      "Don't build a split hero with a device mock, or a row of identical feature cards."
+    ]
+  }
+}

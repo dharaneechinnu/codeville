@@ -112,7 +112,33 @@ class TeamStartSerializer(FolderSerializer):
 
 class TeamAnswerSerializer(serializers.Serializer):
     runId = serializers.CharField(max_length=80)
-    gate = serializers.ChoiceField(choices=["pick", "design", "security"])
+    gate = serializers.ChoiceField(choices=["pick", "domain", "design", "security"])
     roles = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=10)
     approve = serializers.BooleanField(required=False, default=False)
     proceed = serializers.BooleanField(required=False, default=False)
+    # The Domain Expert's question: the option picked, or the person's own words, or stop.
+    choice = serializers.IntegerField(required=False, min_value=0, max_value=9)
+    text = serializers.CharField(required=False, allow_blank=True, max_length=400)
+    stop = serializers.BooleanField(required=False, default=False)
+
+
+class DomainSetupSerializer(FolderSerializer):
+    domain = serializers.CharField(max_length=40)
+    name = serializers.CharField(required=False, allow_blank=True, max_length=80)
+    answers = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=2000), required=False)
+    learn = serializers.ListField(child=serializers.DictField(), required=False, max_length=12)
+    replace = serializers.BooleanField(required=False, default=False)
+
+
+class DomainSaveSerializer(FolderSerializer):
+    files = serializers.DictField(child=serializers.ListField(child=serializers.CharField(max_length=400, allow_blank=True), max_length=80))
+
+
+class DomainLearnSerializer(FolderSerializer):
+    file = serializers.ChoiceField(choices=["brief", "rules", "glossary", "checks"])
+    text = serializers.CharField(max_length=400)
+
+
+class DomainDecideSerializer(FolderSerializer):
+    approve = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=40)
+    reject = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=40)

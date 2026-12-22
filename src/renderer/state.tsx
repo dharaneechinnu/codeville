@@ -82,6 +82,10 @@ interface Ctx {
   /** The agent is reading the code for the map right now. */
   mapping: boolean;
   stopAgent: () => Promise<void>;
+  /** A prompt handed to the chat box to review and send, from anywhere in the app. `n` goes up with each one. */
+  draft: { text: string; n: number } | null;
+  /** Puts a prompt in the chat box, ready to read, change and send. Nothing is sent by itself. */
+  askAI: (text: string) => void;
 }
 
 const CvContext = createContext<Ctx | null>(null);
@@ -128,6 +132,8 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const [agentRun, setAgentRun] = useState<string | null>(null);
   const [agentSince, setAgentSince] = useState(0);
   const [pending, setPending] = useState<{ text: string; at: number } | null>(null);
+  const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
+  const askAI = useCallback((text: string) => setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })), []);
   const [sending, setSending] = useState(false);
   const clearPending = useCallback(() => setPending(null), []);
 
@@ -321,7 +327,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const value: Ctx = {
     root, analysis, events, output, connected, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
     terminalOpen, editorOpen, setTerminalOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
-    sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping,
+    sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping, draft, askAI,
   };
   return <CvContext.Provider value={value}>{children}</CvContext.Provider>;
 }

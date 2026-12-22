@@ -145,7 +145,7 @@ export class City {
     this.group.add(this.sky);
 
     // the land around the town
-    const land = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: '#263229', roughness: 1 }));
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: '#1a2030', roughness: 1 }));
     land.rotation.x = -Math.PI / 2;
     land.position.set((xLo + xHi) / 2, -0.01, (zLo + zHi) / 2);
     land.receiveShadow = true;

@@ -138,6 +138,32 @@ export interface TeamStage {
   result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[] };
   outputId: string;
   added: string;
+  /** The Domain Expert's job in this turn. */
+  mode?: 'brief' | 'check' | '';
+}
+
+export type DomainFile = 'brief' | 'rules' | 'glossary' | 'checks';
+
+/** A line the Domain Expert (or the person) wants to add to the pack, waiting for the person's OK. */
+export interface DomainLearn {
+  id: string;
+  file: DomainFile;
+  text: string;
+  why?: string;
+  from?: string;
+}
+
+/** The project's domain pack: its rules, words and must-test cases, shared with every agent as a Claude Code skill. */
+export interface DomainPack {
+  name: string;
+  slug: string;
+  domain: string;
+  version: number;
+  files: Record<DomainFile, string[]>;
+  pending: DomainLearn[];
+  history: { version: number; what: string; at: number }[];
+  skill: string;
+  dir: string;
 }
 
 /** A request worked on by the team: the Lead's pick, each agent's turn, and the result. */
@@ -145,7 +171,7 @@ export interface TeamRun {
   id: string;
   root: string;
   request: string;
-  state: 'picking' | 'pick' | 'running' | 'design' | 'security' | 'done' | 'stopped' | 'failed';
+  state: 'picking' | 'pick' | 'running' | 'domain' | 'design' | 'security' | 'done' | 'stopped' | 'failed';
   pick: { role: string; why: string; locked: boolean }[];
   tasks: string[];
   plan: string;
@@ -159,4 +185,11 @@ export interface TeamRun {
   started: number;
   /** The tests could not be run at all, so the work is done but not checked. */
   untested?: boolean;
+  /** The Domain Expert's question, while the run waits for the person. */
+  ask?: { kind: 'blocked' | 'question'; text: string; rule?: string; options: string[] } | null;
+  decisions?: string[];
+  /** What the Domain Expert wants to add to the pack. Without an id, the project has no pack yet. */
+  learned?: DomainLearn[];
+  /** The project has a domain pack. */
+  domain?: boolean;
 }

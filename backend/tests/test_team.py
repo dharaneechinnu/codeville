@@ -354,7 +354,7 @@ def test_a_lead_that_picks_nobody_says_what_to_do(auth, project, monkeypatch):
 
 def test_settings_and_roles(auth):
     body = auth.get("/api/team").json()
-    assert [r["id"] for r in body["roles"]] == ["lead", "architect", "ux", "developer", "tester", "security", "deployment"]
+    assert [r["id"] for r in body["roles"]] == ["lead", "domain", "architect", "ux", "developer", "tester", "security", "deployment"]
     assert body["approveDesign"] is True and body["run"] is None
     r = auth.post("/api/team/settings", {"approveDesign": False, "roles": {"ux": {"enabled": False, "model": "sonnet", "extra": "Use our design system."}, "lead": {"enabled": False}}}, format="json").json()
     ux = next(x for x in r["roles"] if x["id"] == "ux")
