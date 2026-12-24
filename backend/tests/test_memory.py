@@ -324,3 +324,28 @@ def test_old_conversations_are_found_after_the_update(root):
     import_module("visualizer.migrations.0002_memory").fill_sessions(apps, SimpleNamespace(connection=connection))
     s = Session.objects.get(id="s-before")
     assert (s.title, s.agent, s.project) == ("Build a shop", "Claude Code", sessions.key_of(str(root)))
+
+
+def test_events_at_one_tick_of_the_clock_stay_in_order(root, monkeypatch):
+    """The clock of Windows stands still for about 15 ms at a time."""
+    from importlib import import_module
+
+    from django.apps import apps
+    from django.db import connection
+
+    from visualizer import events
+    from visualizer.models import Event
+
+    now = 1_800_000_000
+    monkeypatch.setattr(events.time, "time", lambda: now)
+    got = [events.stamp({"type": "prompt", "source": "agent"})["ts"] for _ in range(20)]
+    assert got == sorted(set(got)) and got[-1] - got[0] == 19
+    now -= 3600
+    assert events.stamp({"type": "prompt", "source": "agent"})["ts"] == now * 1000  # set back by an hour
+
+    # History from before this, where all share one time.
+    talk(root, "s-tie", ("Build a shop", "ok"))
+    Event.objects.filter(session_id="s-tie").update(ts=5)
+    Session.objects.all().delete()
+    import_module("visualizer.migrations.0002_memory").fill_sessions(apps, SimpleNamespace(connection=connection))
+    assert Session.objects.get(id="s-tie").title == "Build a shop"

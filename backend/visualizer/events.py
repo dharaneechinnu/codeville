@@ -8,6 +8,7 @@ It says what broke, why, and what to do next, so every message stays crisp.
 from __future__ import annotations
 
 import itertools
+import threading
 import time
 from typing import Any, Optional
 
@@ -28,11 +29,26 @@ def new_id(prefix: str = "e") -> str:
     return f"{prefix}{int(time.time() * 1000):x}{n:x}"
 
 
+_last = 0
+_lock = threading.Lock()
+
+
+def _now() -> int:
+    """Milliseconds, never the same twice in a row: the clock of Windows moves in steps of about 15 ms, and events are put
+    back in order by this number. A clock that was set back is followed."""
+    global _last
+    with _lock:
+        now = int(time.time() * 1000)
+        _last = _last + 1 if 0 <= _last - now < 1000 else now
+        return _last
+
+
 def stamp(event: dict) -> dict:
     """Adds an id and a time to an event that does not have them yet."""
     out = dict(event)
     out.setdefault("id", new_id())
-    out.setdefault("ts", int(time.time() * 1000))
+    if "ts" not in out:
+        out["ts"] = _now()
     return out
 
 

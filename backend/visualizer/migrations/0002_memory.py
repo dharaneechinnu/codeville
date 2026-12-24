@@ -23,7 +23,9 @@ def fill_sessions(apps, schema_editor):
         return here
 
     found = {}
-    rows = Event.filter(type__in=["session.start", "prompt", "turn.end", "team.run"]).order_by("ts")
+    rows = Event.filter(type__in=["session.start", "prompt", "turn.end", "team.run"])
+    # Older events can share a time: the start of a conversation comes before what was said in it.
+    rows = rows.order_by("ts", models.Case(models.When(type="session.start", then=0), default=1, output_field=models.IntegerField()), "type")
     for e in rows.values_list("type", "session_id", "ts", "payload").iterator(chunk_size=500):
         kind, sid, ts, p = e
         if kind == "team.run":
