@@ -53,6 +53,19 @@ def free_port(start: int, hosts: list[str] | str = "127.0.0.1") -> int:
     raise SystemExit(f"No free port between {start} and {start + 19}")
 
 
+def _own_socket(port: int) -> socket.socket:
+    """The port, for this server only. Waitress asks to reuse the address, and on Windows that lets two programs open the
+    same port at the same time: requests then reach either of them."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR), 1)
+        s.bind(("127.0.0.1", port))
+    except OSError:
+        s.close()
+        raise
+    return s
+
+
 def _health(port: int) -> dict | None:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1.5) as r:
@@ -110,7 +123,7 @@ def start(port_arg: int | None) -> None:
     local = None
     while not cfg["allowRemote"] and local is None:
         try:
-            local = create_server(application, listen=f"127.0.0.1:{port}", threads=32, ident="codeville-server")
+            local = create_server(application, sockets=[_own_socket(port)], threads=32, ident="codeville-server")
         except OSError as err:  # taken in the moment since it was free: two servers started together
             if err.errno not in (errno.EADDRINUSE, errno.EACCES):
                 raise
