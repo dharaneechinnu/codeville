@@ -9,6 +9,7 @@ import pytest
 
 from visualizer import features, skills, team
 from visualizer.hub import hub
+from visualizer.parsers import parse_command_output
 
 from test_team import Script, agree, done, lead, play, start, wait, write
 
@@ -236,6 +237,14 @@ def test_the_projects_real_checks_are_run(project, monkeypatch):
     bad = team.run_project_checks(str(project), hub, ["test"], lambda: False)[0]
     assert bad["status"] == "fail" and "(tests/test_cart.py:2)" in bad["what"] and "assert 1 == 2" in bad["what"]
     assert team.run_project_checks(str(project), hub, ["test"], lambda: True) == []
+
+
+@pytest.mark.parametrize("printed", ["tests/test_cart.py", "tests\\test_cart.py"])
+def test_a_quiet_pytest_failure_keeps_its_line_on_every_system(printed):
+    # On Windows pytest prints the path with backslashes above, and with slashes in the summary.
+    out = f"F\n    assert 1 == 2\nE   assert 1 == 2\n\n{printed}:2: AssertionError\nFAILED tests/test_cart.py::test_total - assert 1 == 2\n1 failed, 3 passed in 0.02s\n"
+    r = parse_command_output("python -m pytest -q", out, 1)
+    assert (r.failed, r.passed) == (1, 3) and (r.problem["file"], r.problem["line"]) == ("tests/test_cart.py", 2)
 
 
 # ---------------------------------------------------------------- feature flags

@@ -102,7 +102,7 @@ def parse_test_output(raw: str, exit_code: Optional[int] = None) -> ParsedRun:
                 step = ParsedStep(name=pyf.group(2), path=pyf.group(1), ok=False)
                 step.problem = _base_problem(step)
                 step.problem["why"] = [pyf.group(3)] if pyf.group(3) else []
-                at = next((m.group(1) for m in (re.match(re.escape(pyf.group(1)) + r":(\d+): ", l) for l in lines) if m), None)
+                at = next((m.group(1) for m in (re.match(re.escape(pyf.group(1)) + r":(\d+): ", l.replace("\\", "/")) for l in lines) if m), None)
                 if at:
                     step.problem["line"], step.problem["next"] = int(at), f"Fix {pyf.group(1)}:{at}, then run the test again."
                 steps.append(step)
