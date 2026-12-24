@@ -32,6 +32,7 @@ from typing import Optional
 from .analysis import steps
 from .analysis.commands import find_commands
 from .events import new_id, problem
+from .exe import inside
 
 FOLDER = ".claude/skills"
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -56,7 +57,7 @@ def _home(root: str) -> Path:
     """The project's skills folder. A link that leads out of the project is refused: nothing is written elsewhere."""
     base = Path(root).resolve()
     home = base / FOLDER
-    if not home.resolve().is_relative_to(base):
+    if not inside(home, base):
         raise SkillProblem(problem("The skills folder points outside the project", [str(home)], "Replace the link with a real folder, then try again."))
     return home
 
@@ -354,7 +355,7 @@ def _found_in(repo: Path) -> dict:
     out: dict = {}
     for file in sorted(repo.rglob("SKILL.md"))[:300]:
         folder = file.parent
-        if ".git" in folder.relative_to(repo).parts or file.is_symlink() or not folder.resolve().is_relative_to(repo.resolve()):
+        if ".git" in folder.relative_to(repo).parts or file.is_symlink() or not inside(folder, repo):
             continue
         name = _parse(file.read_text(encoding="utf8", errors="replace"))["name"] or folder.name
         if folder != repo and NAME.fullmatch(name) and len(name) <= 64:

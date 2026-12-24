@@ -33,3 +33,16 @@ def find_exe(name: str) -> Optional[str]:
             if found:
                 return found
     return None
+
+
+def inside(path: Path, base: Path) -> bool:
+    """Whether `path`, with its links followed, is in the folder `base`. On Windows a folder that is made at the very moment
+    it is looked up comes back as `\\\\?\\C:\\...`; that is the same place, so the mark is taken off before comparing."""
+    real = [type(base)(_unmarked(str(p.resolve()))) for p in (path, base)]
+    return real[0].is_relative_to(real[1])
+
+
+def _unmarked(path: str) -> str:
+    if path.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + path[8:]
+    return path[4:] if path.startswith("\\\\?\\") else path

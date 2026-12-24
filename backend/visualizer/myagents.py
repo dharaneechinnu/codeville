@@ -21,6 +21,7 @@ from typing import Optional
 
 from .config import config_dir
 from .events import problem
+from .exe import inside
 
 FOLDER = ".claude/agents"
 PREFIX = "own-"  # in a run, so an agent called "tester" never stands in for Codeville's own Tester
@@ -74,7 +75,7 @@ def _home(root: Optional[str], scope: str) -> Path:
         return Path(config_dir()) / "agents"
     base = Path(root or "").resolve()
     home = base / FOLDER
-    if not home.resolve().is_relative_to(base):
+    if not inside(home, base):
         raise AgentFileProblem(problem("The agents folder points outside the project", [str(home)], "Replace the link with a real folder, then try again."))
     return home
 

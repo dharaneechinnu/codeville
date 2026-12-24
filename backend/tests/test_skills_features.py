@@ -296,3 +296,19 @@ def test_the_admin_page_holds_no_secret_and_a_new_key_ends_the_old_one(client):
 def test_the_admin_command_prints_the_address_and_key():
     r = subprocess.run([sys.executable, "serve.py", "admin"], capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(__file__)))
     assert "/admin" in r.stdout and features.admin_key() in r.stdout
+
+
+def test_a_folder_made_while_it_is_looked_up_is_still_inside():
+    """Windows then answers with a marked path. Asking for the skills while an agent wrote them failed because of it."""
+    from pathlib import PureWindowsPath
+
+    from visualizer import exe
+
+    class Made(PureWindowsPath):
+        def resolve(self):
+            return PureWindowsPath("\\\\?\\" + str(self)) if self.name == "skills" else self
+
+    base = Made("C:/work/shop")
+    assert exe.inside(Made("C:/work/shop/.claude/skills"), base)
+    assert not exe.inside(Made("C:/work/other/skills"), base)
+    assert exe._unmarked("\\\\?\\UNC\\server\\share\\x") == "\\\\server\\share\\x"
