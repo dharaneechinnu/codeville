@@ -29,10 +29,9 @@ The layout is remembered.
 The window comes in a dark and a light theme and follows your computer; pick one yourself in **Settings**. How it is
 designed is in [DESIGN.md](DESIGN.md).
 
-The top bar is a game HUD. Counters show files, districts (features), the last test run, changed files and whether the
-agent is busy; each one bumps when it changes and says what it counts on hover. Two lamps show the Claude Code link and
-Codeville Server (green: fine, amber: waiting, red and blinking: not answering); click either one to fix it. A toast pops
-up when a test or build fails or passes, a commit or push lands, or the agent finishes.
+On the left are the tools: agents at work, the team, skills, memory, terminal, editor and extensions. The status bar at the
+bottom shows the branch and what changed, the last test run, whether an agent works, and whether Claude Code and Codeville
+Server are connected; click one to go there. A toast says when a test or build ends, a commit lands or an agent finishes.
 
 First run: the welcome screen shows three cards: it checks Git, Claude Code and Node.js, helps you connect an AI (Claude
 Code in one click, or Codex, a free key, a paid key or a local model through the AI Hub), and lets you open a folder, start a new project from a template (Empty, Node, Python) or copy a repository.
@@ -42,7 +41,7 @@ Code in one click, or Codex, a free key, a paid key or a local model through the
 | Part | What it is |
 |---|---|
 | `src/main`, `src/renderer` | The Windows app: Electron, React and three.js. |
-| `backend/` | Codeville Server: Django and Django REST Framework, SQLite, served by waitress. It runs on its own with a settings page, or the window starts it. |
+| `backend/` | Codeville Server: Django and Django REST Framework, SQLite or Postgres, served by waitress. It runs on its own with a settings page, or the window starts it. |
 | `plugin/code-visualizer` | The Claude Code plugin. It forwards hook events to the backend. |
 | `scripts/prepare-python.mjs` | Builds the Python that ships inside the installer. |
 | `scripts/prepare-opencode.mjs` | Fetches OpenCode (MIT), which does the work when you use your own key. Its version and checksum are fixed. In a source checkout run `npm run prepare:opencode` once. |
@@ -272,6 +271,9 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `project_map_request` | The instructions, JSON shape and file list for describing the project. |
 | `save_project_map` | Saves the agent's description; the town is rebuilt from it. |
 | `git_status` | Branch, staged and changed files, ahead and behind. |
+| `remember` | Suggests something to remember. The person decides. |
+| `recall` | Searches the memory and the earlier conversations of the agent's own project. |
+| `read_session` | The notes of one earlier conversation. |
 
 `GET /api/tools` lists them with their JSON schemas. `POST /api/tools/<name>` calls one.
 
@@ -383,6 +385,45 @@ A skill is a short guide to one project that agents read when it fits the job. T
 - **From a repository**: copied from a git repository of skills. Read them before you use them: agents follow them.
 
 A skill you edit is never written over.
+
+## Memory, and one conversation used in another
+
+**Memory** (the notebook on the left) holds what every agent is told when a conversation starts: rules, decisions, facts and
+preferences, for this project or for all your projects. It works the same for Claude Code, your own keys, the other engines
+and the team, so it still holds when you switch the AI. Add something there, or type `/remember Prices are in cents` in the Chat.
+
+- **Agents only suggest.** With the `remember` tool an agent can propose something; the Chat asks you to keep or discard it.
+  Nothing is used before you agree. A switch keeps suggestions at once, for the project only.
+- **Text that looks like a password or key is refused,** because what is kept is sent to the AI you use.
+- **Earlier conversations.** The **+** in the message box adds an earlier conversation or team run (up to three) to your next
+  message. When you switch the AI in the middle of one, it is added by itself; the × takes it off. The agent gets short notes
+  made from what happened, not by an AI: what you asked, the answers, the changed files, the last check. Secrets are taken out.
+- **Finding things.** Search goes by words. With an embedding model (Ollama or LM Studio on your computer, or a provider you
+  have a key for) it also goes by meaning. The vectors are kept in the same database and compared by Codeville, so no extra
+  vector database is needed.
+- An agent can only search and read the project it works in.
+- Removing a conversation removes it from Codeville. Claude Code keeps its own copy.
+
+### Where it is kept
+
+By default in `~/.code-visualizer/visualizer.sqlite3` on your computer. To use Postgres instead (version 14 or newer), open
+the server's settings page, **Database**, or run:
+
+```
+python backend/serve.py database --postgres    # asks for postgres://user:password@host:5432/name, then copies what is here
+python backend/serve.py database --sqlite      # back to the file
+```
+
+The address can also come from `CV_DATABASE_URL`. It is saved in `database.json`, readable by you only, and never shown
+again. When Postgres does not answer, the server starts on the local file and says so. Let one Codeville Server use a
+database at a time; other computers connect to that server.
+
+| Table | Holds |
+|---|---|
+| `Event` | Everything that happened, as it happened. |
+| `Session` | One row per conversation or team run: its project, agent, title and times. |
+| `Memory` | One row per thing to remember: project (empty: everywhere), kind, text, who said it, kept or only suggested. |
+| `Project` | The folders you opened. |
 
 ## Feature flags and the admin portal
 

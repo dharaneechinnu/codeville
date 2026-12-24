@@ -20,14 +20,14 @@ Codeville is a desktop workspace that makes an agent's work visible. It draws th
 One coding agent for whatever AI the user brings: any provider's key, a local model or an existing account. The team that checks and corrects its own work and the project's own skills are the core. The visualizers sit beside that as optional features, off until the admin switches them on. The block town, the test "shopper" walk-through and plain-language failure messages are the distinctive mechanisms.
 
 ## Capabilities
-Chat with Claude Code (streaming, Allow and continue, Try again), a team of agents including your own (`@name`), a live list of running agents, desktop notifications, Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.
+Chat with Claude Code (streaming, Allow and continue, Try again), a team of agents including your own (`@name`), a live list of running agents, desktop notifications, memory shared by every AI, one conversation used in another, Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.
 
 ## Constraints and facts to preserve
 - Windows 10/11 64-bit only; installer is not code-signed yet (SmartScreen warning).
 - Python 3.12 and the backend are bundled; backend listens on 127.0.0.1 behind a local token.
 - Code is never uploaded by Codeville; git uses the user's existing login; no credentials stored.
 - Works with Claude Code through the Codeville plugin; other agents can use the local API.
-- Name "Codeville" is fixed. The current visual look (four-colour block palette, Bricolage/Instrument Sans) is replaceable.
+- Name "Codeville" is fixed. The app's look is described in DESIGN.md (dark and light, VS Code-like); the launch site still has the older four-colour look.
 
 ## Voice
 Plain, short, concrete sentences. Say what happened and what to do next. No hype.
