@@ -13,7 +13,7 @@ from .events import stamp
 log = logging.getLogger(__name__)
 
 
-NOT_KEPT = frozenset({"agent.run"})  # true only while this server runs; kept, it would come back as an agent still working
+NOT_KEPT = frozenset({"agent.run", "memory"})  # agent.run: kept, it would come back as an agent still working
 
 
 def _as_ended(e: dict) -> dict:
@@ -75,6 +75,12 @@ class EventHub:
         with self._lock:
             return list(self._history)[-n:]
 
+    def forget(self, predicate: Callable[[dict], bool]) -> None:
+        with self._lock:
+            keep = [e for e in self._history if not predicate(e)]
+            self._history.clear()
+            self._history.extend(keep)
+
     def find(self, predicate: Callable[[dict], bool], n: int = 500) -> Optional[dict]:
         for e in reversed(self.recent(n)):
             if predicate(e):
@@ -103,12 +109,14 @@ class EventHub:
     @staticmethod
     def _save(e: dict) -> None:
         try:
+            from . import sessions
             from .models import Event
 
             Event.objects.update_or_create(
                 id=e["id"],
                 defaults={"ts": int(e["ts"]), "type": e["type"], "source": e["source"], "session_id": e.get("sessionId") or "", "payload": e},
             )
+            sessions.record(e)
         except Exception:  # a full disk or a locked database must never stop the live stream
             log.exception("could not save event")
 

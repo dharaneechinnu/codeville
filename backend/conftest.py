@@ -13,7 +13,7 @@ Path(HOME, "config.json").write_text(json.dumps({"port": 4317, "token": TOKEN}))
 
 
 @pytest.fixture(autouse=True)
-def _no_persist():
+def _no_persist(db):
     """Events are kept in memory during tests. One test turns saving on to check it."""
     from visualizer.hub import hub
 

@@ -25,7 +25,7 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import activity, agent, ai, engines
+from . import activity, agent, ai, engines, memory
 from .config import config_dir
 from .events import new_id, problem
 from .exe import find_exe
@@ -403,7 +403,8 @@ _denied: dict = {}  # the same key -> {"session", "items"}: what the agent was n
 
 
 def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[Callable[[str, str, str], None]] = None,
-         accept_edits: bool = True, session_id: Optional[str] = None, fresh: bool = False, allow_denied: bool = False) -> str:
+         accept_edits: bool = True, session_id: Optional[str] = None, fresh: bool = False, allow_denied: bool = False,
+         attach: Optional[list] = None) -> str:
     """One prompt in the Chat. The project's conversation with this engine goes on unless `fresh` starts a new one."""
     key = (agent._key(cwd), engine)
     with agent._lock:
@@ -417,6 +418,7 @@ def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[
             "That cannot be allowed from here", ["Only one plain command at a time can be allowed, in the conversation that asked for it"],
             "Run it yourself in the Terminal, then tell the agent to go on.",
         ))
+    given, mark = agent._with_context(cwd, prompt, attach, resume)
     proc, model, cleanup = launch(engine, cwd, chat_permission(accept_edits, also), session=resume)
     run_id = new_id("agent")
     run = agent.AgentRun(run_id, proc)
@@ -427,7 +429,8 @@ def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[
     turn.session = resume
 
     def watch() -> None:
-        code = follow(proc, turn, prompt, cleanup)
+        code = follow(proc, turn, given, cleanup)
+        memory.told(turn.session, mark if turn.began else None)
         with agent._lock:
             agent._runs.pop(run_id, None)
             if turn.session:

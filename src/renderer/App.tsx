@@ -9,6 +9,7 @@ import { useEngines } from './engines.js';
 import { HudBar, Toasts } from './hud.js';
 import { ThemePick } from './theme.js';
 import { TeamPage, teamModels } from './team.js';
+import { MemoryPage, useMemory, useMemorySync } from './memory.js';
 import { SkillsPage } from './skills.js';
 import { AgentsPage, Notifier } from './agents.js';
 import { CvProvider, useCv } from './state.js';
@@ -40,6 +41,7 @@ function Shell(): JSX.Element {
   const [hub, setHub] = useState<HubTab | null>(null);
   const [team, setTeam] = useState(false);
   const [skills, setSkills] = useState(false);
+  const [memory, setMemory] = useState(false);
   const [agents, setAgents] = useState(false);
   useEffect(() => {
     const show = (): void => setAgents(true);
@@ -47,11 +49,12 @@ function Shell(): JSX.Element {
     return () => window.removeEventListener('cv:open-agents', show);
   }, []);
   // The list of agents lies over the other pages, so opening one of those closes it.
-  useEffect(() => setAgents(false), [hub, team, skills]);
+  useEffect(() => setAgents(false), [hub, team, skills, memory]);
   useEffect(() => {
     const open = (tab: HubTab) => (): void => {
       setTeam(false);
       setSkills(false);
+      setMemory(false);
       setHub(tab);
     };
     const openAccounts = open('accounts');
@@ -59,11 +62,13 @@ function Shell(): JSX.Element {
     const openT = (): void => {
       setHub(null);
       setSkills(false);
+      setMemory(false);
       setTeam(true);
     };
     const openS = (): void => {
       setHub(null);
       setTeam(false);
+      setMemory(false);
       setSkills(true);
     };
     window.addEventListener('cv:open-engines', openAccounts);
@@ -102,6 +107,7 @@ function Shell(): JSX.Element {
         setHub(null);
         setTeam(false);
         setSkills(false);
+        setMemory(false);
         setAgents(false);
       }
     };
@@ -111,14 +117,17 @@ function Shell(): JSX.Element {
 
   // Hooks must run on every render, so this one stays above the early return below.
   const link = useAgentLink();
+  useMemorySync();
 
   const toolbox = cv.activity?.running ?? [];
   const needs = toolbox.some((r) => r.state === 'waiting');
-  const pageOpen = !!hub || team || skills || agents;
+  const pageOpen = !!hub || team || skills || memory || agents;
+  const asked = useMemory()?.memories.filter((m) => !m.kept).length ?? 0;
   const closePages = (): void => {
     setHub(null);
     setTeam(false);
     setSkills(false);
+    setMemory(false);
     setAgents(false);
   };
   /** Opens one page, or goes back to the work when it is the open one. */
@@ -132,6 +141,7 @@ function Shell(): JSX.Element {
       {hub ? <AIHub tab={hub} setTab={setHub} onBack={() => setHub(null)} /> : null}
       {team ? <TeamPage onBack={() => setTeam(false)} /> : null}
       {skills && cv.root ? <SkillsPage onBack={() => setSkills(false)} /> : null}
+      {memory && cv.root ? <MemoryPage onBack={() => setMemory(false)} /> : null}
       {agents ? <AgentsPage onBack={() => setAgents(false)} /> : null}
     </>
   );
@@ -185,6 +195,9 @@ function Shell(): JSX.Element {
           </RailBtn>
           <RailBtn icon="team" name="Team" on={team} onClick={toggle(team, setTeam)} />
           <RailBtn icon="bolt" name="Skills" tip="Skills: how to work in this project" on={skills} onClick={toggle(skills, setSkills)} />
+          <RailBtn icon="memory" name="Memory" tip={asked ? `Memory: ${asked} suggested` : 'Memory: what every agent is told'} on={memory} onClick={toggle(memory, setMemory)}>
+            {asked > 0 && <b>{asked}</b>}
+          </RailBtn>
           <hr />
           <RailBtn icon="terminal" name="Terminal" tip="Terminal (Ctrl+`)" on={cv.terminalOpen} onClick={() => cv.setTerminalOpen(!cv.terminalOpen)} />
           <RailBtn icon="editor" name="Editor" on={cv.editorOpen} onClick={() => cv.setEditorOpen(!cv.editorOpen)} />

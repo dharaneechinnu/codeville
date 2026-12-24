@@ -89,6 +89,8 @@ class AgentSerializer(FolderSerializer):
     engine = serializers.CharField(required=False, allow_blank=True, default="", max_length=40)
     # Let Claude Code run exactly what it was refused in its last turn, for this prompt only.
     allowDenied = serializers.BooleanField(default=False)
+    # Earlier conversations whose notes go with this prompt.
+    attach = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=3, default=list)
 
 
 class EngineSerializer(serializers.Serializer):
@@ -108,6 +110,7 @@ class CloneSerializer(serializers.Serializer):
 
 class TeamStartSerializer(FolderSerializer):
     request = serializers.CharField(max_length=8000, error_messages={"required": "Tell the team what to do", "blank": "Tell the team what to do"})
+    attach = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=3, default=list)
 
 
 class TeamAnswerSerializer(serializers.Serializer):
@@ -139,3 +142,25 @@ class SkillsFromSerializer(FolderSerializer):
     url = serializers.CharField(max_length=400, error_messages={"required": "Paste a repository link", "blank": "Paste a repository link"})
     # Leave out to see what the repository offers; name them to copy them into the project.
     names = serializers.ListField(child=serializers.CharField(max_length=64), required=False, allow_empty=False, max_length=50)
+
+
+class MemorySerializer(FolderSerializer):
+    """No id adds one; an id changes that one."""
+
+    id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    text = serializers.CharField(required=False, allow_null=True, allow_blank=True, default=None, max_length=5000)
+    kind = serializers.ChoiceField(choices=["rule", "decision", "fact", "preference"], required=False, allow_null=True, default=None)
+    everywhere = serializers.BooleanField(required=False, allow_null=True, default=None)
+    kept = serializers.BooleanField(required=False, allow_null=True, default=None)
+
+
+class MemoryIdSerializer(FolderSerializer):
+    id = serializers.IntegerField()
+
+
+class SessionFindSerializer(FolderSerializer):
+    q = serializers.CharField(required=False, allow_blank=True, default="", max_length=400)
+
+
+class SessionIdSerializer(FolderSerializer):
+    id = serializers.CharField(max_length=80)

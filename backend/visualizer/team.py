@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import activity, agent, engines, gitops, keyagent, myagents, skills
+from . import activity, agent, engines, gitops, keyagent, memory, myagents, skills
 from .analysis.commands import find_commands
 from .analysis.knowledge import EXTENSIONS, IGNORE_DIRS
 from .config import config_dir
@@ -45,7 +45,8 @@ MAX_FIX_ROUNDS = 2  # unless the Team page says otherwise
 READ = ["Read", "Glob", "Grep"]
 EDIT = ["Edit", "Write", "NotebookEdit"]
 # The Codeville tools that only read the project.
-LOOK = ["project_map", "find_features", "find_connections", "find_commands", "find_tests", "current_problems", "git_status", "recent_events"]
+LOOK = ["project_map", "find_features", "find_connections", "find_commands", "find_tests", "current_problems", "git_status", "recent_events",
+        "remember", "recall", "read_session"]
 
 ROLES: dict = {
     "lead": {
@@ -473,6 +474,8 @@ class Run:
     started: int = field(default_factory=lambda: int(time.time() * 1000))
     # The person's own agents, as they were when the run started: {role: what it is and may do}.
     own: dict = field(default_factory=dict, repr=False)
+    # What the person wants remembered, and the notes of earlier conversations they chose.
+    background: str = field(default="", repr=False)
     gate: threading.Event = field(default_factory=threading.Event, repr=False)
     answer: dict = field(default_factory=dict, repr=False)
     stop: bool = False
@@ -710,16 +713,21 @@ class Team:
 
     # ---- the outside world
 
-    def start(self, root: str, request: str) -> Run:
+    def start(self, root: str, request: str, attach: Optional[list] = None) -> Run:
         request = request.strip()
         if not request:
             raise TeamProblem(problem("Tell the team what to do", ["The request is empty"], "Describe the feature or the fix."))
+        try:
+            background = memory.for_agent(root, request, attach)[0]
+        except memory.MemoryProblem as err:
+            raise TeamProblem(err.problem, err.status) from None
         with _lock:
             if _busy():
                 raise TeamProblem(problem("The team is already working", ["One run at a time"], "Wait for it to finish, or press Stop."), 409)
             run = Run(id=new_id("team"), root=str(Path(root).resolve()), request=request)
             run.notes = f".codeville/team/{run.id}"
             run.engine = pick_engine()
+            run.background = background
             run.own = {a["id"]: _own_role(a) for a in myagents.list_agents(run.root)}
             run.pick, run.request = _mentioned(request, run.own)
             _current["run"] = run
@@ -785,6 +793,8 @@ class Team:
             if mine:
                 parts.append("The person added their own specialists. Call one by its exact role name when its line fits the request:\n" + "\n".join(
                     f"- {r}: {m['label']}. {m['job']} Works {'before' if m['turn'] == 'before' else 'after'} the developer." for r, m in mine))
+        if run.background:
+            parts.append("Background, not a request.\n" + run.background)
         parts.append(f"The request:\n{run.request}")
         if run.plan or run.tasks:
             parts.append("The Lead's plan:\n" + run.plan + "".join(f"\n- {t}" for t in run.tasks))

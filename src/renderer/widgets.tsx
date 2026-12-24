@@ -7,6 +7,7 @@ import { openHub } from './aihub.js';
 import { openEngines, useEngines } from './engines.js';
 import { TeamRunCard, TeamToggle, handleOf, useTeam } from './team.js';
 import { api } from './api.js';
+import { Attached, ContextPicker, SuggestionCard, remember, type PastSession } from './memory.js';
 import { buildItems, TurnView, UsageRing, type ChatItem, type ChatTurn } from './chat.js';
 
 const OPEN_ICON = (
@@ -126,6 +127,9 @@ export function ChatWidget(): JSX.Element {
   const teamBusy = !!myTeamRun && !['done', 'stopped', 'failed'].includes(myTeamRun.state);
   const engineLabel = keys.find((k) => k.id === engine)?.label ?? engines?.find((e) => e.id === engine)?.label ?? (engine === 'claude' ? 'Claude Code' : engine);
   const pickEngine = (id: string): void => {
+    // The other AI knows nothing of this conversation, so its notes go along. The chip above the box takes them off again.
+    const now = sessions.find((x) => x.id === shownId);
+    if (id !== engine && now?.first && shown.length) attach({ id: now.id, agent: agents.get(now.id) ?? '', title: now.first.slice(0, 200), started: now.start, last: now.last });
     setEngine(id);
     setEngMenu(false);
     localStorage.setItem('cv.chat.engine', id);
@@ -137,6 +141,18 @@ export function ChatWidget(): JSX.Element {
   const called = callable.find((r) => handleOf(r) === /^@([a-z0-9-]+)[\s,:]+\S/i.exec(text)?.[1]?.toLowerCase());
   const byTeam = teamOn || !!called;
   const [confirm, setConfirm] = useState(false);
+  // Earlier conversations whose notes go with the next message.
+  const [attached, setAttached] = useState<PastSession[]>([]);
+  const attach = (s: PastSession): void => setAttached((l) => (l.some((x) => x.id === s.id) ? l : [...l, s].slice(-3)));
+  useEffect(() => setAttached([]), [root]);
+  useEffect(() => {
+    const on = (e: Event): void => {
+      attach((e as CustomEvent<PastSession>).detail);
+      box.current?.focus();
+    };
+    window.addEventListener('cv:attach', on);
+    return () => window.removeEventListener('cv:attach', on);
+  }, []);
   const [early, setEarly] = useState(false);
   // Another part of the app, or VS Code, puts a request in the box. It is never sent without the person.
   useEffect(() => {
@@ -243,16 +259,29 @@ export function ChatWidget(): JSX.Element {
   };
 
   /** Sends one prompt to the engine and the session that are picked. */
-  const send = async (prompt: string, allowDenied = false): Promise<boolean> => {
+  const send = async (prompt: string, allowDenied = false, withNotes: string[] = []): Promise<boolean> => {
     toEnd();
     // A new session starts a fresh conversation; a picked older one is continued; otherwise the current one goes on.
     // Only Claude Code has named models and sessions; the other engines take the prompt on its own.
-    return sendPrompt(prompt, engine === 'claude' ? model : '', { fresh: picked === 'new', sessionId: picked && picked !== 'new' ? picked : undefined, engine, allowDenied });
+    return sendPrompt(prompt, engine === 'claude' ? model : '', { fresh: picked === 'new', sessionId: picked && picked !== 'new' ? picked : undefined, engine, allowDenied, attach: withNotes });
   };
 
   const go = async (): Promise<void> => {
     const prompt = text.trim();
     if (!prompt || !root || agentRunning) return;
+    const keepIt = /^\/remember\s+([\s\S]+)$/i.exec(prompt)?.[1];
+    if (keepIt) {
+      try {
+        await remember(root, keepIt);
+        setText('');
+        requestAnimationFrame(grow);
+        setNote({ kind: 'ok', title: 'Every agent will be told that from now on', next: 'Change or remove it on the Memory page.' });
+      } catch (err) {
+        const p = (err as { problem?: { what: string; why: string[]; next: string } }).problem;
+        setNote({ kind: 'err', title: p?.what ?? 'Could not remember that', broke: p?.why.join('. '), next: p?.next ?? (err instanceof Error ? err.message : undefined) });
+      }
+      return;
+    }
     // Before the list of AIs is in, nobody knows whether Claude Code or the person's key should get it. It goes out then.
     if (!engines && !byTeam) {
       setEarly(true);
@@ -264,7 +293,8 @@ export function ChatWidget(): JSX.Element {
     }
     if (byTeam) {
       try {
-        await api('/api/team/start', { path: root, request: prompt });
+        await api('/api/team/start', { path: root, request: prompt, attach: attached.map((s) => s.id) });
+        setAttached([]);
         setText('');
         requestAnimationFrame(grow);
       } catch (err) {
@@ -276,7 +306,10 @@ export function ChatWidget(): JSX.Element {
     // The box empties at once, like every chat. If sending fails, the words come back.
     setText('');
     requestAnimationFrame(grow);
-    if (!(await send(prompt))) {
+    const notes = attached;
+    setAttached([]);
+    if (!(await send(prompt, false, notes.map((s) => s.id)))) {
+      setAttached(notes);
       setText((now) => now || prompt);
       requestAnimationFrame(grow);
     }
@@ -374,6 +407,7 @@ export function ChatWidget(): JSX.Element {
 
       <div className="composer">
         {note && note.from !== 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
+        <SuggestionCard />
         {confirm && (
           <div className="cc info">
             <b>Run {called ? called.label : teamOn ? 'the team' : engineLabel} in this folder?</b>
@@ -413,6 +447,7 @@ export function ChatWidget(): JSX.Element {
               ))}
             </div>
           )}
+          <Attached picked={attached} onRemove={(id) => setAttached((l) => l.filter((x) => x.id !== id))} />
           <textarea
             ref={box}
             rows={2}
@@ -443,6 +478,7 @@ export function ChatWidget(): JSX.Element {
             }}
           />
           <div className="pbar">
+            <ContextPicker picked={attached} onPick={attach} />
             <TeamToggle on={teamOn} onChange={setTeam} />
             {!teamOn && <div className="menuwrap">
               <button className="ch" aria-haspopup="menu" onClick={() => setEngMenu((v) => !v)} title="AI engine">

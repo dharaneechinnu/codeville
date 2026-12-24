@@ -7,6 +7,7 @@ import queue
 import sys
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 from django.http import StreamingHttpResponse
 from rest_framework import status
@@ -22,11 +23,11 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import activity, agent, ai, connector, doctor, engines, features, gitops, keyagent, myagents, projects, skills, team
+from . import activity, agent, ai, connector, database, doctor, engines, features, gitops, keyagent, memory, myagents, projects, sessions, skills, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
-    AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, PushSerializer, RunSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
+    AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
@@ -182,7 +183,7 @@ class ToolCallView(APIView):
     def post(self, request, name: str):
         args = request.data if request.data else {}
         try:
-            return Response(call_tool(name, args, hub))
+            return Response(call_tool(name, args, hub, unquote(request.headers.get("x-cv-folder", ""))))
         except ToolError as err:
             return Response({"error": str(err)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -538,6 +539,7 @@ class AgentSendView(APIView):
             run_id = agent.send_prompt(
                 d["prompt"], d["path"], hub, model=d["model"] or None, accept_edits=d["acceptEdits"],
                 session_id=d["sessionId"] or None, fresh=d["fresh"], engine=d["engine"] or "claude", allow_denied=d["allowDenied"],
+                attach=d["attach"],
                 on_output=lambda line, stream, rid: hub.output({"runId": rid, "line": line, "stream": stream}),
             )
         except agent.AgentProblem as err:
@@ -731,7 +733,7 @@ class TeamStartView(APIView):
         s.is_valid(raise_exception=True)
         state.set_root(s.validated_data["path"])
         try:
-            run = team.Team(hub).start(s.validated_data["path"], s.validated_data["request"])
+            run = team.Team(hub).start(s.validated_data["path"], s.validated_data["request"], s.validated_data["attach"])
         except team.TeamProblem as err:
             return _team_error(err)
         return Response(run.public(), status=status.HTTP_202_ACCEPTED)
@@ -758,3 +760,86 @@ class TeamStopView(APIView):
         except team.TeamProblem as err:
             return _team_error(err)
         return Response(run.public())
+
+
+class _MemoryAction(APIView):
+    """A project folder in, what is remembered there out."""
+
+    serializer = FolderSerializer
+
+    def post(self, request):
+        s = self.serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        project = sessions.project_of(d["path"])
+        try:
+            changed = self.act(project, d, request.data)
+        except (memory.MemoryProblem, sessions.NotFound) as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=getattr(err, "status", 404))
+        if changed:
+            memory.tell(hub, project)
+        return Response({"memories": memory.listing(project), "settings": memory.settings(), "searchChoices": memory.search_choices(), "store": database.where()})
+
+    def act(self, project: str, d: dict, raw: dict) -> bool:
+        return False
+
+
+class MemoryView(_MemoryAction):
+    """Everything that is kept or suggested for this project, and the person's own."""
+
+
+class MemorySaveView(_MemoryAction):
+    serializer = MemorySerializer
+
+    def act(self, project: str, d: dict, raw: dict) -> bool:
+        if d["id"] is None:
+            memory.add(project, d["text"] or "", d["kind"] or "rule", bool(d["everywhere"]))
+        else:
+            memory.change(project, d["id"], d["text"], d["kind"], d["everywhere"], d["kept"])
+        return True
+
+
+class MemoryRemoveView(_MemoryAction):
+    serializer = MemoryIdSerializer
+
+    def act(self, project: str, d: dict, raw: dict) -> bool:
+        return memory.remove(project, d["id"])
+
+
+class MemorySettingsView(_MemoryAction):
+    def act(self, project: str, d: dict, raw: dict) -> bool:
+        memory.save_settings(raw)
+        return False
+
+
+class SessionsView(APIView):
+    """The project's earlier conversations, newest first, or the ones that fit `q`."""
+
+    def post(self, request):
+        s = SessionFindSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        rows, how = sessions.find(sessions.project_of(s.validated_data["path"]), s.validated_data["q"], memory.settings()["search"])
+        return Response({"sessions": [sessions.show(x) for x in rows], "searchedBy": how})
+
+
+class SessionBriefView(APIView):
+    """What another conversation would be told about this one."""
+
+    def post(self, request):
+        s = SessionIdSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            return Response({"brief": sessions.brief(sessions.project_of(s.validated_data["path"]), s.validated_data["id"])})
+        except sessions.NotFound as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=404)
+
+
+class SessionRemoveView(APIView):
+    def post(self, request):
+        s = SessionIdSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            sessions.remove(sessions.project_of(s.validated_data["path"]), s.validated_data["id"], hub)
+        except sessions.NotFound as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=404)
+        return Response({"removed": True})

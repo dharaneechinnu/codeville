@@ -27,7 +27,7 @@ async function app(path, body) {
   try {
     const res = await fetch(`http://127.0.0.1:${cfg.port}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', 'x-cv-token': cfg.token },
+      headers: { 'content-type': 'application/json', 'x-cv-token': cfg.token, 'x-cv-folder': encodeURIComponent(process.cwd()) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctl.signal,
     });
@@ -53,7 +53,7 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion ?? '2024-11-05',
         capabilities: { tools: {} },
         serverInfo: { name: 'codeville', version: '0.1.0' },
-        instructions: 'Tools from the Codeville app: what the open project looks like, what is broken, git state, and saving a project map after you have read the code.',
+        instructions: 'Tools from the Codeville app: what the open project looks like, what is broken, git state, saving a project map after you have read the code, and what the person wants remembered from earlier conversations.',
       } });
     }
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });

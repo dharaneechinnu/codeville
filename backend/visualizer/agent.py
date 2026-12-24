@@ -13,6 +13,7 @@ the chat and the town work either way."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -22,7 +23,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import activity, engines
+from django.db import DatabaseError
+
+from . import activity, engines, memory
 from .claude_hooks import FILE_TOOLS
 from .config import config_dir
 from .events import new_id, problem
@@ -30,12 +33,14 @@ from .exe import find_exe
 from .hub import EventHub
 from .parsers import normalize_path
 
+log = logging.getLogger(__name__)
 MCP_NAME = "codeville"
 # The Codeville tools Claude Code may call without asking: the ones that only read the project, and saving the project
 # map. `run_check` is left out on purpose: it runs a shell command, so it goes through Claude Code's own permissions.
 SAFE_TOOLS = (
     "project_map", "analyze_project", "detect_stack", "find_connections", "project_map_request", "save_project_map",
     "find_commands", "find_tests", "find_features", "recent_events", "current_problems", "git_status",
+    "remember", "recall", "read_session",
 )
 ALLOWED_TOOLS = [f"mcp__{server}__{tool}" for server in (MCP_NAME, f"plugin_code-visualizer_{MCP_NAME}") for tool in SAFE_TOOLS]
 NOT_SIGNED_IN = re.compile(r"(invalid api key|please run /login|not logged in|authentication_error|oauth token has expired)", re.I)
@@ -290,12 +295,23 @@ class Turn:
                     **({"usage": self.usage} if self.usage else {})})
 
 
+def _with_context(cwd: str, prompt: str, attach: Optional[list], session: Optional[str]) -> tuple:
+    try:
+        return memory.with_context(cwd, prompt, attach, session)
+    except memory.MemoryProblem as err:
+        raise AgentProblem(err.problem) from None
+    except DatabaseError:  # a locked or full database must not stop the person from working
+        log.exception("the prompt goes out without its background")
+        return prompt, None
+
+
 def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = None,
                 on_output: Optional[Callable[[str, str, str], None]] = None, accept_edits: bool = True,
                 session_id: Optional[str] = None, fresh: bool = False, engine: str = "claude",
-                allow_denied: bool = False) -> str:
+                allow_denied: bool = False, attach: Optional[list] = None) -> str:
     """Sends one prompt. With Claude Code it continues the project's conversation unless `fresh` asks for a new one or
-    `session_id` names another one to continue. Any other engine gets the prompt on its own."""
+    `session_id` names another one to continue. Any other engine gets the prompt on its own. What the person wants
+    remembered goes in front of it, and the notes of the earlier conversations in `attach`."""
     show = on_output
 
     def on_output(line: str, stream: str, run_id: str) -> None:  # noqa: F811 - the same callback, and the run is noted
@@ -306,11 +322,11 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
     if engine.startswith("key:"):
         from . import keyagent  # it builds on this module, so it is loaded when it is needed
 
-        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied)
+        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied, attach)
     if session_id and session_id.startswith("ses_"):
         session_id = None  # a conversation of a key engine; Claude Code cannot continue it
     if engine != "claude":
-        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits)
+        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits, attach)
     exe = claude_path()
     if not exe:
         raise AgentProblem(problem(
@@ -331,6 +347,7 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             "There is nothing to allow any more", ["Codeville was restarted, or another prompt or conversation came in between"],
             "Send your request again. If Claude Code is stopped again, allow it then.",
         ))
+    given, mark = _with_context(cwd, prompt, attach, resume)
     hooked = plugin_installed()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     proc = subprocess.Popen(
@@ -338,7 +355,7 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
         stdin=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=flags,
     )
     try:
-        proc.stdin.write(prompt)
+        proc.stdin.write(given)
         proc.stdin.close()
     except OSError:
         pass
@@ -364,6 +381,7 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             t.join(timeout=2)
         with _lock:
             _runs.pop(run_id, None)
+        memory.told(turn.session, mark if turn.done else None)
         # A turn that never reported its own end: it was stopped, or the command failed before it could start.
         turn.finish(turn.failed or ("Stopped." if proc.returncode else ""), failed=bool(turn.failed))
         end_activity(hub, run, turn.trouble or turn.failed or ("Claude Code stopped with an error" if proc.returncode else ""), turn.refused)
@@ -373,13 +391,14 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
 
 
 def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Optional[str],
-                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool) -> str:
+                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool, attach: Optional[list] = None) -> str:
     """An engine without Claude Code's stream: the prompt goes in on standard input and its lines are shown as they come."""
     try:
         label = engines.spec(engine)["label"]
         args = engines.agent_command(engine, model, accept_edits)
     except engines.EngineProblem as err:
         raise AgentProblem(err.problem) from None
+    given, _ = _with_context(cwd, prompt, attach, None)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         proc = subprocess.Popen(
@@ -391,7 +410,7 @@ def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Option
 
     def feed() -> None:
         try:
-            proc.stdin.write(prompt)
+            proc.stdin.write(given)
             proc.stdin.close()
         except (OSError, ValueError):
             pass  # it exited before reading; its own output says why
