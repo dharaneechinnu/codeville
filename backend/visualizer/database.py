@@ -1,5 +1,6 @@
 """Where everything is kept. SQLite, one file in the config folder, unless the person points Codeville at a Postgres
-database: then several computers of one person, or one server for a team, can share the same history and memory.
+database, for example the one their team backs up anyway. One Codeville Server uses it at a time; other computers connect
+to that server, not to the database.
 
 The address of a Postgres database holds a password. It is saved in database.json, which only this user can read, and is
 never shown again, printed or sent to a window."""
@@ -65,9 +66,38 @@ def postgres(value: str) -> dict:
             "HOST": unquote(u.hostname or ""), "PORT": str(port or ""), "CONN_HEALTH_CHECKS": True, "OPTIONS": options}
 
 
+_why_local = ""  # Postgres was chosen and did not answer when the server started: this says why
+
+
+def reachable(value: str) -> str:
+    """Empty when the database answers, else why not, without the address or its password."""
+    import psycopg
+
+    db = postgres(value)
+    options = {k: v for k, v in db["OPTIONS"].items() if k != "pool"}
+    options["connect_timeout"] = 5
+    try:
+        with psycopg.connect(dbname=db["NAME"], user=db["USER"] or None, password=db["PASSWORD"] or None, host=db["HOST"] or None, port=db["PORT"] or None, **options):
+            return ""
+    except psycopg.Error as err:
+        text = " ".join(str(err).split())
+        for secret in {db["PASSWORD"], value} - {""}:
+            text = text.replace(secret, "…")
+        return text[:300] or "It did not answer"
+
+
 def config() -> dict:
+    """Read once, when Django starts. When Postgres does not answer, the work goes on with the file on this computer."""
+    global _why_local
     value = url()
-    return postgres(value) if value else sqlite()
+    if not value:
+        return sqlite()
+    try:
+        _why_local = reachable(value)
+        return sqlite() if _why_local else postgres(value)
+    except (ValueError, ImportError) as err:
+        _why_local = str(err)
+        return sqlite()
 
 
 def where() -> dict:
@@ -76,5 +106,78 @@ def where() -> dict:
 
     db = settings.DATABASES["default"]
     if db["ENGINE"].endswith("sqlite3"):
-        return {"kind": "sqlite", "label": "On this computer", "place": str(db["NAME"])}
-    return {"kind": "postgres", "label": "Postgres", "place": f"{db['NAME']} on {db['HOST'] or 'this computer'}"}
+        return {"kind": "sqlite", "label": "On this computer", "place": str(db["NAME"]), "problem": _why_local}
+    return {"kind": "postgres", "label": "Postgres", "place": f"{db['NAME']} on {db['HOST'] or 'this computer'}", "problem": ""}
+
+
+def _plain(value):
+    """Postgres refuses a zero character and half of a character pair, and the output of a command can hold both."""
+    if isinstance(value, str):
+        return value.replace("\0", "").encode("utf8", "replace").decode("utf8")
+    if isinstance(value, dict):
+        return {_plain(k): _plain(v) for k, v in value.items()}
+    return [_plain(v) for v in value] if isinstance(value, list) else value
+
+
+def for_storage(event: dict) -> dict:
+    from django.db import connection
+
+    return _plain(event) if connection.vendor == "postgresql" else event
+
+
+def release() -> None:
+    """Gives the connection back. A thread that is not answering a request has nobody else to do that for it."""
+    from django.db import connection
+
+    if connection.vendor == "postgresql" and not connection.in_atomic_block:
+        connection.close()
+
+
+def move(value: str, copy: bool) -> dict:
+    """Makes a Postgres database ready, copies what is here into it when asked, and saves it as the one to use from the next
+    start. What is on this computer stays where it is. Raises ValueError in plain words; then nothing has been saved."""
+    from django.core.management import call_command
+    from django.db import DatabaseError, connections
+
+    from .models import Event, Memory, Project, Session
+
+    target = {**connections["default"].settings_dict, **postgres(value), "CONN_MAX_AGE": 0, "ATOMIC_REQUESTS": False, "AUTOCOMMIT": True}
+    target["OPTIONS"] = {k: v for k, v in target["OPTIONS"].items() if k != "pool"}
+    why = reachable(value)
+    if why:
+        raise ValueError(f"That database does not answer: {why}")
+    copied = {}
+    connections.databases["target"] = target
+    try:
+        call_command("migrate", database="target", verbosity=0, interactive=False)
+        if copy:
+            for model, name in ((Project, "projects"), (Session, "conversations"), (Memory, "memories"), (Event, "events")):
+                limits = {f.name: f.max_length for f in model._meta.fields if getattr(f, "max_length", None)}
+                texts = [f.name for f in model._meta.fields if f.get_internal_type() in ("CharField", "TextField", "JSONField")]
+                before, batch = model.objects.using("target").count(), []
+
+                def flush() -> None:
+                    model.objects.using("target").bulk_create(batch, ignore_conflicts=True)
+                    batch.clear()
+
+                for row in model.objects.using("default").iterator(chunk_size=500):
+                    if any(len(getattr(row, f) or "") > n for f, n in limits.items()):
+                        continue  # SQLite let it in, but it was never a proper row
+                    if model in (Project, Memory):
+                        row.pk = None  # the target numbers its own rows
+                    for f in texts:
+                        setattr(row, f, _plain(getattr(row, f)))
+                    row._state.db = "target"
+                    batch.append(row)
+                    if len(batch) >= 500:
+                        flush()
+                flush()
+                copied[name] = model.objects.using("target").count() - before
+    except DatabaseError as err:
+        raise ValueError(f"The database is reachable, but could not be prepared: {' '.join(str(err).split())[:300]}") from None
+    finally:
+        connections["target"].close()
+        del connections["target"]
+        connections.databases.pop("target", None)
+    save_url(value)
+    return copied

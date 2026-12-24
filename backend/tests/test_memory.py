@@ -4,6 +4,7 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -316,9 +317,10 @@ def test_old_conversations_are_found_after_the_update(root):
     from importlib import import_module
 
     from django.apps import apps
+    from django.db import connection
 
     talk(root, "s-before", ("Build a shop", "ok"))
     Session.objects.all().delete()
-    import_module("visualizer.migrations.0002_memory").fill_sessions(apps, None)
+    import_module("visualizer.migrations.0002_memory").fill_sessions(apps, SimpleNamespace(connection=connection))
     s = Session.objects.get(id="s-before")
     assert (s.title, s.agent, s.project) == ("Build a shop", "Claude Code", sessions.key_of(str(root)))

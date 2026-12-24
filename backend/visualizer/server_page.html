@@ -100,6 +100,19 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
       </form>
     </section>
 
+    <section class="card" aria-labelledby="d-h">
+      <h2 id="d-h">Database</h2>
+      <p class="sub">Your history and memory. Now: <span id="dbNow">–</span></p>
+      <div class="msg" id="dbWarn" role="alert"></div>
+      <form id="db">
+        <label for="dbUrl">Use a Postgres database</label>
+        <input id="dbUrl" type="password" autocomplete="off" spellcheck="false" placeholder="postgres://user:password@host:5432/name">
+        <label class="switch"><input id="dbCopy" type="checkbox" checked> Copy what is here into it</label>
+        <div class="btns"><button type="submit" id="dbGo">Try it and use it</button><button type="button" id="dbBack" class="hidden">Use the file on this computer</button></div>
+        <div class="msg" id="dbMsg" role="status"></div>
+      </form>
+    </section>
+
     <section class="card" aria-labelledby="a-h">
       <h2 id="a-h">AI on this server</h2>
       <p class="sub">Accounts, keys and local models are set up in the desktop app's AI screen. Keys stay on this server.</p>
@@ -118,7 +131,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
   const call = async (path, body) => {
     const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cv-token': token }, body: body ? JSON.stringify(body) : undefined });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.error || `Error ${r.status}`), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error([d.error || `Error ${r.status}`, ...((d.problem && d.problem.why) || [])].join('. ')), { status: r.status });
     return d;
   };
   const say = (el, kind, text) => { el.className = `msg ${kind}`; el.textContent = text; };
@@ -138,6 +151,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
     document.querySelectorAll('.fpRow').forEach((el) => el.classList.toggle('hidden', !(s.tlsFingerprint && s.listening.host !== '127.0.0.1')));
     $('cfgPath').textContent = s.configPath;
     $('name').value = s.name; $('port').value = s.port; $('host').value = s.allowRemote ? s.host : ''; $('remote').checked = s.allowRemote;
+    showDb(await call('/api/database'));
     const ai = await call('/api/ai/settings');
     const ready = ai.providers.filter((p) => p.ready && p.tier !== 'local');
     $('providers').innerHTML = ai.providers.filter((p) => p.tier !== 'local' && (p.ready || p.id === ai.active)).map((p) => `<div class="prov ready${p.id === ai.active ? ' on' : ''}"><i></i><div><b>${esc(p.label)}</b><small>${esc(p.id === ai.active ? 'In use · ' : '')}${esc(p.model || '')}</small></div></div>`).join('') || '<p class="sub">Nothing connected yet.</p>';
@@ -145,6 +159,22 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
     $('hAI').textContent = `${ready.length + loc.servers.filter((x) => x.running).length}`;
     $('local').innerHTML = loc.servers.map((x) => `<div class="prov${x.running ? ' ready' : ''}"><i></i><div><b>${esc(x.label)}</b><small>${x.running ? `${x.models.length} model${x.models.length === 1 ? '' : 's'}` : 'Not running'} · ${esc(x.baseUrl)}</small></div></div>`).join('');
   };
+
+  const showDb = (d) => {
+    $('dbNow').textContent = d.kind === 'postgres' ? `Postgres, ${d.place}` : `a file on this computer, ${d.place}`;
+    $('dbBack').classList.toggle('hidden', d.kind !== 'postgres' && !d.problem);
+    if (d.problem) say($('dbWarn'), 'warn', `Postgres did not answer when the server started, so new work is kept in the file for now. ${d.problem}`);
+  };
+  const useDb = async (body, busy) => {
+    $('dbGo').disabled = true; say($('dbMsg'), 'warn', busy);
+    try {
+      const d = await call('/api/database', body), n = Object.entries(d.copied || {}).map(([k, v]) => `${v} ${k}`).join(', ');
+      $('dbUrl').value = ''; say($('dbMsg'), 'warn', `Saved.${n ? ` Copied ${n}.` : ''} Restart the server to use it.`);
+    } catch (err) { say($('dbMsg'), 'bad', err.message); }
+    $('dbGo').disabled = false;
+  };
+  $('db').addEventListener('submit', (e) => { e.preventDefault(); if ($('dbUrl').value.trim()) useDb({ url: $('dbUrl').value.trim(), copy: $('dbCopy').checked }, 'Trying it and copying…'); });
+  $('dbBack').addEventListener('click', () => useDb({ url: '' }, 'Saving…'));
 
   const start = async () => {
     await health();

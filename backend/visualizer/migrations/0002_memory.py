@@ -7,9 +7,11 @@ def fill_sessions(apps, schema_editor):
     """The conversations that are already in the history, so they can be used at once."""
     import os
 
-    Event, Session, Project = (apps.get_model("visualizer", n) for n in ("Event", "Session", "Project"))
+    # The database that is being prepared, which is not always the one in use (see database.move).
+    db = schema_editor.connection.alias
+    Event, Session, Project = (apps.get_model("visualizer", n).objects.using(db) for n in ("Event", "Session", "Project"))
     key = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
-    roots = {key(r) for r in Project.objects.values_list("root", flat=True)}
+    roots = {key(r) for r in Project.values_list("root", flat=True)}
 
     def project(folder):
         here = first = key(folder)
@@ -21,7 +23,7 @@ def fill_sessions(apps, schema_editor):
         return here
 
     found = {}
-    rows = Event.objects.filter(type__in=["session.start", "prompt", "turn.end", "team.run"]).order_by("ts")
+    rows = Event.filter(type__in=["session.start", "prompt", "turn.end", "team.run"]).order_by("ts")
     for e in rows.values_list("type", "session_id", "ts", "payload").iterator(chunk_size=500):
         kind, sid, ts, p = e
         if kind == "team.run":
@@ -34,7 +36,7 @@ def fill_sessions(apps, schema_editor):
             found[sid]["last"] = ts
             if kind == "prompt" and not found[sid]["title"]:
                 found[sid]["title"] = _title(p.get("text"))
-    Session.objects.bulk_create([Session(id=i, **s) for i, s in found.items() if len(i) <= 80], batch_size=200)
+    Session.bulk_create([Session.model(id=i, **s) for i, s in found.items() if len(i) <= 80], batch_size=200)
 
 
 def _title(text):

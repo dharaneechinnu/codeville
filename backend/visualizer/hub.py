@@ -109,8 +109,10 @@ class EventHub:
     @staticmethod
     def _save(e: dict) -> None:
         try:
-            from . import sessions
+            from . import database, sessions
             from .models import Event
+
+            e = database.for_storage(e)
 
             Event.objects.update_or_create(
                 id=e["id"],
@@ -119,6 +121,9 @@ class EventHub:
             sessions.record(e)
         except Exception:  # a full disk or a locked database must never stop the live stream
             log.exception("could not save event")
+        finally:
+            if threading.current_thread().name.startswith("Thread-"):
+                database.release()
 
 
 hub = EventHub()

@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from . import state
 from .claude_hooks import from_claude_hook
 from .config import bind_host, config_dir, config_path, effective, load_config, update_config
-from .events import parse_new_event
+from .events import parse_new_event, problem
 from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
@@ -280,6 +280,22 @@ class AITestView(APIView):
             return _ai_error(err)
         finally:
             engines.forget()  # a test is the real answer to "is it signed in", so the next status is asked afresh
+
+
+class DatabaseView(APIView):
+    """Where the history and the memory are kept. A new address is tried, prepared and used from the next start."""
+
+    def get(self, request):
+        return Response(database.where())
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        value = data.get("url") if isinstance(data.get("url"), str) else ""
+        try:
+            copied = database.move(value.strip(), data.get("copy") is not False) if value.strip() else (database.save_url("") or {})
+        except ValueError as err:
+            return _problem_response(problem("The database was not changed", [str(err)], "Check the address, then try again."))
+        return Response({**database.where(), "restartNeeded": True, "copied": copied})
 
 
 class AIModelsView(APIView):

@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/skills/from", views.SkillsFromView.as_view()),
     path("health", views.HealthView.as_view()),
     path("api/server", views.ServerView.as_view()),
+    path("api/database", views.DatabaseView.as_view()),
     path("api/ai/models", views.AIModelsView.as_view()),
     path("api/ai/local", views.AILocalView.as_view()),
     path("events", views.EventsView.as_view()),

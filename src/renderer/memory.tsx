@@ -21,7 +21,7 @@ interface MemoryInfo {
   memories: MemoryItem[];
   settings: { use: boolean; keepAll: boolean; search: { provider: string; model: string } | null };
   searchChoices: { id: string; label: string; local: boolean; model: string }[];
-  store: { kind: 'sqlite' | 'postgres'; label: string; place: string };
+  store: { kind: 'sqlite' | 'postgres'; label: string; place: string; problem: string };
 }
 
 export interface PastSession {
@@ -295,7 +295,7 @@ export function MemoryPage({ onBack }: { onBack: () => void }): JSX.Element {
         <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project"><Ico name="back" size={15} /></button>
         <h1>Memory</h1>
         <span className="sp" />
-        {info && <span className="mut small" title={info.store.place}>{info.store.kind === 'postgres' ? `Kept in Postgres: ${info.store.place}` : 'Kept on this computer'}</span>}
+        {info && <span className="mut small" title={info.store.place}>{info.store.kind === 'postgres' ? `Kept in Postgres: ${info.store.place}` : info.store.problem ? 'Postgres did not answer. Kept on this computer for now.' : 'Kept on this computer'}</span>}
       </header>
       <div className="pagebody">
         <p className="pagelead">

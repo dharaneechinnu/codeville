@@ -105,7 +105,7 @@ def waiting(project: str) -> int:
 
 
 def _clean(text: str) -> str:
-    text = _MARK.sub("", " ".join(str(text or "").split()))
+    text = _MARK.sub("", " ".join(str(text or "").replace("\0", "").split()))
     if not text:
         raise MemoryProblem(problem("Write what to remember", ["The text is empty"], "One sentence is enough, for example: Use pnpm, not npm."))
     if len(text) > TEXT_MAX:
