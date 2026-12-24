@@ -29,9 +29,9 @@ export function HudBar(): JSX.Element | null {
   const lastTest = [...cv.events].reverse().find((e): e is RunEnd => e.type === 'run.end' && e.kind === 'test');
   const changes = cv.git?.files.length ?? 0;
   return (
-    <div className="hud" role="group" aria-label="Town status">
+    <div className="hud" role="group" aria-label="Project status">
       <Res icon="files" value={a.totalFiles} tip={`${a.totalFiles} files`} tone="sky" />
-      <Res icon="flag" value={a.features.length} tip={`${a.features.length} districts (features)`} tone="gold" />
+      <Res icon="flag" value={a.features.length} tip={`${a.features.length} features`} tone="gold" />
       <Res
         icon="flask"
         value={lastTest ? (lastTest.failed ? `${lastTest.failed}✕` : `${lastTest.passed}✓`) : '–'}

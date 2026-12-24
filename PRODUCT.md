@@ -17,7 +17,7 @@ Situation: a Windows desktop, an agent running in a project folder, a stream of 
 Codeville is a desktop workspace that makes an agent's work visible. It draws the project as a 3D block town (district per feature, building per layer, block per file), streams every edit and tool call live, runs tests as a walk-through that stops at the failing step, and stages, commits and pushes from the same window. Success: the user always knows what changed, what broke and what to do next.
 
 ## Positioning
-Not an editor and not an agent: a visual layer beside the agent. The block town, the test "shopper" walk-through and plain-language failure messages are the distinctive mechanisms.
+One coding agent for whatever AI the user brings: any provider's key, a local model or an existing account. The team that checks and corrects its own work and the project's own skills are the core. The visualizers sit beside that as optional features, off until the admin switches them on. The block town, the test "shopper" walk-through and plain-language failure messages are the distinctive mechanisms.
 
 ## Capabilities
 Chat with Claude Code (streaming, Allow and continue, Try again), Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.

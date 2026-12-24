@@ -6,15 +6,19 @@
 [15-second social cut](promo/social.mp4) or the [narrated demo of the real app](promo/demo.mp4), or see the
 [launch site](https://dharaneechinnu.github.io/codeville/) (source in `site/`). [Download for Windows](https://github.com/dharaneechinnu/codeville/releases).
 
-A desktop workspace for vibe coding. It shows what your coding agent builds: a block town (one building per feature, one
-block per file), a walking shopper that runs your tests, and short messages that say what broke and what to do next.
+A desktop workspace for coding with AI. Bring an API key from any provider, a local model or an agent you already sign in
+to, and use it as one coding agent or as a whole team that checks and corrects its own work. No Codeville account is
+needed. Short messages say what broke and what to do next.
+
+The visualizers, a 3D block town (one building per feature, one block per file) and a walk-through of your tests, are
+**off by default**. The admin switches them on: see [Feature flags](#feature-flags-and-the-admin-portal).
 
 ## What is in the window
 
 | Widget | What it does |
 |---|---|
 | Chat | Type a prompt and send it to Claude Code or another AI engine. Your prompt shows at once, the answer is written as it arrives (headings, lists, tables, code blocks with Copy), and each turn lists what the agent did. Esc stops, ↑ brings back your last prompt, and a failed turn has Try again. When Claude Code is stopped because a command needs your OK, **Allow and continue** lets it run those exact commands for the next reply only. |
-| Visualizer | **Build**: the 3D town; click a block to see the file and open it. **Flow**: the kind of app this is and its user flow, step by step, with the files behind each step. **Test**: a shopper walks the test steps and stops at the one that fails. Rotate, zoom and reset in both. |
+| Visualizer (off by default) | **Build**: the 3D town; click a block to see the file and open it. **Flow**: the kind of app this is and its user flow, step by step, with the files behind each step. **Test**: a shopper walks the test steps and stops at the one that fails. Rotate, zoom and reset in both. |
 | Files | The project by feature or by folder, with git badges. |
 | Source control | Stage, commit, commit and push, push. Failures say what broke and the next step. |
 
@@ -38,6 +42,7 @@ Code in one click, or Codex, a free key, a paid key or a local model through the
 | `backend/` | Codeville Server: Django and Django REST Framework, SQLite, served by waitress. It runs on its own with a settings page, or the window starts it. |
 | `plugin/code-visualizer` | The Claude Code plugin. It forwards hook events to the backend. |
 | `scripts/prepare-python.mjs` | Builds the Python that ships inside the installer. |
+| `scripts/prepare-opencode.mjs` | Fetches OpenCode (MIT), which does the work when you use your own key. Its version and checksum are fixed. In a source checkout run `npm run prepare:opencode` once. |
 
 The backend holds everything that is not drawing: the event stream (`/stream`), the parsers for test, lint, type and
 build output, the project analyzer, the command runner, git actions, project templates and the agent tools.
@@ -283,7 +288,10 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `GET`/`POST /api/ai/settings`, `POST /api/ai/test`, `/api/ai/edit` | AI providers and keys (keys are write-only), a test call, and a proposed edit of one file. |
 | `POST /api/run`, `/api/stop` | Run or stop a command. |
 | `POST /api/git/changes`, `/stage`, `/commit`, `/push` | Source control. |
-| `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ...). Claude Code continues the project's conversation. |
+| `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ..., or `key:groq` and so on for your own key). Claude Code and keys continue the project's conversation. |
+| `GET /api/features` | Which features the admin has switched on. |
+| `GET`/`POST /api/admin/features` | The flags for the admin portal, and the switch. Needs the admin key in `x-cv-admin`; the normal token is refused. |
+| `POST /api/skills`, `/build`, `/write`, `/remove`, `/from` | The project's skills: list, make from facts, have an agent write them, remove one, look in or copy from a git repository. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
 | `GET /api/team`, `POST /api/team/settings` | The team's roles and this computer's settings for them. |
 | `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the design, a serious security finding), stop it. |
@@ -297,23 +305,27 @@ line if any, and what to do next.
 ## The team
 
 Turn on **Team** in the Chat and describe a feature or a fix. A **Lead** that is always on reads the request and the
-project, then picks the smallest team that can do it from six specialists: Architect, UI and UX designer, Developer,
-Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a new sign-in feature may use five.
+project, then picks the smallest team that can do it from eight specialists: Product manager, Architect, UI and UX
+designer, Developer, Code reviewer, Tester, Security reviewer and Deployment. A typo fix uses the Developer alone; a new sign-in feature may use five.
 
 1. The Lead shows its pick, with one line of reason per agent. Add or remove one, then press Start.
 2. When the Architect is called, its design waits for your approval before anyone changes a file (a setting on the
    Team page turns this off).
 3. The picked agents work one after another. Each one's last reply is a handoff note for the next, saved in
    `.codeville/team/<run>/` inside the project (kept out of git).
-4. If the Tester's tests fail, the Developer is sent back, at most twice. When the tests cannot run at all (a missing
+4. The team corrects itself. Before the first change and after every turn of the Developer, Codeville itself runs the
+   project's own type check, lint and tests. What the change broke goes straight back to the Developer; what was already
+   broken does not. The Code reviewer's findings and the Tester's failures send the Developer back too. There are two fix
+   rounds unless you set another number (0 to 5) on the Team page. What still fails at the end is said, and is not
+   committed. When the tests cannot run at all (a missing
    package, for example), nobody is sent back: the run ends as **Done, not tested** and says what to install. A high
    security finding waits for you.
 5. When Deployment was called, Codeville commits the files the team changed. You push.
 
 What Codeville enforces, whatever the agents are told (`backend/visualizer/team.py`):
 
-- Each agent is its own Claude Code run with its own tool list. The Lead, Architect, designer and Security reviewer
-  can only read. Nobody gets a shell.
+- Each agent is its own run with its own tool list. The Lead, Product manager, Architect, designer, Code reviewer and
+  Security reviewer can only read. Nobody gets a shell.
 - Before each agent works, Codeville takes a picture of the project, and afterwards puts back any file that agent may
   not change: the Tester only test files, Deployment only build and CI files and their docs, nobody `.env` files.
 - The Tester and Deployment can run only the project's own test and build commands, through the Codeville
@@ -326,7 +338,35 @@ What Codeville enforces, whatever the agents are told (`backend/visualizer/team.
 
 With Team on, the Architect also reads the project once to write the project map, so every agent starts from the same
 picture. It changes no code. The **Team** page (people icon in the top bar) lists the agents, what each may do, and
-lets you switch one off, give it a model, or add instructions of your own. The team runs on Claude Code for now.
+lets you switch one off, give it a model, or add instructions of your own. The team runs on Claude Code when it
+is installed, and otherwise on your key; the Team page lets you choose.
+
+## Project skills
+
+A skill is a short guide to one project that agents read when it fits the job. They are plain files,
+`.claude/skills/<name>/SKILL.md`, which Claude Code and the key agent both read, so commit them to share them. The
+**Skills** page (the bolt in the top bar) shows them. They come from four places (`backend/visualizer/skills.py`):
+
+- **From the project**: its commands, layout and tests, without any AI. The team does this on its first run in a project.
+- **Written by AI**: an agent that may only read studies the code and writes how things are done here.
+- **Learned by the team**: a check the team broke and then fixed becomes a lesson for the next run.
+- **From a repository**: copied from a git repository of skills. Read them before you use them: agents follow them.
+
+A skill you edit is never written over.
+
+## Feature flags and the admin portal
+
+Every flag is off until the admin switches it on, and a change reaches open windows at once.
+
+| Flag | What it shows |
+|---|---|
+| Code visualizer | The Build and Flow views |
+| Test visualizer | The Test view |
+
+Open `http://127.0.0.1:<port>/admin`. It asks for the admin key, which is separate from the app's token:
+`python serve.py admin` (in `backend/`) prints both, `--new` replaces the key, and it is kept in
+`~/.code-visualizer/admin.json`. The flags apply to everyone who uses that Codeville Server, not to other
+installations. A new flag is one entry in `backend/visualizer/features.py`.
 
 ## AI engines (your own account)
 
@@ -361,6 +401,19 @@ How it runs them (one table in `backend/visualizer/engines.py`; adding an engine
   allow-everything flag; a test checks every command line for one.
 - The town lights up live for Claude Code (through the plugin's hooks). For the other engines the Chat shows their
   output and the town catches up from the changed files.
+
+## The coding agent on your own key
+
+Save a key (or pick a local model) in the AI Hub and it appears in the Chat under **Your keys**. No other program or
+account is needed: Codeville ships [OpenCode](https://github.com/sst/opencode) and drives it
+(`backend/visualizer/keyagent.py`).
+
+- It reads and edits files in the project folder. It asks before it runs a command; **Allow and continue** covers that
+  exact command once. A command that chains others (`&&`, `|`, `;`) is not allowed this way.
+- It cannot write outside the project, or to `.env`, `.git` and OpenCode's own settings.
+- A project that brings its own OpenCode plugins is refused, because they would run as programs on your computer.
+- The key is handed over in a private file that is deleted as soon as the agent has read it.
+- Answers arrive step by step, not word by word.
 
 ## AI edits (your own key)
 

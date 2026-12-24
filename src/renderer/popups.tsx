@@ -3,6 +3,7 @@ import { api, bridge } from './api.js';
 import { ALL, PRESETS, TITLES, type Layout } from './layout.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
+import { openSkills } from './skills.js';
 import { useCv } from './state.js';
 import { AIBar, AIModels, AIReview } from './aiedit.js';
 import { EnginesSummary } from './engines.js';
@@ -215,7 +216,7 @@ function EditorBody(): JSX.Element {
   const lines = body ? body.text.split(/\r?\n/) : [];
   return (
     <>
-      {!editorFile && <p className="mut pad">Pick a file in Files, Source control or the town to see it here.</p>}
+      {!editorFile && <p className="mut pad">Pick a file in Files or Source control to see it here.</p>}
       {err && (
         <div className="cc err pad">
           <b>Could not open that file</b>
@@ -459,7 +460,7 @@ export function ConnectAgent(): JSX.Element {
   );
 }
 
-/** What can connect to the app. Claude Code works today; the others are listed so people can see what is coming. */
+/** What can connect to the app: agents, git, AI engines and models, and the project's skills. */
 export function ExtensionsPopup({ onClose }: { onClose: () => void }): JSX.Element {
   const { git, root } = useCv();
   const link = useAgentLink();
@@ -504,32 +505,40 @@ export function ExtensionsPopup({ onClose }: { onClose: () => void }): JSX.Eleme
           <AIModels />
         </section>
 
-        {['Codex', 'Cursor', 'Gemini CLI'].map((n) => (
-          <section key={n} className="extcard soon">
-            <div className="exth">
-              <b>{n}</b>
-              <span className="chip">Coming later</span>
-            </div>
-          </section>
-        ))}
+        <section className="extcard" id="ext-skills">
+          <div className="exth">
+            <b>Skills</b>
+            <span className="chip">For this project</span>
+          </div>
+          <p className="mut small">Guides the agents read before they work here. Codeville builds the first ones from your project, and you can copy more from a git repository.</p>
+          <button className="big" disabled={!root} onClick={() => { onClose(); openSkills(); }}>Open skills</button>
+        </section>
+
+        <section className="extcard soon">
+          <div className="exth">
+            <b>VS Code extensions</b>
+            <span className="chip">Not supported yet</span>
+          </div>
+          <p className="mut small">They need VS Code's own extension host, which Codeville does not have.</p>
+        </section>
       </div>
     </Popup>
   );
 }
 
-export function CustomizePanel({ layout, setLayout, onClose }: { layout: Layout; setLayout: (fn: (l: Layout) => Layout) => void; onClose: () => void }): JSX.Element {
+export function CustomizePanel({ presets, withViz, layout, setLayout, onClose }: { presets: typeof PRESETS; withViz: boolean; layout: Layout; setLayout: (fn: (l: Layout) => Layout) => void; onClose: () => void }): JSX.Element {
   return (
     <div className="cust" role="dialog" aria-label="Customize">
       <div className="fl">Layout</div>
       <div className="row2">
-        {Object.entries(PRESETS).map(([k, p]) => (
+        {Object.entries(presets).map(([k, p]) => (
           <button key={k} className="btn sm" onClick={() => setLayout(() => structuredClone(p.layout))}>
             {p.name}
           </button>
         ))}
       </div>
       <div className="fl">Widgets</div>
-      {ALL.map((id) => (
+      {ALL.filter((id) => withViz || id !== 'viz').map((id) => (
         <label key={id}>
           <input type="checkbox" checked={layout.vis[id]} onChange={(e) => setLayout((l) => ({ ...l, vis: { ...l.vis, [id]: e.target.checked } }))} />
           {TITLES[id]}

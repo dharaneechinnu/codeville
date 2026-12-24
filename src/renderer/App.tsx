@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, bridge } from './api.js';
-import { Workspace, loadLayout, saveLayout, PRESETS, type Layout, type WId } from './layout.js';
+import { Workspace, loadLayout, saveLayout, CODE_PRESETS, PRESETS, type Layout, type WId } from './layout.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
 import { ConnectAgent, CustomizePanel, EditorPopup, ExtensionsPopup, NewProjectPopup, TerminalPopup } from './popups.js';
 import { AIHub, openHub, type HubTab } from './aihub.js';
+import { useEngines } from './engines.js';
 import { HudBar, Toasts } from './hud.js';
 import { MiniTown } from './minitown.js';
 import { TeamPage, teamModels } from './team.js';
+import { SkillsPage } from './skills.js';
 import { CvProvider, useCv } from './state.js';
 import { AnalysisProgress, VizWidget } from './viz.js';
 import { ChatWidget, FilesWidget, GitWidget } from './widgets.js';
@@ -22,7 +24,11 @@ export default function App(): JSX.Element {
 
 function Shell(): JSX.Element {
   const cv = useCv();
-  const [layout, setLayoutState] = useState<Layout>(loadLayout);
+  // The visualizer is a feature the admin switches on. Without it the window is a plain coding workspace.
+  const withViz = cv.features.visualizer || cv.features.testVisualizer;
+  const presets = withViz ? PRESETS : CODE_PRESETS;
+  const [layouts, setLayouts] = useState(() => ({ viz: loadLayout(true), code: loadLayout(false) }));
+  const layout = withViz ? layouts.viz : layouts.code;
   const [adjust, setAdjust] = useState(false);
   const [custom, setCustom] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -31,36 +37,47 @@ function Shell(): JSX.Element {
   // The AI Hub and the Team page cover the whole window, on top of the project or the welcome screen.
   const [hub, setHub] = useState<HubTab | null>(null);
   const [team, setTeam] = useState(false);
+  const [skills, setSkills] = useState(false);
   useEffect(() => {
     const open = (tab: HubTab) => (): void => {
       setTeam(false);
+      setSkills(false);
       setHub(tab);
     };
     const openAccounts = open('accounts');
     const onHub = (e: Event): void => open(((e as CustomEvent).detail as HubTab) ?? 'accounts')();
     const openT = (): void => {
       setHub(null);
+      setSkills(false);
       setTeam(true);
+    };
+    const openS = (): void => {
+      setHub(null);
+      setTeam(false);
+      setSkills(true);
     };
     window.addEventListener('cv:open-engines', openAccounts);
     window.addEventListener('cv:open-ai-setup', openAccounts);
     window.addEventListener('cv:open-hub', onHub);
     window.addEventListener('cv:open-team', openT);
+    window.addEventListener('cv:open-skills', openS);
     return () => {
       window.removeEventListener('cv:open-engines', openAccounts);
       window.removeEventListener('cv:open-ai-setup', openAccounts);
       window.removeEventListener('cv:open-hub', onHub);
       window.removeEventListener('cv:open-team', openT);
+      window.removeEventListener('cv:open-skills', openS);
     };
   }, []);
 
   const setLayout = useCallback((fn: (l: Layout) => Layout) => {
-    setLayoutState((l) => {
-      const next = fn(l);
-      saveLayout(next);
-      return next;
+    setLayouts((all) => {
+      const mode = withViz ? 'viz' : 'code';
+      const next = fn(all[mode]);
+      saveLayout(next, withViz);
+      return { ...all, [mode]: next };
     });
-  }, []);
+  }, [withViz]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -74,6 +91,7 @@ function Shell(): JSX.Element {
         setAdjust(false);
         setHub(null);
         setTeam(false);
+        setSkills(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -88,6 +106,7 @@ function Shell(): JSX.Element {
       {teamModels}
       {hub ? <AIHub tab={hub} setTab={setHub} onBack={() => setHub(null)} /> : null}
       {team ? <TeamPage onBack={() => setTeam(false)} /> : null}
+      {skills && cv.root ? <SkillsPage onBack={() => setSkills(false)} /> : null}
     </>
   );
   if (!cv.analysis) return <>{<Welcome />}{enginesPage}<Toasts /></>;
@@ -153,8 +172,11 @@ function Shell(): JSX.Element {
           <button className="btn ib" aria-pressed={cv.editorOpen} onClick={() => cv.setEditorOpen(!cv.editorOpen)} title="Editor" aria-label="Editor">
             <Ico name="editor" />
           </button>
-          <button className="btn ib" aria-pressed={team} onClick={() => { setHub(null); setTeam(!team); }} title="Team" aria-label="Team">
+          <button className="btn ib" aria-pressed={team} onClick={() => { setHub(null); setSkills(false); setTeam(!team); }} title="Team" aria-label="Team">
             <Ico name="team" />
+          </button>
+          <button className="btn ib" aria-pressed={skills} onClick={() => { setHub(null); setTeam(false); setSkills(!skills); }} title="Skills: how to work in this project" aria-label="Skills">
+            <Ico name="bolt" />
           </button>
           <button className="btn ib" aria-pressed={ext} onClick={() => setExt(!ext)} title="Extensions" aria-label="Extensions">
             <Ico name="extensions" />
@@ -166,11 +188,11 @@ function Shell(): JSX.Element {
             <Ico name="sliders" />
           </button>
         </div>
-        <button className="big ib hubbtn" aria-pressed={!!hub} onClick={() => { setTeam(false); setHub(hub ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
+        <button className="big ib hubbtn" aria-pressed={!!hub} onClick={() => { setTeam(false); setSkills(false); setHub(hub ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
           <Ico name="sparkle" size={16} />
           <span>AI</span>
         </button>
-        {custom && <CustomizePanel layout={layout} setLayout={setLayout} onClose={() => setCustom(false)} />}
+        {custom && <CustomizePanel presets={presets} withViz={withViz} layout={layout} setLayout={setLayout} onClose={() => setCustom(false)} />}
       </header>
 
       {enginesPage}
@@ -184,7 +206,7 @@ function Shell(): JSX.Element {
           <b>Adjust layout</b>
           <span>Drag a widget to move it. Drag the bright bars to resize. Double-click a bar to reset it.</span>
           <span className="sp" />
-          {Object.entries(PRESETS).map(([k, p]) => (
+          {Object.entries(presets).map(([k, p]) => (
             <button key={k} className="btn sm" onClick={() => setLayout(() => structuredClone(p.layout))}>
               {p.name}
             </button>
@@ -195,7 +217,7 @@ function Shell(): JSX.Element {
         </div>
       )}
 
-      <Workspace layout={layout} setLayout={setLayout} adjust={adjust} render={render} />
+      <Workspace layout={layout} setLayout={setLayout} adjust={adjust} withViz={withViz} render={render} />
       <TerminalPopup />
       <EditorPopup />
       {ext && <ExtensionsPopup onClose={() => setExt(false)} />}
@@ -236,17 +258,19 @@ function Welcome(): JSX.Element {
 
 
   const step1 = cv.connected && !gitMissing;
-  const step2 = link.state !== 'none';
+  const { keys } = useEngines();
+  const withViz = cv.features.visualizer || cv.features.testVisualizer;
+  const step2 = link.state !== 'none' || keys.length > 0;
   return (
     <div className="welcome">
       <div className="wstart">
         <header className="whead">
-          <MiniTown />
+          {withViz && <MiniTown />}
           <div className="brand xl">
             <i aria-hidden="true" />
             <span>Codeville</span>
           </div>
-          <h1>See what your coding agent builds</h1>
+          <h1>{withViz ? 'See what your coding agent builds' : 'Your AI, your keys, one coding agent'}</h1>
         </header>
 
         <div className="wsteps">
@@ -283,7 +307,8 @@ function Welcome(): JSX.Element {
               <h2>Connect AI <span className="opt">optional</span></h2>
               <span className={`stepno ${step2 ? 'done' : ''}`}>{step2 ? <Ico name="check" size={14} /> : '2'}</span>
             </div>
-            <ConnectAgent />
+            {keys.length > 0 && <p className="cs">Ready: {keys.map((k) => k.label).join(', ')}. The Chat can use it now.</p>}
+            {link.claudeFound ? <ConnectAgent /> : keys.length === 0 && <p className="cs">Paste a key, or use an agent you already have.</p>}
             <div className="wais" role="group" aria-label="Other ways to add an AI">
               <button className="aichip" onClick={() => openHub('accounts')} title="Codex, Gemini, Copilot and other agents"><Ico name="bot" size={15} />Codex &amp; more</button>
               <button className="aichip" onClick={() => openHub('free')} title="Groq, Gemini, OpenRouter"><Ico name="gift" size={15} />Free key</button>
@@ -306,7 +331,7 @@ function Welcome(): JSX.Element {
             )}
             {b.pickFolder ? (
               <button className="big wgo" disabled={cv.busy} onClick={() => void cv.chooseFolder()}>
-                <Ico name="folder" size={16} /> {cv.busy ? 'Building the town…' : 'Open a folder'}
+                <Ico name="folder" size={16} /> {cv.busy ? 'Reading the project…' : 'Open a folder'}
               </button>
             ) : (
               <form
@@ -318,7 +343,7 @@ function Welcome(): JSX.Element {
               >
                 <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="C:\path\to\project" aria-label="Project folder" />
                 <button className="big" type="submit" disabled={cv.busy}>
-                  {cv.busy ? 'Building…' : 'Open'}
+                  {cv.busy ? 'Reading…' : 'Open'}
                 </button>
               </form>
             )}

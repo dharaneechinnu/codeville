@@ -938,3 +938,19 @@ input[type='text']:focus-visible, input[type='password']:focus-visible, .aiprovb
   .tbar { gap: 3px; padding-left: 6px; }
   .btn.proj { max-width: 150px; }
 }
+
+/* Skills page, and the team's own checks */
+.skmake { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
+.skmake section { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.skmake p { margin: 0; flex: 1; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.skmake .pathform { width: 100%; }
+.skoffer { margin-bottom: 10px; }
+.skoffer .trchoice b { color: var(--text); }
+.skbody { max-height: 320px; overflow: auto; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.teamset { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 16px; }
+.teamset label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.trchecks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.trchecks b { font: 700 11px var(--mono); margin-right: 6px; }
+.trchecks .pass b { color: var(--go); } .trchecks .fail b { color: #FF8A96; } .trchecks .blocked b { color: var(--warn); }
+.trchecks span { overflow-wrap: anywhere; }
+.teamset select { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }

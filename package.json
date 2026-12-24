@@ -15,9 +15,10 @@
     "build:ui": "npm run prepare:gestures && vite build",
     "build": "npm run build:main && npm run build:ui",
     "start": "npm run build && electron .",
-    "dist": "npm run build && npm run prepare:python && electron-builder --win --publish never",
+    "dist": "npm run build && npm run prepare:python && npm run prepare:opencode -- --win && electron-builder --win --publish never",
     "prepare:python": "node scripts/prepare-python.mjs",
-    "dist:dir": "npm run build && npm run prepare:python && electron-builder --win --dir",
+    "prepare:opencode": "node scripts/prepare-opencode.mjs",
+    "dist:dir": "npm run build && npm run prepare:python && npm run prepare:opencode -- --win && electron-builder --win --dir",
     "prepare:gestures": "node scripts/prepare-gestures.mjs",
     "test:gestures": "node scripts/test-gestures.mjs",
     "server": "cd backend && python serve.py"
@@ -70,6 +71,10 @@
       {
         "from": "build/python",
         "to": "backend/python"
+      },
+      {
+        "from": "build/opencode",
+        "to": "backend/opencode"
       },
       {
         "from": "plugin",

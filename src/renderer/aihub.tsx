@@ -53,7 +53,7 @@ export function AIHub({ onBack, tab, setTab }: { onBack: () => void; tab: HubTab
   return (
     <div className="page hub" role="dialog" aria-modal="true" aria-label="AI Hub">
       <header className="pagehead">
-        <button className="btn ib" onClick={onBack} title="Back to the town (Esc)" aria-label="Back to the town">
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project">
           <Ico name="back" size={15} />
         </button>
         <h1>AI Hub</h1>
@@ -102,7 +102,7 @@ function Providers({ tiers, lead }: { tiers: AIProvider['tier'][]; lead: string 
   const list = settings.providers.filter((p) => tiers.includes(p.tier) && !p.cli);
   return (
     <>
-      <p className="hublead">{lead} Keys stay on the server and are never shown again.</p>
+      <p className="hublead">{lead} A saved key runs the Chat, the team and editor prompts. Keys stay on the server and are never shown again.</p>
       <div className="enggrid">
         {list.map((p) => (
           <ProviderRow key={p.id} p={p} active={p.id === settings.active} open={!shut.includes(p.id)} onToggle={() => setShut((l) => (l.includes(p.id) ? l.filter((x) => x !== p.id) : [...l, p.id]))} save={save} />

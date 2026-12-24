@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Analysis } from '../shared/types.js';
+import type { Analysis, Features } from '../shared/types.js';
 import type { CvEvent, Problem } from '../shared/events.js';
 import { api, bridge, useEventStream, type LivePart, type OutputLine } from './api.js';
 import type { Town } from './town.js';
@@ -36,6 +36,8 @@ interface Ctx {
   events: CvEvent[];
   output: OutputLine[];
   connected: boolean;
+  /** What the admin has switched on. Everything is off until the server says otherwise. */
+  features: Features;
   busy: boolean;
   error: string;
   git: GitChanges | null;
@@ -132,6 +134,16 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const clearPending = useCallback(() => setPending(null), []);
 
   const { events, output, live, connected } = useEventStream(useCallback((e: CvEvent) => townRef.current?.handleEvent(e), []));
+
+  const [features, setFeatures] = useState<Features>({ visualizer: false, testVisualizer: false });
+  useEffect(() => {
+    // Asked again after a reconnect: a change made while the window was cut off would be missed otherwise.
+    if (connected) void api<{ features: Features }>('/api/features').then((r) => setFeatures(r.features)).catch(() => undefined);
+  }, [connected]);
+  const lastFeatures = useMemo(() => [...events].reverse().find((e) => e.type === 'features')?.id ?? '', [events]);
+  useEffect(() => {
+    if (lastFeatures) void api<{ features: Features }>('/api/features').then((r) => setFeatures(r.features)).catch(() => undefined);
+  }, [lastFeatures]);
 
   const openProject = useCallback(async (path: string) => {
     setError('');
@@ -319,7 +331,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   }, []);
 
   const value: Ctx = {
-    root, analysis, events, output, connected, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
+    root, analysis, events, output, connected, features, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
     terminalOpen, editorOpen, setTerminalOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
     sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping,
   };

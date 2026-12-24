@@ -135,7 +135,7 @@ export interface TeamStage {
   file: string;
   changed: string[];
   putBack: string[];
-  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[] };
+  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[]; checks?: string[] };
   outputId: string;
   added: string;
 }
@@ -159,4 +159,19 @@ export interface TeamRun {
   started: number;
   /** The tests could not be run at all, so the work is done but not checked. */
   untested?: boolean;
+  /** Who did the work: Claude Code, or the provider of the person's own key. */
+  engine?: string;
+  /** Codeville is running the project's own checks right now. */
+  checking?: boolean;
+  checks?: { kind: string; command: string; cwd: string; when: string; status: 'pass' | 'fail' | 'blocked'; what: string }[];
+  /** Checks the change broke and the team could not fix. */
+  unfixed?: string[];
+  /** Lessons this run added to the project's skills. */
+  learned?: string[];
+}
+
+/** Which parts of the app the admin has switched on. */
+export interface Features {
+  visualizer: boolean;
+  testVisualizer: boolean;
 }

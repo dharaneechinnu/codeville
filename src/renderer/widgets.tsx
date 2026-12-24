@@ -3,6 +3,7 @@ import type { CvEvent } from '../shared/events.js';
 import { useCv, type Note } from './state.js';
 import { Ico } from './icons.js';
 import { useAgentLink } from './agentlink.js';
+import { openHub } from './aihub.js';
 import { openEngines, useEngines } from './engines.js';
 import { TeamRunCard, TeamToggle, useTeam } from './team.js';
 import { api } from './api.js';
@@ -100,10 +101,17 @@ export function ChatWidget(): JSX.Element {
   const [model, setModel] = useState('');
   const [menu, setMenu] = useState(false);
   // Which AI engine the Chat sends to. Claude Code has named models; the others use their own default.
-  const { engines } = useEngines();
-  const [engine, setEngine] = useState(() => localStorage.getItem('cv.chat.engine') ?? 'claude');
+  // A provider the person has a key for is `key:<provider>`: the same agent work, billed to that key.
+  const { engines, keys, keyAgent } = useEngines();
+  const [chosen, setEngine] = useState(() => localStorage.getItem('cv.chat.engine') ?? '');
+  const claudeHere = engines?.some((e) => e.id === 'claude' && e.found) ?? true;
+  // A key that was removed cannot be used any more, so the choice falls back like a first start: Claude Code, else a key.
+  const usable = chosen && (!chosen.startsWith('key:') || !engines || keys.some((k) => k.id === chosen));
+  const engine = usable ? chosen : claudeHere || !keys.length ? 'claude' : keys[0]!.id;
+  const byKey = engine.startsWith('key:');
+  const talks = engine === 'claude' || byKey; // has sessions, can ask for permission, and says how full its memory is
   const [engMenu, setEngMenu] = useState(false);
-  // Team mode: the prompt goes to the Lead, who picks the specialists it needs. The team runs on Claude Code.
+  // Team mode: the prompt goes to the Lead, who picks the specialists it needs.
   const [teamOn, setTeamOn] = useState(() => localStorage.getItem('cv.chat.team') === '1');
   const setTeam = (v: boolean): void => {
     setTeamOn(v);
@@ -113,10 +121,10 @@ export function ChatWidget(): JSX.Element {
       // Remembering the switch is a convenience only.
     }
   };
-  const { run: teamRun } = useTeam();
+  const { run: teamRun, info: teamInfo } = useTeam();
   const myTeamRun = teamRun && root && teamRun.root.replace(/[\\/]+$/, '').toLowerCase() === root.replace(/[\\/]+$/, '').toLowerCase() ? teamRun : null;
   const teamBusy = !!myTeamRun && !['done', 'stopped', 'failed'].includes(myTeamRun.state);
-  const engineLabel = engines?.find((e) => e.id === engine)?.label ?? (engine === 'claude' ? 'Claude Code' : engine);
+  const engineLabel = keys.find((k) => k.id === engine)?.label ?? engines?.find((e) => e.id === engine)?.label ?? (engine === 'claude' ? 'Claude Code' : engine);
   const pickEngine = (id: string): void => {
     setEngine(id);
     setEngMenu(false);
@@ -142,6 +150,8 @@ export function ChatWidget(): JSX.Element {
     }
     void askMap();
   }, [teamOn, root, analysis, mapping, agentRunning, link.claudeFound, link.signedIn, askMap]);
+  // Who answered in each conversation, so an old one keeps its name when the engine changes.
+  const agents = useMemo(() => new Map(events.flatMap((e) => (e.type === 'session.start' && e.sessionId ? [[e.sessionId, e.agent] as const] : []))), [events]);
   const sessions = useMemo(() => sessionsOf(events, root), [events, root]);
   // After "New session", follow the first session that starts afterwards.
   useEffect(() => {
@@ -293,13 +303,16 @@ export function ChatWidget(): JSX.Element {
       <div className="msgs" ref={scroller} onScroll={onScroll} role="log" aria-label="Conversation">
         {!root && <p className="mut">Open a project to start.</p>}
         {root && shown.length === 0 && (
-          <p className="mut">{teamOn ? 'Describe a feature or a fix. The Lead picks the specialists it needs and shows you its pick before anyone starts.' : engine === 'claude' ? 'Tell Claude Code what to build. It runs on this computer with your own sign-in, remembers this conversation, and everything it does shows up here and in the town.' : `Tell ${engineLabel} what to build. It runs on this computer with your own sign-in, and what it prints shows up here.`}</p>
+          <p className="mut">{teamOn ? 'Describe a feature or a fix. The Lead picks the specialists it needs and shows you its pick before anyone starts.' : engine === 'claude' ? 'Tell Claude Code what to build. It runs on this computer with your own sign-in, remembers this conversation, and everything it does shows up here.' : byKey ? `Tell ${engineLabel} what to build. It works in this folder with your own key, remembers this conversation, and asks before it runs a command.` : `Tell ${engineLabel} what to build. It runs on this computer with your own sign-in, and what it prints shows up here.`}</p>
         )}
         {root && engine === 'claude' && !link.claudeFound && (
-          <div className="cc err"><b>Claude Code is not installed</b><div><i>Next</i>Install Claude Code, check that `claude` runs in a terminal, then restart Codeville.</div></div>
+          <div className="cc err"><b>No AI is connected yet</b><div><i>Next</i>Paste an API key in the AI Hub, or install Claude Code and restart Codeville.</div><div className="mbtn"><button onClick={() => openHub('free')}>Open the AI Hub</button></div></div>
         )}
         {root && engine === 'claude' && link.claudeFound && !link.signedIn && (
           <div className="cc err"><b>Claude Code is not signed in</b><div><i>Next</i>Open a terminal, run `claude` and sign in. This message goes away by itself.</div></div>
+        )}
+        {root && byKey && !keyAgent && (
+          <div className="cc err"><b>The key agent is missing</b><div><i>Next</i>Reinstall Codeville. In a source checkout run `npm run prepare:opencode`.</div></div>
         )}
         {shown.map((it, i) =>
           it.kind === 'note' ? (
@@ -312,11 +325,11 @@ export function ChatWidget(): JSX.Element {
               key={it.turn.id}
               turn={it.turn}
               root={root}
-              who={it.turn === liveTurn ? engineLabel : 'Claude Code'}
+              who={it.turn === liveTurn ? engineLabel : ((shownId && agents.get(shownId)) || 'Claude Code')}
               live={it.turn === liveTurn ? { parts: agentParts, since: (pending?.at ?? agentSince) + 500, running: agentRunning } : undefined}
               onOpen={openEditor}
               onRetry={i === shown.length - 1 && !agentRunning && it.turn.prompt ? () => void send(it.turn.prompt!) : undefined}
-              onAllow={i === shown.length - 1 && !agentRunning && engine === 'claude' && picked !== 'new' ? () => void send('I allow it. Run what you were stopped from running, then finish.', true) : undefined}
+              onAllow={i === shown.length - 1 && !agentRunning && talks && picked !== 'new' ? () => void send('I allow it. Run what you were stopped from running, then finish.', true) : undefined}
             />
           ),
         )}
@@ -335,7 +348,7 @@ export function ChatWidget(): JSX.Element {
             <b>Run {teamOn ? 'the team' : engineLabel} in this folder?</b>
             <div>
               <i>Note</i>
-              {teamOn ? `The team runs Claude Code and can edit files in ${root}. Codeville limits what each agent may change.` : `It can read and edit files in ${root}. Your ${engineLabel} settings and sign-in apply.`}
+              {teamOn ? `The team runs on ${teamInfo?.engineLabel ?? 'Claude Code'} and can edit files in ${root}. Codeville limits what each agent may change.` : byKey ? `It can read and edit files in ${root}. It asks before it runs a command. What it reads is sent to ${engineLabel}, and the use is billed to your key.` : `It can read and edit files in ${root}. Your ${engineLabel} settings and sign-in apply.`}
             </div>
             <div className="mbtn">
               <button
@@ -386,7 +399,14 @@ export function ChatWidget(): JSX.Element {
               </button>
               {engMenu && (
                 <div className="menu" role="menu">
-                  <div className="mh">AI engine</div>
+                  {keys.length > 0 && <div className="mh">Your keys</div>}
+                  {keys.map((k) => (
+                    <button key={k.id} role="menuitem" onClick={() => pickEngine(k.id)}>
+                      <span>{k.label} · {k.model}</span>
+                      {k.id === engine && <i>on</i>}
+                    </button>
+                  ))}
+                  <div className="mh">Your accounts</div>
                   {(engines ?? []).map((e) => (
                     <button key={e.id} role="menuitem" disabled={!e.found} title={e.found ? undefined : 'Not installed. Set it up in Extensions.'} onClick={() => pickEngine(e.id)}>
                       <span>{e.label}{e.found ? '' : ' (not installed)'}</span>
@@ -395,6 +415,9 @@ export function ChatWidget(): JSX.Element {
                   ))}
                   <button role="menuitem" onClick={() => { setEngMenu(false); openEngines(); }}>
                     <span>Set up engines…</span>
+                  </button>
+                  <button role="menuitem" onClick={() => { setEngMenu(false); openHub('free'); }}>
+                    <span>Add a key…</span>
                   </button>
                 </div>
               )}
@@ -423,7 +446,7 @@ export function ChatWidget(): JSX.Element {
               )}
             </div>}
             <span className="sp" />
-            {!teamOn && engine === 'claude' && <UsageRing events={picked === 'new' ? [] : mine.filter((e) => e.sessionId === shownId)} who="Claude Code" />}
+            {!teamOn && talks && <UsageRing events={picked === 'new' ? [] : mine.filter((e) => e.sessionId === shownId)} who={engineLabel} />}
             {agentRunning ? (
               <button className="send stop" onClick={() => void stopAgent()} title="Stop (Esc)" aria-label="Stop">
                 <Ico name="stop" />

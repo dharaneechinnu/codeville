@@ -8,6 +8,12 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 - [x] **Remote access over https** — other computers connect with the server's self-signed certificate and its
       fingerprint; plain http from the network is refused.
 - [x] **Tests on every push** — `.github/workflows/test.yml` (backend on Ubuntu and Windows, type check, gestures).
+- [x] **The coding agent on any key** — Chat and Team run on a pasted key or a local model through the bundled OpenCode.
+- [x] **A team that corrects itself, project skills, feature flags with an admin portal.**
+- [ ] **Try it with real keys, on Windows** — so far it ran on Linux against a stand-in provider only.
+- [ ] **Encrypt saved keys** — `ai.json` is readable only by the user, but it is plain text.
+- [ ] **A licence** — the repository has none. OpenCode's MIT licence text ships next to it.
+- [ ] **Launch site** — it shows the town, which is now off by default.
 - [ ] **Code signing** — sign `Codeville-Setup.exe` so SmartScreen stops warning. Needs a code-signing certificate and
       a decision on where its secret lives (GitHub Actions secret).
 - [ ] **First release** — `git tag v0.2.0 && git push origin v0.2.0` runs `release.yml` and publishes the installer.
@@ -16,6 +22,10 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 
 ## Next
 
+- [ ] **MCP servers of your own** — add, list and switch off tool servers per project.
+- [ ] **Background agents** — several at once, each in its own git worktree, with a review before merging.
+- [ ] **VS Code extensions** — needs VS Code's extension host: either a fork of Code - OSS with Open VSX, or a Codeville
+      extension that runs inside VS Code and Cursor. To be decided.
 - [ ] **Auto-update** — electron-updater against GitHub Releases (needs signing first).
 - [ ] **Per-feature test routes** — draw each feature's test steps as the shopper's route (login, cart, payment, admin).
 - [ ] **Cross-platform test script** — `npm test` uses a Windows-only path; add one that works on macOS and Linux too.

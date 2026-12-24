@@ -21,6 +21,14 @@ export interface Engine {
   models: string[];
 }
 
+/** A provider the person has a key for (or a local model in use): the coding agent runs on it, with no account needed. */
+export interface KeyEngine {
+  id: string;
+  label: string;
+  model: string;
+  active: boolean;
+}
+
 interface Problem {
   what: string;
   next: string;
@@ -32,11 +40,15 @@ const problemOf = (e: unknown): Problem => {
 };
 
 /** The engines on this computer. Asked again when the window gets focus back, because signing in happens in a terminal. */
-export function useEngines(): { engines: Engine[] | null; reload: (refresh?: boolean) => Promise<void> } {
+export function useEngines(): { engines: Engine[] | null; keys: KeyEngine[]; keyAgent: boolean; reload: (refresh?: boolean) => Promise<void> } {
   const [engines, setEngines] = useState<Engine[] | null>(null);
+  const [keys, setKeys] = useState<KeyEngine[]>([]);
+  const [keyAgent, setKeyAgent] = useState(true);
   const reload = useCallback(async (refresh = false) => {
-    const r = await api<{ engines: Engine[] }>(`/api/engines${refresh ? '?refresh=1' : ''}`);
+    const r = await api<{ engines: Engine[]; keys?: KeyEngine[]; keyAgent?: boolean }>(`/api/engines${refresh ? '?refresh=1' : ''}`);
     setEngines(r.engines);
+    setKeys(r.keys ?? []);
+    setKeyAgent(r.keyAgent ?? false);
   }, []);
   useEffect(() => {
     void reload().catch(() => undefined);
@@ -44,12 +56,14 @@ export function useEngines(): { engines: Engine[] | null; reload: (refresh?: boo
     const on = (): void => void reload().catch(() => undefined);
     window.addEventListener('focus', on);
     window.addEventListener('cv:engines', on);
+    window.addEventListener('cv:ai-settings', on);
     return () => {
       window.removeEventListener('focus', on);
       window.removeEventListener('cv:engines', on);
+      window.removeEventListener('cv:ai-settings', on);
     };
   }, [reload]);
-  return { engines, reload };
+  return { engines, keys, keyAgent, reload };
 }
 
 /** Opens the AI engines page (App listens for this). */

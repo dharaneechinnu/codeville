@@ -17,6 +17,7 @@ export const TITLES: Record<WId, string> = { chat: 'Chat', viz: 'Visualizer', fi
 export const ALL: WId[] = ['chat', 'viz', 'files', 'git'];
 const FLEX: Record<WId, number> = { chat: 1, viz: 4, files: 1.3, git: 1 };
 const KEY = 'cv.app.layout1';
+const CODE_KEY = 'cv.app.layout.code';
 
 const all = (v: boolean): Record<WId, boolean> => ({ chat: v, viz: v, files: v, git: v });
 
@@ -35,19 +36,36 @@ export const PRESETS: Record<string, { name: string; layout: Layout }> = {
   },
 };
 
-export function loadLayout(): Layout {
+/** The layouts without the visualizer: the project on the left, the agent in the middle, the changes on the right. */
+export const CODE_PRESETS: typeof PRESETS = {
+  code: {
+    name: 'Code',
+    layout: { order: ['files', 'chat', 'git', 'viz'], col: { files: 'L', chat: 'C', git: 'R', viz: 'R' }, vis: all(true), h: {}, wl: 280, wr: 340 },
+  },
+  review: {
+    name: 'Review',
+    layout: { order: ['chat', 'git', 'files', 'viz'], col: { chat: 'L', git: 'C', files: 'R', viz: 'R' }, vis: all(true), h: {}, wl: 420, wr: 300 },
+  },
+  focus: {
+    name: 'Chat only',
+    layout: { order: ['chat', 'files', 'git', 'viz'], col: { chat: 'C', files: 'L', git: 'R', viz: 'R' }, vis: { ...all(false), chat: true }, h: {}, wl: 280, wr: 340 },
+  },
+};
+
+/** The two modes keep their own layout, so switching the visualizer on and off loses neither. */
+export function loadLayout(withViz: boolean): Layout {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Layout | null;
+    const raw = JSON.parse(localStorage.getItem(withViz ? KEY : CODE_KEY) ?? 'null') as Layout | null;
     if (raw && ALL.every((id) => raw.order?.includes(id) && raw.col?.[id] && typeof raw.vis?.[id] === 'boolean')) return raw;
   } catch {
     // Use the default below.
   }
-  return structuredClone(PRESETS.vibe!.layout);
+  return structuredClone(withViz ? PRESETS.vibe!.layout : CODE_PRESETS.code!.layout);
 }
 
-export function saveLayout(l: Layout): void {
+export function saveLayout(l: Layout, withViz: boolean): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(l));
+    localStorage.setItem(withViz ? KEY : CODE_KEY, JSON.stringify(l));
   } catch {
     // Not saving is fine.
   }
@@ -70,12 +88,14 @@ interface Props {
   layout: Layout;
   setLayout: (fn: (l: Layout) => Layout) => void;
   adjust: boolean;
+  /** The visualizer is switched on by the admin. When it is off its widget is not there at all. */
+  withViz: boolean;
   render: (id: WId) => ReactNode;
   headerExtra?: (id: WId) => ReactNode;
 }
 
 /** Three columns of widgets. Drag a header to move a widget, drag the bars to resize, use the corner grip for height. */
-export function Workspace({ layout, setLayout, adjust, render, headerExtra }: Props): JSX.Element {
+export function Workspace({ layout, setLayout, adjust, withViz, render, headerExtra }: Props): JSX.Element {
   const [dragId, setDragId] = useState<WId | null>(null);
   const [drop, setDrop] = useState<{ col: ColId; before: WId | null } | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number; text: string } | null>(null);
@@ -165,7 +185,7 @@ export function Workspace({ layout, setLayout, adjust, render, headerExtra }: Pr
     pending.current = { id, x: e.clientX, y: e.clientY, on: false };
   }, []);
 
-  const widgetsIn = (c: ColId): WId[] => layout.order.filter((id) => layout.col[id] === c && layout.vis[id]);
+  const widgetsIn = (c: ColId): WId[] => layout.order.filter((id) => layout.col[id] === c && layout.vis[id] && (withViz || id !== 'viz'));
   const columns = (['L', 'C', 'R'] as ColId[]).filter((c) => widgetsIn(c).length > 0 || dragId !== null);
   const style = { '--wl': `${layout.wl}px`, '--wr': `${layout.wr}px` } as CSSProperties;
 

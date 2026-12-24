@@ -1,10 +1,11 @@
-/** The development team: a Lead that is always on, and six specialists it calls only when a request needs them.
+/** The development team: a Lead that is always on, and eight specialists it calls only when a request needs them.
  * This file holds the Team page (who is on the team and what each may do) and the run card the Chat shows. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TeamRun, TeamStage } from '../shared/types.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
+import { openSkills } from './skills.js';
 import { useCv } from './state.js';
 
 export interface TeamRole {
@@ -22,7 +23,14 @@ export interface TeamRole {
 interface TeamInfo {
   roles: TeamRole[];
   approveDesign: boolean;
+  autoCheck: boolean;
+  buildSkills: boolean;
+  fixRounds: number;
   engine: string;
+  engineLabel: string;
+  /** What the person chose: auto, claude or key:<provider>. */
+  engineSetting: string;
+  engines: { id: string; label: string }[];
   run: TeamRun | null;
 }
 
@@ -36,7 +44,7 @@ const problemOf = (e: unknown): Problem => {
   return p ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' };
 };
 
-export const SPECIALISTS = ['architect', 'ux', 'developer', 'tester', 'security', 'deployment'];
+export const SPECIALISTS = ['product', 'architect', 'ux', 'developer', 'reviewer', 'tester', 'security', 'deployment'];
 
 /** Opens the Team page (App listens for this). */
 export function openTeam(): void {
@@ -127,7 +135,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
       <header className="trh">
         <b>Team</b>
         <span className="trreq">{run.request}</span>
-        <span className={`chip ${run.state === 'done' ? (run.untested ? 'warn' : 'ok') : run.state === 'failed' ? 'bad' : ''}`}>{run.state === 'done' && run.untested ? 'Done, not tested' : STATE_LABEL[run.state]}</span>
+        <span className={`chip ${run.state === 'done' ? (run.unfixed?.length ? 'bad' : run.untested ? 'warn' : 'ok') : run.state === 'failed' ? 'bad' : ''}`}>{run.state === 'done' && run.unfixed?.length ? 'Done, checks fail' : run.state === 'done' && run.untested ? 'Done, not tested' : STATE_LABEL[run.state]}</span>
         {!ended && (
           <button className="btn sm" onClick={() => void stop()} title="Stop the team">
             Stop
@@ -200,6 +208,13 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
         </div>
       )}
 
+      {run.checking && (
+        <div className="trlive" role="status">
+          <span className="who">Codeville · checking</span>
+          Running the project's own checks…
+        </div>
+      )}
+
       {working && !ended && run.state !== 'pick' && (
         <div className="trlive">
           <span className="who" style={{ color: working.color }}>{working.label} · working</span>
@@ -229,6 +244,24 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
               <div><i>Next</i>Install what is missing, or add a test command, then ask the team to test again. The team cannot install packages.</div>
             </div>
           )}
+          {!!run.unfixed?.length && (
+            <div className="cc err" role="alert">
+              <b>The change broke checks the team could not fix</b>
+              <div>{run.unfixed.join('. ')}</div>
+              <div><i>Next</i>Ask the team to fix this, or undo the change in Source control.</div>
+            </div>
+          )}
+          {!!run.checks?.length && (
+            <details>
+              <summary className="trlabel">Checks Codeville ran ({run.checks.length})</summary>
+              <ul className="trchecks">
+                {run.checks.map((c, i) => (
+                  <li key={i} className={c.status}><b>{c.status === 'pass' ? '✓' : c.status === 'fail' ? '✕' : '!'} {c.kind}</b><span>{c.when}{c.what ? `: ${c.what}` : ''}</span></li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {!!run.learned?.length && <p className="small okmsg">Learned for next time: {run.learned.join('. ')}. <button className="lnk" onClick={openSkills}>See skills</button></p>}
           {run.stages.filter((s) => s.putBack.length).map((s, i) => (
             <p key={i} className="small badmsg">Codeville put back {s.putBack.join(', ')}: the {s.label} may not change them.</p>
           ))}
@@ -265,13 +298,14 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
       setMsg({ ok: false, text: `${p.what}. ${p.next}` });
     }
   };
-  const ready = link.claudeFound && link.signedIn;
+  const byKey = !!info?.engine.startsWith('key:');
+  const ready = byKey || (link.claudeFound && link.signedIn);
   return (
     <div className="page" role="dialog" aria-modal="true" aria-label="Team">
       <header className="pagehead">
         <button className="btn" onClick={onBack} aria-label="Back to the project">← Back</button>
         <h1>Team</h1>
-        <span className={`chip ${ready ? 'ok' : 'bad'}`}>{ready ? 'Ready on Claude Code' : !link.claudeFound ? 'Claude Code is not installed' : 'Claude Code is not signed in'}</span>
+        <span className={`chip ${ready ? 'ok' : 'bad'}`}>{ready ? `Ready on ${info?.engineLabel ?? 'Claude Code'}` : !link.claudeFound ? 'Claude Code is not installed' : 'Claude Code is not signed in'}</span>
         <span className="sp" />
         {msg && <span className={`small ${msg.ok ? 'okmsg' : 'badmsg'}`} role="status">{msg.text}</span>}
       </header>
@@ -287,6 +321,30 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
               <input id="team-approve-design" type="checkbox" checked={info.approveDesign} onChange={(e) => void act({ approveDesign: e.target.checked }, e.target.checked ? 'You will approve each design before code is written.' : 'The team will build without waiting for design approval.')} />
               <span><b>Approve the design before code is written.</b> When the Architect is called, the team waits for you before anyone changes a file.</span>
             </label>
+            <label className="teamopt">
+              <input id="team-auto-check" type="checkbox" checked={info.autoCheck} onChange={(e) => void act({ autoCheck: e.target.checked }, e.target.checked ? 'Codeville will check the code after each change.' : 'The team will not check its own work.')} />
+              <span><b>Check and correct.</b> After the Developer works, Codeville runs the project's own type check, lint and tests. What the change broke goes straight back to the Developer.</span>
+            </label>
+            <label className="teamopt">
+              <input id="team-build-skills" type="checkbox" checked={info.buildSkills} onChange={(e) => void act({ buildSkills: e.target.checked }, e.target.checked ? 'The first run in a project will build its skills.' : 'The team will not build skills by itself.')} />
+              <span><b>Build this project's skills.</b> The first run in a project writes its first <button type="button" className="lnk" onClick={openSkills}>skills</button>.</span>
+            </label>
+            <div className="teamset">
+              <label>
+                <span>The team runs on</span>
+                <select id="team-engine" value={info.engineSetting} onChange={(e) => void act({ engine: e.target.value }, 'Saved.')}>
+                  <option value="auto">Automatic (Claude Code, else your key)</option>
+                  {info.engines.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                  {info.engineSetting !== 'auto' && !info.engines.some((x) => x.id === info.engineSetting) && <option value={info.engineSetting}>{info.engineSetting.slice(4)} (no key)</option>}
+                </select>
+              </label>
+              <label>
+                <span>Fix rounds before it stops</span>
+                <select id="team-fix-rounds" value={info.fixRounds} onChange={(e) => void act({ fixRounds: Number(e.target.value) }, 'Saved.')}>
+                  {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
             <h2>The team</h2>
             <div className="teamgrid">
               {info.roles.map((r) => (
@@ -295,11 +353,11 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
             </div>
             <h2>Rules Codeville enforces</h2>
             <ul className="pagenotes">
-              <li>Each agent is started with its own tool list. The Lead, Architect, UI and UX designer and Security reviewer cannot change files at all.</li>
+              <li>Each agent is started with its own tool list. The Lead, Product manager, Architect, UI and UX designer, Code reviewer and Security reviewer cannot change files at all.</li>
               <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, nobody .env files.</li>
               <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands.</li>
               <li>Security always reviews changes that touch sign-in, payments, user input, uploaded files, secrets or packages, even when it is switched off here.</li>
-              <li>Failed tests send the Developer back at most twice. Deployment commits the team's files; you push.</li>
+              <li>Broken checks, failed tests and a Code reviewer's findings send the Developer back, up to the number of fix rounds above. Deployment commits the team's files only when the checks pass; you push.</li>
             </ul>
             {run && (
               <>
