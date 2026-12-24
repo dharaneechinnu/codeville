@@ -118,7 +118,7 @@ function problemOf(err: unknown): Problem | null {
 
 export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const townRef = useRef<Town | null>(null);
-  const [root, setRoot] = useState(() => localStorage.getItem(LAST) ?? '');
+  const [root, setRoot] = useState(() => (bridge().host ? (bridge().root ?? '') : (localStorage.getItem(LAST) ?? '')));
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -179,6 +179,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
       setRoot(a.root);
       setSelected(null);
       setEditorFile(null);
+      if (bridge().host) return; // the editor decides which folder is open
       localStorage.setItem(LAST, a.root);
       const next = [a.root, ...readRecent().filter((r) => r !== a.root)].slice(0, 6);
       localStorage.setItem(RECENT, JSON.stringify(next));
@@ -355,11 +356,16 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   }, []);
 
   const openEditor = useCallback((path: string, opts?: { ai?: boolean; dock?: boolean }) => {
+    const b = bridge();
+    if (b.host && b.openFile) {
+      void b.openFile(root, path);
+      return;
+    }
     setEditorFile(path);
     setEditorOpen(true);
     if (opts?.dock !== undefined) setEditorDocked(opts.dock);
     if (opts?.ai) setEditorAsk((n) => n + 1);
-  }, []);
+  }, [root]);
 
   const value: Ctx = {
     root, analysis, events, output, connected, features, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,

@@ -20,6 +20,8 @@ export interface CvBridge {
    * token never enters the page and it also works when the project is on another computer. */
   host?: 'vscode';
   root?: string;
+  /** Opens the server's settings page in the browser, when the window cannot do that itself. */
+  openServerPage?: () => void;
   request?: (path: string, body?: unknown) => Promise<{ status: number; data: unknown }>;
   stream?: (on: { state: (open: boolean) => void; message: (data: string) => void; output: (data: string) => void }) => () => void;
 }
@@ -29,6 +31,9 @@ declare global {
     cv?: CvBridge;
   }
 }
+
+/** Inside VS Code or Cursor: the editor has the files, the terminal and source control, so only Codeville's own parts show. */
+export const inEditor = (): boolean => bridge().host === 'vscode';
 
 /** Inside the Windows app the bridge comes from the preload script. In a browser (development) it comes from the page address. */
 export function bridge(): CvBridge {

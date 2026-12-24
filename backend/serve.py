@@ -19,6 +19,7 @@ Open http://127.0.0.1:<port>/ in a browser for the settings page.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import socket
@@ -60,6 +61,17 @@ def _health(port: int) -> dict | None:
         return None
 
 
+def _is_mine(port: int, token: str) -> bool:
+    """The server there is this person's: it knows their token. Someone else on this computer can have one too."""
+    if not _health(port):
+        return False
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/api/features", headers={"x-cv-token": token}), timeout=1.5) as r:
+            return r.status == 200
+    except Exception:  # noqa: BLE001 - refused, or gone meanwhile
+        return False
+
+
 def start(port_arg: int | None) -> None:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cv_backend.settings")
     from visualizer.config import apply_next, config_dir, config_path, listen_on, load_config, save_config
@@ -67,7 +79,7 @@ def start(port_arg: int | None) -> None:
     # The database lives in this folder, and migrate runs before anything else would create it.
     os.makedirs(config_dir(), exist_ok=True)
     cfg = load_config()
-    if _health(cfg["port"]):
+    if _is_mine(cfg["port"], cfg["token"]):
         print(f"Codeville Server is already running on port {cfg['port']}.", flush=True)
         return
 
@@ -86,22 +98,37 @@ def start(port_arg: int | None) -> None:
     hosts = listen_on(cfg)
     wanted = port_arg or cfg["port"]
     port = free_port(wanted, hosts)
-    if port != cfg["port"]:
-        save_config({**cfg, "port": port})
 
     from cv_backend.wsgi import application
-    from waitress import create_server, serve
+    from waitress import create_server
 
     # Django has read its settings by now. Left in the environment, this name would reach every command the server
     # starts, and a Django project's own tests would load Codeville's settings instead of theirs.
     if os.environ.get("DJANGO_SETTINGS_MODULE") == "cv_backend.settings":
         del os.environ["DJANGO_SETTINGS_MODULE"]
 
+    local = None
+    while not cfg["allowRemote"] and local is None:
+        try:
+            local = create_server(application, listen=f"127.0.0.1:{port}", threads=32, ident="codeville-server")
+        except OSError as err:  # taken in the moment since it was free: two servers started together
+            if err.errno not in (errno.EADDRINUSE, errno.EACCES):
+                raise
+            port = free_port(port + 1, hosts)
+    if port != cfg["port"]:
+        save_config({**cfg, "port": port})  # only now, so nobody looks for this server where another one is
+
     print(f"Codeville Server {VERSION}: http://127.0.0.1:{port}", flush=True)
     print(f"Settings page: http://127.0.0.1:{port}/", flush=True)
     print(f"Config (port and token): {config_path()}", flush=True)
-    if not cfg["allowRemote"]:
-        serve(application, listen=f"127.0.0.1:{port}", threads=32, ident="codeville-server")
+    from visualizer import idle
+
+    if local is not None:
+        if idle.minutes_asked():
+            import _thread
+
+            idle.watch(hub, idle.minutes_asked(), _thread.interrupt_main)
+        local.run()
         return
 
     # Remote access: waitress takes a private port on this computer and the gateway takes the public one, so other

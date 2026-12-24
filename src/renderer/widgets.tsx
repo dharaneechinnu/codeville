@@ -82,7 +82,7 @@ const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: 
 const sessionName = (s: Session): string => `${clock(s.start)} · ${s.first ? s.first.slice(0, 26) : 'Claude Code session'}`;
 
 export function ChatWidget(): JSX.Element {
-  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping } = useCv();
+  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping, features } = useCv();
   // What is typed stays with its project, so switching projects or restarting does not lose it.
   const draftKey = `cv.chat.draft:${root}`;
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -173,9 +173,11 @@ export function ChatWidget(): JSX.Element {
   const [newSince, setNewSince] = useState(0);
   const [sesMenu, setSesMenu] = useState(false);
   const link = useAgentLink();
-  // When Team is on, the Architect reads the project once, so every agent starts from the same map. It changes no code.
+  // When Team is on, the Architect reads the project once for the town's map. It changes no code. It uses the person's
+  // Claude Code, so it happens only when they see the town and send to Claude Code anyway, never behind another choice.
+  const drawsMap = (features.visualizer || features.testVisualizer) && engine === 'claude';
   useEffect(() => {
-    if (!teamOn || !root || !analysis || mapping || agentRunning) return;
+    if (!drawsMap || !teamOn || !root || !analysis || mapping || agentRunning) return;
     if (analysis.flow?.source === 'agent' || !link.claudeFound || !link.signedIn) return;
     const key = `cv.team.read:${root}`;
     try {
@@ -185,7 +187,7 @@ export function ChatWidget(): JSX.Element {
       return;
     }
     void askMap();
-  }, [teamOn, root, analysis, mapping, agentRunning, link.claudeFound, link.signedIn, askMap]);
+  }, [drawsMap, teamOn, root, analysis, mapping, agentRunning, link.claudeFound, link.signedIn, askMap]);
   // Who answered in each conversation, so an old one keeps its name when the engine changes.
   const agents = useMemo(() => new Map(events.flatMap((e) => (e.type === 'session.start' && e.sessionId ? [[e.sessionId, e.agent] as const] : []))), [events]);
   const sessions = useMemo(() => sessionsOf(events, root), [events, root]);

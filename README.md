@@ -93,6 +93,33 @@ press **Connect**; the window checks the server answers with that certificate, s
 restarts. Deleting the `tls` folder makes a new certificate at the next start; clients then need the new fingerprint.
 If that server stops answering, the window starts this computer's server and says so.
 
+## Inside VS Code and Cursor
+
+`extension/` is Codeville as an extension: the Chat, the team, agents at work, skills, memory and the AI Hub in a side
+panel, in the editor's own colours. Files, source control and the terminal stay the editor's.
+
+```
+npm run extension     # release/codeville-<version>.vsix
+```
+
+Install it with **Extensions, `…`, Install from VSIX**, in VS Code or Cursor. Then open the Codeville icon and press **Set
+up** once: it makes a Python environment in `~/.code-visualizer/app` (it needs Python 3.10 or newer) and fetches OpenCode,
+checked against its checksum. With the desktop app installed on Windows it uses that one's Python and OpenCode instead.
+
+- **Ctrl+Alt+L** or a right-click adds the selected code to the chat; right-click a file to add it; the light bulb on a
+  problem has **Fix with Codeville**. These fill the message box. You send it.
+- The status bar shows who works. A notice appears when an agent needs you, finished or failed and you were not looking.
+- All windows share one server, one set of keys and one memory. It starts when needed and stops 10 minutes after the last
+  window closed (`CV_IDLE_EXIT`, in minutes). The page never sees the server's token; the extension makes the requests.
+- With Remote SSH, WSL or a container it runs there. It is off in folders you do not trust.
+
+| File | What it does |
+|---|---|
+| `extension/src/server.ts` | Finds, sets up and starts Codeville Server. |
+| `extension/src/link.ts` | Requests and the live events. |
+| `extension/src/extension.ts` | The panel, the commands, the status bar and the notices. |
+| `extension/src/page.ts` | The bridge inside the page: the same one the desktop window has. |
+
 ## Build the installer
 
 ```
@@ -116,8 +143,8 @@ git push origin v0.2.0
 ```
 
 The workflow sets the app version from the tag, runs the backend tests, the type check and the gesture tests, builds the
-installer, and publishes a GitHub Release with `Codeville-Setup-<version>.exe`, `Codeville-Setup.exe` and
-`SHA256SUMS.txt`. The fixed name keeps this link on the newest release, which the launch site's Download buttons use:
+installer and the extension, and publishes a GitHub Release with `Codeville-Setup-<version>.exe`, `Codeville-Setup.exe`,
+`codeville-vscode.vsix` and `SHA256SUMS.txt`. The fixed name keeps this link on the newest release, which the launch site's Download buttons use:
 https://github.com/dharaneechinnu/codeville/releases/latest/download/Codeville-Setup.exe
 
 To build the installer without releasing, run the Release workflow by hand from the Actions tab; the installer is kept

@@ -13,6 +13,7 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 - [x] **Your own agents on the team, a live list of runs, and notifications.**
 - [x] **A standard dark and light interface** — see `DESIGN.md`.
 - [x] **Memory for every agent, and one conversation used in another**, on SQLite or Postgres.
+- [x] **Codeville as an extension for VS Code and Cursor** — installed from a file for now.
 - [ ] **Try it with real keys, on Windows** — so far it ran on Linux against a stand-in provider only.
 - [ ] **Encrypt saved keys** — `ai.json` is readable only by the user, but it is plain text.
 - [ ] **A licence** — the repository has none. OpenCode's MIT licence text ships next to it.
@@ -54,8 +55,8 @@ The bold rows are the gaps. In this order they help most:
 - [ ] **Plan first** in the Chat.
 - [ ] **MCP servers of your own** — add, list and switch off tool servers per project.
 - [ ] **Background agents** — several at once, each in its own git worktree, with a review before merging.
-- [ ] **Codeville inside VS Code and Cursor** — decided: an extension, not a fork. The window can already run inside
-      another program (`request` and `stream` in `src/renderer/api.ts`); the extension itself is next.
+- [~] **Codeville inside VS Code and Cursor** — the extension is built and tested in VS Code 1.108 on Linux. Left: try it in
+      Cursor and on Windows, and publish it to the VS Code Marketplace and Open VSX (needs a publisher account).
 - [ ] **Auto-update** — electron-updater against GitHub Releases (needs signing first).
 - [ ] **Per-feature test routes** — draw each feature's test steps as the shopper's route (login, cart, payment, admin).
 - [ ] **Cross-platform test script** — `npm test` uses a Windows-only path; add one that works on macOS and Linux too.

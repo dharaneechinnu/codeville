@@ -502,8 +502,8 @@ function RoleCard({ r, engines, onSave, children }: { r: TeamRole; engines: Team
 /** Small helpers the Chat uses. */
 export function TeamToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }): JSX.Element {
   return (
-    <button className="ch team" aria-pressed={on} onClick={() => onChange(!on)} title={on ? 'Team is on: the Lead picks who works on your request' : 'Send to the team instead of one agent'}>
-      <Ico name="team" size={13} /> Team
+    <button className="ch team" aria-pressed={on} aria-label="Team" onClick={() => onChange(!on)} title={on ? 'Team is on: the Lead picks who works on your request' : 'Send to the team instead of one agent'}>
+      <Ico name="team" size={13} /> <span>Team</span>
     </button>
   );
 }

@@ -102,6 +102,17 @@ class EventHub:
             self._queues.discard(q)
 
     @property
+    def followers(self) -> int:
+        """How many windows follow the events now."""
+        with self._lock:
+            return len(self._queues)
+
+    @property
+    def last_id(self) -> str:
+        with self._lock:
+            return self._history[-1]["id"] if self._history else ""
+
+    @property
     def size(self) -> int:
         with self._lock:
             return len(self._history)

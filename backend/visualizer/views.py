@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from . import state
 from .claude_hooks import from_claude_hook
 from .config import bind_host, config_dir, config_path, effective, load_config, update_config
+from .idle import asked
 from .events import parse_new_event, problem
 from .git import NotARepo, git_status
 from .hub import hub
@@ -108,6 +109,7 @@ class StreamView(APIView):
 
     def get(self, request):
         q = hub.subscribe()
+        ping = asked("CV_STREAM_PING", 5) or 5  # writing is how the server notices that a window is gone
         backlog = hub.recent(100)
         seen = {e["id"] for e in backlog}
 
@@ -118,7 +120,7 @@ class StreamView(APIView):
                     yield f"data: {json.dumps(e)}\n\n"
                 while True:
                     try:
-                        kind, payload = q.get(timeout=15)
+                        kind, payload = q.get(timeout=ping)
                     except queue.Empty:
                         yield ": ping\n\n"
                         continue

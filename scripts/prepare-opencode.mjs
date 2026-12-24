@@ -1,8 +1,8 @@
 // Fetches OpenCode (MIT) into build/opencode: the program that does the work when people use their own API key.
-// The version and its checksums are fixed here, so a build always ships exactly the file that was tested.
+// The version and its checksums are fixed in opencode.json, so a build always ships exactly the file that was tested.
 //   node scripts/prepare-opencode.mjs         for this computer
 //   node scripts/prepare-opencode.mjs --win   for the Windows installer
-// To move to a newer version: change VERSION, copy the new checksums from `npm view opencode-<platform>@<version> dist.integrity`,
+// To move to a newer version: change opencode.json, with the new checksums from `npm view opencode-<platform>@<version> dist.integrity`,
 // and run a prompt with a key before releasing. backend/visualizer/keyagent.py depends on its flags and events.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,23 +10,15 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '1.19.6';
-// "baseline" builds also run on older processors without AVX2.
-const SHA512 = {
-  'windows-x64-baseline': 'oUE9xI2iSucbdg4agPyQZeEpR3Ma06I2cchvWi6tUujSFAiLj4WjkYfMSxNRjIwOkVhDQ3Sh840bweMzRTExNg==',
-  'windows-arm64': 'vs0YKh09rQyDcr5bro3WL3MewGVT5EuPr990RtJFMk7o1fmUeGHAMlpMn42m50GsQpBEjRhG6JWbP5QEp7Mpvw==',
-  'linux-x64-baseline': '514i1cj8ZGcgQKXg3EqAe2YVV5ID7EK3u6LuIqsSPhpVnWDwWjiJejYzhOWHbRMYpfbVbt6DHabs9BUbwHn7zg==',
-  'linux-arm64': 'WnlZe6BgxKMeauniWrfiKNSq2tkz4FGwAdsBMeN5WPwsxURVu6Qm2eQuv1SvmJYGEmNKxyVfX3m1worvcP+c9Q==',
-  'darwin-arm64': 'GZjEsOTlr/e8fUF+lsFtTJGNIyHfUZcN9+iN6uXAbsH6t1PJABZrWE+5Lu2raX7g/EUXXCCB9NJ9L0AyMcWkKA==',
-  'darwin-x64-baseline': 'UkAI+p9HgDEnAlCOBLTAIqN4gW2+7yBEJxlNeioI1393n9RuMpJlHcOscvJG6yZn+wRRaFlSN2ct4sSLHGMhBQ==',
-};
+const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// "baseline" builds also run on older processors without AVX2. The VS Code extension uses the same file.
+const { version: VERSION, sha512: SHA512 } = JSON.parse(readFileSync(join(app, 'scripts', 'opencode.json'), 'utf8'));
 
 const os = process.argv.includes('--win') || process.platform === 'win32' ? 'windows' : process.platform;
 const arch = process.argv.includes('--win') ? 'x64' : process.arch;
 const platform = `${os}-${arch}${arch === 'x64' ? '-baseline' : ''}`;
 if (!SHA512[platform]) throw new Error(`There is no OpenCode build for ${platform}`);
 
-const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(app, 'build', 'opencode');
 const exe = os === 'windows' ? 'opencode.exe' : 'opencode';
 const stamp = join(out, 'VERSION');

@@ -132,9 +132,10 @@ function pluginDir(): string {
   return app.isPackaged ? join(process.resourcesPath, 'plugin') : resolve(__dirname, '../../plugin');
 }
 
-async function healthy(port: number): Promise<boolean> {
+/** This person's server answers: someone else on the same computer can have one too, which does not know this token. */
+async function healthy({ port, token }: Config): Promise<boolean> {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/features`, { headers: { 'x-cv-token': token }, signal: AbortSignal.timeout(1000) });
     return r.ok;
   } catch {
     return false;
@@ -146,7 +147,7 @@ async function startBackend(): Promise<Config> {
   const { python, script, cwd } = backendLaunch();
   const existing = readConfig();
   // A backend from an earlier run may still be there. Use it instead of starting a second one.
-  if (existing && (await healthy(existing.port))) return existing;
+  if (existing && (await healthy(existing))) return existing;
 
   let output = '';
   backend = spawn(python, [script], { cwd, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
@@ -159,7 +160,7 @@ async function startBackend(): Promise<Config> {
   const ready = (async (): Promise<Config> => {
     for (let i = 0; i < 80; i++) {
       const cfg = readConfig();
-      if (cfg && (await healthy(cfg.port))) return cfg;
+      if (cfg && (await healthy(cfg))) return cfg;
       await new Promise((r) => setTimeout(r, 250));
     }
     throw new Error(`The backend did not answer in 20 seconds.\n${output.slice(-600)}`);

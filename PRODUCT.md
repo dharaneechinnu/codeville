@@ -4,7 +4,7 @@
 
 ## Platform
 
-web (Electron desktop app for Windows, plus a static launch site in `site/`)
+web (Electron desktop app for Windows, an extension for VS Code and Cursor, plus a static launch site in `site/`)
 
 ## Users
 Two primary audiences, confirmed as equal:

@@ -283,7 +283,7 @@ function ServerTab(): JSX.Element {
         <i className={`lamp ${info ? 'up' : 'down'}`} aria-hidden="true" />
         <div>
           <b>{info?.name ?? 'Not answering'}</b>
-          <code>{b.baseUrl}</code>
+          <code>{b.baseUrl || (info ? `http://127.0.0.1:${info.listening.port}` : '')}</code>
         </div>
         {info && (
           <dl>
@@ -292,11 +292,12 @@ function ServerTab(): JSX.Element {
             <div><dt>Remote</dt><dd>{info.listening.host !== '127.0.0.1' ? 'On' : 'Off'}</dd></div>
           </dl>
         )}
-        <button className="btn ib" onClick={() => window.open(`${b.baseUrl}/`, '_blank')} title="Port, token, name and remote access">
+        <button className="btn ib" onClick={() => (b.openServerPage ? b.openServerPage() : window.open(`${b.baseUrl}/`, '_blank'))} title="Port, token, name and remote access">
           <Ico name="external" size={14} /> Server settings
         </button>
       </div>
 
+      {b.host ? <p className="mut">The editor uses the server on the computer that holds this folder, and starts it when needed. It stops by itself when no window needs it.</p> : <>
       <h2>Connect to</h2>
       <div className="srvpick" role="radiogroup" aria-label="Which server">
         <button role="radio" aria-checked={mode === 'local'} onClick={() => setMode('local')}>
@@ -350,6 +351,7 @@ function ServerTab(): JSX.Element {
         </div>
         {msg && <p className={`small ${msg.ok ? 'okmsg' : 'badmsg'}`} role="status">{msg.text}</p>}
       </form>
+      </>}
     </>
   );
 }

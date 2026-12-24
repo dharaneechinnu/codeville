@@ -34,3 +34,10 @@ Dark and light are equal. The window follows the computer until the person picks
 ## Layout
 
 Title bar (project, AI Hub) · activity bar (workspace, agents, team, skills, memory; terminal, editor, extensions; layout, settings) · panels the person can move · status bar (branch, last test run, agents, connections). A page such as Team opens over the panels and leaves the bars usable. Escape goes back.
+
+## Inside VS Code and Cursor
+
+The same interface in one narrow column (from 300 px). Surfaces, text and fonts come from the editor's theme
+(`[data-host='vscode']` in `styles.css`), so it belongs to whatever theme the person uses, also high contrast. Status and
+accent colours stay Codeville's, because they are checked for contrast. Whatever the editor already has (files, terminal,
+source control, theme) is not shown a second time.

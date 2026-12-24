@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { api, bridge } from './api.js';
+import { api, bridge, inEditor } from './api.js';
 import { Workspace, loadLayout, saveLayout, CODE_PRESETS, PRESETS, type Layout, type WId } from './layout.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico, type IconName } from './icons.js';
@@ -71,12 +71,20 @@ function Shell(): JSX.Element {
       setMemory(false);
       setSkills(true);
     };
+    const openM = (): void => {
+      setHub(null);
+      setTeam(false);
+      setSkills(false);
+      setMemory(true);
+    };
     window.addEventListener('cv:open-engines', openAccounts);
     window.addEventListener('cv:open-ai-setup', openAccounts);
     window.addEventListener('cv:open-hub', onHub);
     window.addEventListener('cv:open-team', openT);
     window.addEventListener('cv:open-skills', openS);
+    window.addEventListener('cv:open-memory', openM);
     return () => {
+      window.removeEventListener('cv:open-memory', openM);
       window.removeEventListener('cv:open-engines', openAccounts);
       window.removeEventListener('cv:open-ai-setup', openAccounts);
       window.removeEventListener('cv:open-hub', onHub);
@@ -145,6 +153,31 @@ function Shell(): JSX.Element {
       {agents ? <AgentsPage onBack={() => setAgents(false)} /> : null}
     </>
   );
+  if (inEditor()) {
+    return (
+      <div className="app editor">
+        <nav className="rail" aria-label="Codeville">
+          <RailBtn icon="chat" name="Chat" on={!pageOpen} onClick={closePages} />
+          <RailBtn icon="bot" name="Agents" tip={needs ? 'Agents: one needs you' : 'Agents at work'} on={agents} onClick={toggle(agents, setAgents)}>
+            {toolbox.length > 0 && <b className={needs ? 'needs' : ''}>{needs ? '!' : toolbox.length}</b>}
+          </RailBtn>
+          <RailBtn icon="team" name="Team" on={team} onClick={toggle(team, setTeam)} />
+          <RailBtn icon="bolt" name="Skills" tip="Skills: how to work in this project" on={skills} onClick={toggle(skills, setSkills)} />
+          <RailBtn icon="memory" name="Memory" tip={asked ? `Memory: ${asked} suggested` : 'Memory: what every agent is told'} on={memory} onClick={toggle(memory, setMemory)}>
+            {asked > 0 && <b>{asked}</b>}
+          </RailBtn>
+          <span className="sp" />
+          <RailBtn icon="sparkle" name="AI Hub" tip="AI Hub: accounts, keys and local models" on={!!hub} onClick={() => { const open = !!hub; closePages(); setHub(open ? null : 'accounts'); }} />
+        </nav>
+        <main className="work">
+          {!cv.connected && cv.analysis && <div className="notice" role="status">Reconnecting to Codeville Server…</div>}
+          {cv.analysis ? <ChatWidget /> : <EditorStart />}
+          {pages}
+        </main>
+        <Toasts />
+      </div>
+    );
+  }
   if (!cv.analysis) return <>{<Welcome />}{pages}<Toasts /></>;
 
   const render = (id: WId): JSX.Element => (id === 'chat' ? <ChatWidget /> : id === 'viz' ? <VizWidget /> : id === 'files' ? <FilesWidget /> : <GitWidget />);
@@ -260,6 +293,26 @@ function RailBtn({ icon, name, tip, on, onClick, children }: { icon: IconName; n
       <Ico name={icon} size={19} />
       {children}
     </button>
+  );
+}
+
+/** Until the open folder has been read, or when none is open. */
+function EditorStart(): JSX.Element {
+  const cv = useCv();
+  return (
+    <div className="edstart">
+      {cv.error ? (
+        <div className="cc err" role="alert">
+          <b>Could not read this folder</b>
+          <div>{cv.error}</div>
+          <div className="mbtn"><button onClick={() => void cv.openProject(cv.root)}>Try again</button></div>
+        </div>
+      ) : cv.root ? (
+        <><p className="mut" role="status">Reading the project…</p><AnalysisProgress /></>
+      ) : (
+        <p className="mut">Open a folder in the editor (File, Open Folder). Codeville works on the folder that is open.</p>
+      )}
+    </div>
   );
 }
 
