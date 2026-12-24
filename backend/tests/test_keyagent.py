@@ -87,6 +87,7 @@ def send(auth, project, prompt, **more):
 
 def test_a_key_alone_runs_the_coding_agent(auth, project, fake):
     events = send(auth, project, "WRITE it")
+    assert events.pop(0)["type"] == "checkpoint"  # before anything can change
     assert [e["type"] for e in events] == ["session.start", "prompt", "tool", "file.change", "turn.end"]
     assert events[0]["agent"] == "Groq" and events[0]["model"] == "openai/gpt-oss-120b"
     assert events[3]["path"] == "src/new.py" and events[3]["op"] == "create"

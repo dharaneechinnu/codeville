@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import activity, agent, engines, gitops, keyagent, memory, myagents, skills
+from . import activity, agent, checkpoints, engines, gitops, keyagent, memory, myagents, skills
 from .analysis.commands import find_commands
 from .analysis.knowledge import EXTENSIONS, IGNORE_DIRS
 from .config import config_dir
@@ -470,6 +470,8 @@ class Run:
     unfixed: list = field(default_factory=list)
     # Lessons this run added to the project's skills.
     learned: list = field(default_factory=list)
+    # How the project was before anyone changed a file.
+    checkpoint: str = ""
     notes: str = ""
     started: int = field(default_factory=lambda: int(time.time() * 1000))
     # The person's own agents, as they were when the run started: {role: what it is and may do}.
@@ -494,7 +496,7 @@ class Run:
             "tasks": self.tasks, "plan": self.plan, "stages": [st(s) for s in self.stages], "lead": st(self.lead) if self.lead else None,
             "changed": self.changed, "summary": self.summary, "problem": self.problem, "commit": self.commit, "notes": self.notes,
             "started": self.started, "untested": self.untested, "engine": engine_label(self.engine), "checking": self.checking, "checks": self.checks,
-            "unfixed": self.unfixed, "learned": self.learned,
+            "unfixed": self.unfixed, "learned": self.learned, "checkpoint": self.checkpoint,
         }
 
 
@@ -938,6 +940,7 @@ class Team:
     def _build(self, run: Run) -> None:
         """The picked agents work, one after the other."""
         run.stages = [Stage(p["role"], why=p["why"]) for p in run.pick]
+        run.checkpoint = checkpoints.before(self.hub, run.root, run.request, "team") or ""
         self._tell(run)
 
         settings = load_settings()

@@ -111,7 +111,7 @@ function readRecent(): string[] {
   }
 }
 
-function problemOf(err: unknown): Problem | null {
+export function problemOf(err: unknown): Problem | null {
   const p = (err as { problem?: Problem } | null)?.problem;
   return p ?? null;
 }
@@ -218,7 +218,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const last = events[events.length - 1];
   useEffect(() => {
     if (!last) return;
-    if (last.type === 'file.change' || last.type === 'git.commit' || last.type === 'git.push' || last.type === 'run.end' || last.type === 'turn.end' || last.type === 'agent.run') {
+    if (last.type === 'file.change' || last.type === 'checkpoint.back' || last.type === 'git.commit' || last.type === 'git.push' || last.type === 'run.end' || last.type === 'turn.end' || last.type === 'agent.run') {
       const t = window.setTimeout(() => void refreshGit(), 600);
       return () => window.clearTimeout(t);
     }

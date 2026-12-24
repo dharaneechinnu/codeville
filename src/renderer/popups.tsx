@@ -181,7 +181,7 @@ export function EditorDock(): JSX.Element {
 
 /** A file's contents with the AI prompt under it, and the review of a proposed change. */
 function EditorBody(): JSX.Element {
-  const { editorOpen, editorFile, root, editorAsk } = useCv();
+  const { editorOpen, editorFile, root, editorAsk, events } = useCv();
   const [body, setBody] = useState<FileBody | null>(null);
   const [err, setErr] = useState('');
   const [proposal, setProposal] = useState<AIEdit | null>(null);
@@ -197,6 +197,12 @@ function EditorBody(): JSX.Element {
   useEffect(() => {
     if (editorAsk) setFocus((n) => n + 1);
   }, [editorAsk]);
+
+  // The file on the screen follows what an agent, or going back, did to it.
+  const lastEvent = events[events.length - 1];
+  useEffect(() => {
+    if (lastEvent && (lastEvent.type === 'checkpoint.back' || lastEvent.type === 'turn.end')) setReload((n) => n + 1);
+  }, [lastEvent]);
 
   useEffect(() => {
     if (!editorOpen || !editorFile || !root) return;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CvEvent } from '../shared/events.js';
 import type { LivePart } from './api.js';
+import { GoBack } from './checkpoint.js';
 import { Md } from './md.js';
 
 /**
@@ -22,13 +23,15 @@ export interface ChatTurn {
   ts: number;
   /** Missing when the turn started somewhere the app did not see, such as a terminal. */
   prompt?: string;
+  /** How the files were before this message, or why that could not be kept. */
+  checkpoint?: { id: string; why?: string };
   steps: Step[];
   answer: string;
   ended: boolean;
   failed: boolean;
 }
 
-export type ChatItem = { kind: 'turn'; turn: ChatTurn } | { kind: 'note'; id: string; text: string };
+export type ChatItem = { kind: 'turn'; turn: ChatTurn } | { kind: 'note'; id: string; text: string; undo?: string };
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const FILE_OPS: Record<string, string> = { edit: 'Edited', write: 'Wrote', create: 'Created', delete: 'Deleted' };
@@ -69,6 +72,7 @@ export function liveToolLabel(line: string, root: string): string {
 export function buildItems(events: CvEvent[], root: string): ChatItem[] {
   const items: ChatItem[] = [];
   let cur: ChatTurn | null = null;
+  let point: Extract<CvEvent, { type: 'checkpoint' }> | null = null;
   const turn = (e: CvEvent, prompt?: string): ChatTurn => {
     cur = { id: e.id, ts: e.ts, prompt, steps: [], answer: '', ended: false, failed: false };
     items.push({ kind: 'turn', turn: cur });
@@ -76,8 +80,16 @@ export function buildItems(events: CvEvent[], root: string): ChatItem[] {
   };
   for (const e of events.slice(-400)) {
     if (e.team) continue; // the team's work is shown on its own card
-    if (e.type === 'prompt') turn(e, e.text);
-    else if (e.type === 'tool') {
+    if (e.type === 'checkpoint') point = e;
+    else if (e.type === 'prompt') {
+      const t = turn(e, e.text);
+      // It is made just before the message is sent, so it belongs to the next message with those words.
+      if (point && e.text.trim().split(/\s+/).join(' ').startsWith(point.title)) t.checkpoint = { id: point.checkpoint, why: point.why };
+      point = null;
+    } else if (e.type === 'checkpoint.back') {
+      items.push({ kind: 'note', id: e.id, text: `You put ${e.files === 1 ? 'one file' : `${e.files} files`} back to before “${e.title.replace(/^Before going back to: /, '')}”.`, undo: e.undo });
+      cur = null;
+    } else if (e.type === 'tool') {
       if (e.phase === 'end' || (e.phase === 'start' && FILE_TOOLS.has(e.tool))) continue; // a file change says it better
       const label = toolLabel(e.tool, e.target ?? '', root);
       const t: ChatTurn = cur ?? turn(e);
@@ -85,8 +97,9 @@ export function buildItems(events: CvEvent[], root: string): ChatItem[] {
       const tried = e.phase === 'fail' ? t.steps.find((s) => s.text === label && !s.bad) : undefined;
       if (tried) tried.bad = true;
       else t.steps.push({ id: e.id, text: label, bad: e.phase === 'fail' });
-    } else if (e.type === 'file.change') (cur ?? turn(e)).steps.push({ id: e.id, text: FILE_OPS[e.op] ?? 'Changed', path: e.path });
-    else if (e.type === 'agent.start') (cur ?? turn(e)).steps.push({ id: e.id, text: `Started a sub-agent${e.agentType ? ` (${e.agentType})` : ''}` });
+    } else if (e.type === 'file.change') {
+      if (!e.quiet) (cur ?? turn(e)).steps.push({ id: e.id, text: FILE_OPS[e.op] ?? 'Changed', path: e.path });
+    } else if (e.type === 'agent.start') (cur ?? turn(e)).steps.push({ id: e.id, text: `Started a sub-agent${e.agentType ? ` (${e.agentType})` : ''}` });
     else if (e.type === 'turn.end') {
       const t: ChatTurn = cur ?? turn(e);
       // With the plugin, the same ending arrives twice (from its hook and from the app). The fuller one is the answer.
@@ -192,6 +205,8 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow }: Tu
   return (
     <div className="turn">
       {turn.prompt !== undefined && <Prompt text={turn.prompt} waiting={running && parts.length === 0} />}
+      {!running && turn.checkpoint?.id && <GoBack id={turn.checkpoint.id} />}
+      {!running && turn.checkpoint?.why && <p className="goback small">No way back from here: {turn.checkpoint.why}</p>}
       {showLive ? (
         <div className="m ai" aria-live="polite" aria-busy={running}>
           <span className="who">{who}</span>

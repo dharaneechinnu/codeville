@@ -168,6 +168,8 @@ export interface TeamRun {
   unfixed?: string[];
   /** Lessons this run added to the project's skills. */
   learned?: string[];
+  /** How the project was before the team changed anything; empty when that could not be kept. */
+  checkpoint?: string;
 }
 
 /** Which parts of the app the admin has switched on. */

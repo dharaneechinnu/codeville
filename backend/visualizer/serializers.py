@@ -45,6 +45,11 @@ class FileSerializer(FolderSerializer):
     file = serializers.CharField(error_messages={"required": "Send the file to open", "blank": "Send the file to open"})
 
 
+class CheckpointSerializer(FolderSerializer):
+    id = serializers.CharField(max_length=60, error_messages={"required": "Send the checkpoint", "blank": "Send the checkpoint"})
+    files = serializers.ListField(child=serializers.CharField(trim_whitespace=False), required=False, allow_null=True, default=None)
+
+
 class FileWriteSerializer(FileSerializer):
     content = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=2_000_000)
     base = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=2_000_000)

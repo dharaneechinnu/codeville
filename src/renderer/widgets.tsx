@@ -8,6 +8,7 @@ import { openEngines, useEngines } from './engines.js';
 import { TeamRunCard, TeamToggle, handleOf, useTeam } from './team.js';
 import { api } from './api.js';
 import { Attached, ContextPicker, SuggestionCard, remember, type PastSession } from './memory.js';
+import { GoBack } from './checkpoint.js';
 import { buildItems, TurnView, UsageRing, type ChatItem, type ChatTurn } from './chat.js';
 
 const OPEN_ICON = (
@@ -385,6 +386,7 @@ export function ChatWidget(): JSX.Element {
             <div key={it.id} className="tool dim">
               <i />
               <span className="steptext">{it.text}</span>
+              {it.undo && <GoBack id={it.undo} undo />}
             </div>
           ) : (
             <TurnView

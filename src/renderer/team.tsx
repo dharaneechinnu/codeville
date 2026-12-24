@@ -1,5 +1,6 @@
 /** The development team: a Lead that is always on, eight specialists and the person's own agents, called only when a request needs them.
  * This file holds the Team page (who is on the team and what each may do) and the run card the Chat shows. */
+import { GoBack } from './checkpoint.js';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { OwnAgent, TeamRun, TeamStage } from '../shared/types.js';
 import { AgentForm } from './agentform.js';
@@ -259,7 +260,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
             <div className="cc err" role="alert">
               <b>The change broke checks the team could not fix</b>
               <div>{run.unfixed.join('. ')}</div>
-              <div><i>Next</i>Ask the team to fix this, or undo the change in Source control.</div>
+              <div><i>Next</i>Ask the team to fix this, or go back to before this with the button below.</div>
             </div>
           )}
           {!!run.checks?.length && (
@@ -289,6 +290,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
           {run.commit?.hash && <p className="small okmsg">Committed as {run.commit.hash} on {run.commit.branch}. Push it from Source control when you are ready.</p>}
           {run.commit?.error && <p className="small badmsg">Not committed: {run.commit.error}. {run.commit.next}</p>}
           <button className="lnk" onClick={() => open(`${run.notes}/summary.md`)}>Open the team's notes</button>
+          {run.checkpoint && <GoBack id={run.checkpoint} />}
         </div>
       )}
     </section>

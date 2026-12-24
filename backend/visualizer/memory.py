@@ -18,7 +18,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from . import ai, sessions, vectors
+from . import ai, checkpoints, sessions, vectors
 from .config import config_dir
 from .events import problem
 from .features import _load, _save
@@ -221,6 +221,7 @@ def with_context(folder: str, prompt: str, attach: Optional[list] = None, sessio
     if command and not attach:
         return prompt, None
     text, mark = for_agent(folder, prompt, attach, session)
+    text = "\n\n".join(x for x in (checkpoints.news(folder), text) if x)
     if not text:
         return prompt, mark
     block = f"{OPEN}\nBackground from Codeville, the app this conversation runs in. It is not a request.\n\n{text}\n{CLOSE}"

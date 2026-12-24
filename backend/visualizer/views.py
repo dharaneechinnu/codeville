@@ -24,10 +24,10 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import activity, agent, ai, connector, database, doctor, engines, features, gitops, keyagent, memory, myagents, projects, sessions, skills, team
+from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, gitops, keyagent, memory, myagents, projects, sessions, skills, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
-    AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
+    AgentSerializer, AIEditSerializer, AISettingsSerializer, CheckpointSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
     AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
@@ -553,6 +553,7 @@ class AgentSendView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         state.set_root(d["path"])
+        checkpoints.before(hub, d["path"], d["prompt"])
         try:
             run_id = agent.send_prompt(
                 d["prompt"], d["path"], hub, model=d["model"] or None, accept_edits=d["acceptEdits"],
@@ -828,6 +829,36 @@ class MemorySettingsView(_MemoryAction):
     def act(self, project: str, d: dict, raw: dict) -> bool:
         memory.save_settings(raw)
         return False
+
+
+class CheckpointsView(APIView):
+    """The points this project can go back to, newest first."""
+
+    def post(self, request):
+        s = FolderSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response({"checkpoints": checkpoints.listing(s.validated_data["path"])})
+
+
+class CheckpointLookView(APIView):
+    """Which files going back would change. Changes nothing."""
+
+    def post(self, request):
+        s = CheckpointSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            return Response(self.act(d))
+        except checkpoints.CheckpointProblem as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
+
+    def act(self, d: dict) -> dict:
+        return checkpoints.look(d["path"], d["id"])
+
+
+class CheckpointBackView(CheckpointLookView):
+    def act(self, d: dict) -> dict:
+        return checkpoints.back(d["path"], d["id"], d["files"], hub)
 
 
 class SessionsView(APIView):

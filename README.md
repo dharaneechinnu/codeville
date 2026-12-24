@@ -93,6 +93,17 @@ press **Connect**; the window checks the server answers with that certificate, s
 restarts. Deleting the `tls` folder makes a new certificate at the next start; clients then need the new fingerprint.
 If that server stops answering, the window starts this computer's server and says so.
 
+## Going back
+
+Before every message in the Chat and every team run, Codeville notes how the project's files are. **Go back to before
+this** under a message, or on the team's card, lists what is different now; take off what you want to keep, and put the
+rest back. It also covers files that a command changed. Going back can be undone, and the next agent is told about it.
+
+The copies are in `~/.code-visualizer/checkpoints`: the last 50 of a project, for 30 days, each file stored once. Your git
+repository is not used for it. Left alone: what git ignores, installed packages, `.env` and key files, and files over
+5 MB. Work that Claude Code does in a terminal, outside Codeville, has no such point. The code is
+`backend/visualizer/checkpoints.py`.
+
 ## Inside VS Code and Cursor
 
 `extension/` is Codeville as an extension: the Chat, the team, agents at work, skills, memory and the AI Hub in a side
