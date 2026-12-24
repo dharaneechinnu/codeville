@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Analysis, Features } from '../shared/types.js';
+import type { Activity, Analysis, Features } from '../shared/types.js';
 import type { CvEvent, Problem } from '../shared/events.js';
 import { api, bridge, useEventStream, type LivePart, type OutputLine } from './api.js';
 import type { Town } from './town.js';
@@ -81,6 +81,9 @@ interface Ctx {
   askMap: () => Promise<void>;
   /** Forgets the agent's map and goes back to what the file names say. */
   clearMap: () => Promise<void>;
+  /** Every agent that works or waits now, the last ones that ended, and when to notify. */
+  activity: Activity | null;
+  reloadActivity: () => Promise<void>;
   /** The agent is reading the code for the map right now. */
   mapping: boolean;
   stopAgent: () => Promise<void>;
@@ -145,6 +148,26 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
     if (lastFeatures) void api<{ features: Features }>('/api/features').then((r) => setFeatures(r.features)).catch(() => undefined);
   }, [lastFeatures]);
 
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const reloadActivity = useCallback(async () => {
+    try {
+      setActivity(await api<Activity>('/api/activity'));
+    } catch {
+      // Asked again at the next change.
+    }
+  }, []);
+  const lastRun = useMemo(() => [...events].reverse().find((e) => e.type === 'agent.run')?.id ?? '', [events]);
+  useEffect(() => {
+    if (connected) void reloadActivity();
+  }, [connected, lastRun, reloadActivity]);
+  // What an agent does inside a run is not announced, so ask while one works.
+  const someoneWorks = !!activity?.running.length;
+  useEffect(() => {
+    if (!someoneWorks) return undefined;
+    const t = window.setInterval(() => void reloadActivity(), 1000);
+    return () => window.clearInterval(t);
+  }, [someoneWorks, reloadActivity]);
+
   const openProject = useCallback(async (path: string) => {
     setError('');
     setBusy(true);
@@ -192,7 +215,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const last = events[events.length - 1];
   useEffect(() => {
     if (!last) return;
-    if (last.type === 'file.change' || last.type === 'git.commit' || last.type === 'git.push' || last.type === 'run.end' || last.type === 'turn.end') {
+    if (last.type === 'file.change' || last.type === 'git.commit' || last.type === 'git.push' || last.type === 'run.end' || last.type === 'turn.end' || last.type === 'agent.run') {
       const t = window.setTimeout(() => void refreshGit(), 600);
       return () => window.clearTimeout(t);
     }
@@ -201,7 +224,12 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   useEffect(() => {
     void refreshGit();
     const t = window.setInterval(() => void refreshGit(), 6000);
-    return () => window.clearInterval(t);
+    const now = (): void => void refreshGit();
+    window.addEventListener('cv:team-changed', now); // an agent of the project is a file
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener('cv:team-changed', now);
+    };
   }, [refreshGit]);
 
   const gitAct = useCallback(
@@ -333,7 +361,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const value: Ctx = {
     root, analysis, events, output, connected, features, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
     terminalOpen, editorOpen, setTerminalOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
-    sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping,
+    sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping, activity, reloadActivity,
   };
   return <CvContext.Provider value={value}>{children}</CvContext.Provider>;
 }

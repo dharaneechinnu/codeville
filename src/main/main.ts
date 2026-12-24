@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, session, shell } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -299,6 +299,25 @@ ipcMain.handle('pick-folder', async () => {
   return r.canceled ? null : (r.filePaths[0] ?? null);
 });
 
+/** An agent finished, failed or needs the person. A click on the notification brings the window back. */
+const shownNotices = new Set<Notification>(); // kept until it is closed, or its click would be lost
+ipcMain.on('notify', (_e, raw: unknown) => {
+  const n = raw as { kind?: unknown; title?: unknown; body?: unknown; sound?: unknown } | null;
+  if (!win || typeof n?.title !== 'string' || typeof n.body !== 'string' || !Notification.isSupported()) return;
+  const note = new Notification({ title: n.title.slice(0, 120), body: n.body.slice(0, 300), silent: n.sound !== true });
+  shownNotices.add(note);
+  note.on('close', () => shownNotices.delete(note));
+  note.on('click', () => {
+    shownNotices.delete(note);
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+  note.show();
+  if (n.kind === 'needs' && !win.isFocused()) win.flashFrame(true);
+});
+
 /** Opens a file of the project in the default editor. Refuses paths outside the project folder. */
 ipcMain.handle('open-file', async (_e, root: unknown, rel: unknown) => {
   if (typeof root !== 'string' || typeof rel !== 'string') return false;
@@ -317,6 +336,7 @@ if (!app.requestSingleInstanceLock()) {
       win.focus();
     }
   });
+  app.setAppUserModelId('com.codevisualizer.app'); // Windows shows notifications only for a named app
   app
     .whenReady()
     .then(start)

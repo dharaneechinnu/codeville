@@ -5,7 +5,7 @@ import { Ico } from './icons.js';
 import { useAgentLink } from './agentlink.js';
 import { openHub } from './aihub.js';
 import { openEngines, useEngines } from './engines.js';
-import { TeamRunCard, TeamToggle, useTeam } from './team.js';
+import { TeamRunCard, TeamToggle, handleOf, useTeam } from './team.js';
 import { api } from './api.js';
 import { buildItems, TurnView, UsageRing, type ChatItem, type ChatTurn } from './chat.js';
 
@@ -130,7 +130,26 @@ export function ChatWidget(): JSX.Element {
     setEngMenu(false);
     localStorage.setItem('cv.chat.engine', id);
   };
+  // "@name" at the start gives the work straight to that agent. While the name is typed, the agents are offered.
+  const callable = (teamInfo?.roles ?? []).filter((r) => r.id !== 'lead' && r.enabled).sort((a, b) => Number(!!b.own) - Number(!!a.own)); // the person's own first
+  const typing = /^@([a-z0-9-]*)$/i.exec(text);
+  const offered = typing ? callable.filter((r) => handleOf(r).startsWith(typing[1]!.toLowerCase()) || r.label.toLowerCase().startsWith(typing[1]!.toLowerCase())) : [];
+  const called = callable.find((r) => handleOf(r) === /^@([a-z0-9-]+)[\s,:]+\S/i.exec(text)?.[1]?.toLowerCase());
+  const byTeam = teamOn || !!called;
   const [confirm, setConfirm] = useState(false);
+  // Another part of the app, or VS Code, puts a request in the box. It is never sent without the person.
+  useEffect(() => {
+    const onDraft = (e: Event): void => {
+      const add = String((e as CustomEvent).detail ?? '');
+      setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${add}` : add));
+      requestAnimationFrame(() => {
+        grow();
+        box.current?.focus();
+      });
+    };
+    window.addEventListener('cv:draft', onDraft);
+    return () => window.removeEventListener('cv:draft', onDraft);
+  }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -237,7 +256,7 @@ export function ChatWidget(): JSX.Element {
       setConfirm(true);
       return;
     }
-    if (teamOn) {
+    if (byTeam) {
       try {
         await api('/api/team/start', { path: root, request: prompt });
         setText('');
@@ -345,10 +364,10 @@ export function ChatWidget(): JSX.Element {
         {note && <NoteCard note={note} onClose={() => setNote(null)} />}
         {confirm && (
           <div className="cc info">
-            <b>Run {teamOn ? 'the team' : engineLabel} in this folder?</b>
+            <b>Run {called ? called.label : teamOn ? 'the team' : engineLabel} in this folder?</b>
             <div>
               <i>Note</i>
-              {teamOn ? `The team runs on ${teamInfo?.engineLabel ?? 'Claude Code'} and can edit files in ${root}. Codeville limits what each agent may change.` : byKey ? `It can read and edit files in ${root}. It asks before it runs a command. What it reads is sent to ${engineLabel}, and the use is billed to your key.` : `It can read and edit files in ${root}. Your ${engineLabel} settings and sign-in apply.`}
+              {byTeam ? `The team runs on ${teamInfo?.engineLabel ?? 'Claude Code'} and can edit files in ${root}. Codeville limits what each agent may change.` : byKey ? `It can read and edit files in ${root}. It asks before it runs a command. What it reads is sent to ${engineLabel}, and the use is billed to your key.` : `It can read and edit files in ${root}. Your ${engineLabel} settings and sign-in apply.`}
             </div>
             <div className="mbtn">
               <button
@@ -365,6 +384,23 @@ export function ChatWidget(): JSX.Element {
           </div>
         )}
         <div className="pbox">
+          {offered.length > 0 && (
+            <div className="menu mentions" role="listbox" aria-label="Give it to">
+              {offered.map((r) => (
+                <button
+                  key={r.id}
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => {
+                    setText(`@${handleOf(r)} `);
+                    box.current?.focus();
+                  }}
+                >
+                  <span><b style={{ color: r.color }}>@{handleOf(r)}</b> {r.job}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <textarea
             ref={box}
             rows={2}
@@ -377,7 +413,10 @@ export function ChatWidget(): JSX.Element {
               grow();
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if ((e.key === 'Tab' || e.key === 'Enter') && offered.length && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                setText(`@${handleOf(offered[0]!)} `);
+              } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void go();
               } else if (e.key === 'Escape' && agentRunning) {

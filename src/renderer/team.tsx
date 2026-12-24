@@ -1,7 +1,8 @@
-/** The development team: a Lead that is always on, and eight specialists it calls only when a request needs them.
+/** The development team: a Lead that is always on, eight specialists and the person's own agents, called only when a request needs them.
  * This file holds the Team page (who is on the team and what each may do) and the run card the Chat shows. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { TeamRun, TeamStage } from '../shared/types.js';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { OwnAgent, TeamRun, TeamStage } from '../shared/types.js';
+import { AgentForm } from './agentform.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
 import { Ico } from './icons.js';
@@ -18,6 +19,10 @@ export interface TeamRole {
   enabled: boolean;
   model: string;
   extra: string;
+  /** What this agent runs on; empty means the same as the rest of the team. */
+  engine: string;
+  /** Set for an agent the person added. */
+  own?: OwnAgent;
 }
 
 interface TeamInfo {
@@ -44,7 +49,8 @@ const problemOf = (e: unknown): Problem => {
   return p ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' };
 };
 
-export const SPECIALISTS = ['product', 'architect', 'ux', 'developer', 'reviewer', 'tester', 'security', 'deployment'];
+/** What to type after @ in the Chat to give a request straight to this agent. */
+export const handleOf = (r: TeamRole): string => r.own?.name ?? r.id;
 
 /** Opens the Team page (App listens for this). */
 export function openTeam(): void {
@@ -53,17 +59,22 @@ export function openTeam(): void {
 
 /** The team's roles and settings, and the latest run: from the backend once, then from the live event stream. */
 export function useTeam(): { info: TeamInfo | null; run: TeamRun | null; reload: () => Promise<void>; save: (b: Record<string, unknown>) => Promise<void> } {
-  const { events } = useCv();
+  const { events, root } = useCv();
   const [info, setInfo] = useState<TeamInfo | null>(null);
   const reload = useCallback(async () => {
-    setInfo(await api<TeamInfo>('/api/team'));
-  }, []);
+    setInfo(await api<TeamInfo>(`/api/team${root ? `?path=${encodeURIComponent(root)}` : ''}`));
+  }, [root]);
   const save = useCallback(async (body: Record<string, unknown>) => {
-    const r = await api<TeamInfo>('/api/team/settings', body);
+    const r = await api<TeamInfo>('/api/team/settings', { ...body, path: root });
     setInfo((old) => ({ ...r, run: old?.run ?? null }));
-  }, []);
+    window.dispatchEvent(new Event('cv:team-changed'));
+  }, [root]);
   useEffect(() => {
-    void reload().catch(() => undefined);
+    // The Chat and the Team page both show the team, so a change in one reaches the other.
+    const load = (): void => void reload().catch(() => undefined);
+    load();
+    window.addEventListener('cv:team-changed', load);
+    return () => window.removeEventListener('cv:team-changed', load);
   }, [reload]);
   const live = useMemo(() => {
     for (let i = events.length - 1; i >= 0; i--) {
@@ -162,7 +173,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
             <b>The Lead picked {run.pick.length === 1 ? 'one specialist' : `${run.pick.length} specialists`}.</b> Add or remove one, then start.
           </p>
           <ul className="trpick">
-            {SPECIALISTS.map((id) => {
+            {(info?.roles ?? []).filter((r) => r.id !== 'lead').map(({ id }) => {
               const p = run.pick.find((x) => x.role === id);
               const on = pickedRoles.includes(id);
               const r = roleOf(id);
@@ -287,6 +298,10 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
 /** The Team page: who is on the team, what each may do, and this computer's settings for them. */
 export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   const { info, run, save } = useTeam();
+  const { root, openEditor } = useCv();
+  // The agent being made or changed: null when the form is closed, 'new' for a new one.
+  const [form, setForm] = useState<OwnAgent | 'new' | null>(null);
+  const [removing, setRemoving] = useState('');
   const link = useAgentLink();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const act = async (body: Record<string, unknown>, text: string): Promise<void> => {
@@ -345,16 +360,60 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
                 </select>
               </label>
             </div>
+            <h2>Your own agents</h2>
+            <p className="mut small">
+              Add the specialist you miss. The Lead calls it when its line fits, or start a message with <code>@its-name</code> to give it the work directly.
+            </p>
+            {form ? (
+              <AgentForm
+                key={form === 'new' ? 'new' : form.id}
+                agent={form === 'new' ? null : form}
+                writer={info.engineLabel}
+                onClose={(saved) => {
+                  setForm(null);
+                  if (saved) setMsg({ ok: true, text: `${saved.label} is on the team.` });
+                }}
+              />
+            ) : (
+              <button className="big ib" disabled={!root} onClick={() => setForm('new')}><Ico name="plus" size={14} /> Add an agent</button>
+            )}
+            <div className="teamgrid">
+              {info.roles.filter((r) => r.own).map((r) => (
+                <RoleCard key={r.id} r={r} engines={info.engines} onSave={act}>
+                  <button className="btn sm" onClick={() => setForm(r.own!)}>Edit</button>
+                  {r.own!.scope === 'project' && <button className="btn sm" onClick={() => { onBack(); openEditor(r.own!.file); }}>Open the file</button>}
+                  {removing === r.id ? (
+                    <>
+                      <button
+                        className="btn sm"
+                        onClick={() => {
+                          setRemoving('');
+                          api('/api/agents/remove', { path: root, name: r.own!.name, scope: r.own!.scope })
+                            .then(() => setMsg({ ok: true, text: `${r.label} left the team.` }))
+                            .catch((e: unknown) => setMsg({ ok: false, text: problemOf(e).what }))
+                            .finally(() => window.dispatchEvent(new Event('cv:team-changed')));
+                        }}
+                      >
+                        Delete its file
+                      </button>
+                      <button className="btn sm" onClick={() => setRemoving('')}>Keep</button>
+                    </>
+                  ) : (
+                    <button className="btn sm" onClick={() => setRemoving(r.id)}>Remove</button>
+                  )}
+                </RoleCard>
+              ))}
+            </div>
             <h2>The team</h2>
             <div className="teamgrid">
-              {info.roles.map((r) => (
-                <RoleCard key={r.id} r={r} onSave={act} />
+              {info.roles.filter((r) => !r.own).map((r) => (
+                <RoleCard key={r.id} r={r} engines={info.engines} onSave={act} />
               ))}
             </div>
             <h2>Rules Codeville enforces</h2>
             <ul className="pagenotes">
               <li>Each agent is started with its own tool list. The Lead, Product manager, Architect, UI and UX designer, Code reviewer and Security reviewer cannot change files at all.</li>
-              <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, nobody .env files.</li>
+              <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, your own agents only what you allowed, nobody .env files or the files that say who the agents are.</li>
               <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands.</li>
               <li>Security always reviews changes that touch sign-in, payments, user input, uploaded files, secrets or packages, even when it is switched off here.</li>
               <li>Broken checks, failed tests and a Code reviewer's findings send the Developer back, up to the number of fix rounds above. Deployment commits the team's files only when the checks pass; you push.</li>
@@ -372,13 +431,15 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   );
 }
 
-function RoleCard({ r, onSave }: { r: TeamRole; onSave: (b: Record<string, unknown>, text: string) => Promise<void> }): JSX.Element {
+function RoleCard({ r, engines, onSave, children }: { r: TeamRole; engines: TeamInfo['engines']; children?: ReactNode; onSave: (b: Record<string, unknown>, text: string) => Promise<void> }): JSX.Element {
   const [model, setModel] = useState(r.model);
   const [extra, setExtra] = useState(r.extra);
+  const [engine, setEngine] = useState(r.engine);
   useEffect(() => {
+    setEngine(r.engine);
     setModel(r.model);
     setExtra(r.extra);
-  }, [r.model, r.extra]);
+  }, [r.model, r.extra, r.engine]);
   const lead = r.id === 'lead';
   return (
     <section className={`teamrole ${r.enabled ? '' : 'off'}`} style={{ ['--c' as string]: r.color }} aria-label={r.label}>
@@ -396,6 +457,13 @@ function RoleCard({ r, onSave }: { r: TeamRole; onSave: (b: Record<string, unkno
       </div>
       <p>{r.job}</p>
       <p className="mut small"><b>May:</b> {r.may}</p>
+      {r.own && (
+        <p className="mut small">
+          <b>Works:</b> {r.own.turn} the Developer{r.own.always ? ', on every request' : ''}{r.own.sendsBack ? '. Can send the Developer back' : ''}. <b>Call it:</b> <code>@{r.own.name}</code> · {r.own.scope === 'project' ? 'in this project' : 'in all your projects'}
+        </p>
+      )}
+      {r.own?.undecided && <p className="small badmsg">Its file does not say what it may change, so it may only read. Press Edit to decide.</p>}
+      {children && <div className="aiprovacts">{children}</div>}
       <details>
         <summary>Instructions and model</summary>
         <pre className="trnote">{r.instructions}</pre>
@@ -403,9 +471,17 @@ function RoleCard({ r, onSave }: { r: TeamRole; onSave: (b: Record<string, unkno
           className="aiprovb"
           onSubmit={(e) => {
             e.preventDefault();
-            void onSave({ roles: { [r.id]: { model, extra } } }, `Saved the ${r.label}'s settings.`);
+            void onSave({ roles: { [r.id]: { model, extra, engine } } }, `Saved the ${r.label}'s settings.`);
           }}
         >
+          <label>
+            <span>Runs on</span>
+            <select id={`team-ai-${r.id}`} value={engine} onChange={(e) => setEngine(e.target.value)}>
+              <option value="">Same as the team</option>
+              {engines.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              {engine && !engines.some((x) => x.id === engine) && <option value={engine}>{engine.replace('key:', '')} (no key)</option>}
+            </select>
+          </label>
           <label>
             <span>Model</span>
             <input id={`team-model-${r.id}`} type="text" list="team-models" value={model} placeholder="default" spellCheck={false} onChange={(e) => setModel(e.target.value)} />

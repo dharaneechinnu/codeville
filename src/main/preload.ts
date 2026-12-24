@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('cv', {
   serverNote: decodeURIComponent(arg('cv-note')),
   getServer: (): Promise<unknown> => ipcRenderer.invoke('server-get'),
   setServer: (choice: unknown): Promise<unknown> => ipcRenderer.invoke('server-set', choice),
+  notify: (n: unknown): void => ipcRenderer.send('notify', n),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('pick-folder'),
   openFile: (root: string, rel: string): Promise<boolean> => ipcRenderer.invoke('open-file', root, rel),
 });

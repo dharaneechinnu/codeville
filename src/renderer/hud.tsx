@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { CvEvent } from '../shared/events.js';
 import { Ico, type IconName } from './icons.js';
 import { useCv } from './state.js';
+import { openAgents } from './agents.js';
+import { noticeOf } from '../shared/notice.js';
 
 function Res({ icon, value, tip, tone = '', onClick }: { icon: IconName; value: React.ReactNode; tip: string; tone?: string; onClick?: () => void }): JSX.Element {
   const body = (
@@ -39,8 +41,20 @@ export function HudBar(): JSX.Element | null {
         tone={!lastTest ? 'dim' : lastTest.failed ? 'bad' : 'go'}
       />
       <Res icon="branch" value={changes} tip={changes ? `${changes} changed files on ${cv.git?.branch ?? 'this branch'}` : 'No changes'} tone={changes ? 'warn' : 'dim'} />
-      <Res icon="bot" value={cv.agentRunning ? 'Busy' : 'Idle'} tip={cv.agentRunning ? 'The agent is working' : 'The agent is idle'} tone={cv.agentRunning ? 'gold busy' : 'dim'} />
+      <AgentsRes />
     </div>
+  );
+}
+
+/** How many agents work, or that one waits for the person. Opens the list of agents. */
+export function AgentsRes(): JSX.Element {
+  const running = useCv().activity?.running ?? [];
+  const waits = running.filter((r) => r.state === 'waiting').length;
+  const n = running.length;
+  return waits ? (
+    <Res icon="bot" value="Needs you" tip="An agent is waiting for you. Show the agents" tone="bad" onClick={openAgents} />
+  ) : (
+    <Res icon="bot" value={n ? `${n} working` : 'Idle'} tip={n ? `${n} at work. Show the agents` : 'No agent is working. Show the agents'} tone={n ? 'gold busy' : 'dim'} onClick={openAgents} />
   );
 }
 
@@ -69,6 +83,11 @@ function toastOf(e: CvEvent): Toast | null {
       return { id: e.id, tone: 'gold', icon: 'push', title: `Pushed ${e.commits} commit${e.commits === 1 ? '' : 's'}`, sub: e.branch };
     case 'turn.end':
       return e.failed ? { id: e.id, tone: 'bad', icon: 'bot', title: 'The agent stopped with an error' } : { id: e.id, tone: 'go', icon: 'bot', title: 'The agent finished' };
+    case 'agent.run': {
+      // A chat turn has its own line above, unless it ended because it needs an OK. A drafted agent shows in its form.
+      const n = (e.run.kind !== 'chat' || e.run.asks) && e.run.kind !== 'agents' ? noticeOf(e.run) : null;
+      return n && { id: `${e.run.id}${e.run.state}${e.run.need}`, tone: n.kind === 'done' ? 'go' : n.kind === 'failed' ? 'bad' : 'gold', icon: 'bot', title: n.title, sub: n.body };
+    }
     default:
       return null;
   }
@@ -90,7 +109,7 @@ export function Toasts(): JSX.Element {
     if (seen.current.size > 2000) seen.current = new Set([...seen.current].slice(-1000));
     const made = fresh.filter((e) => e.ts >= opened.current).map(toastOf).filter((t): t is Toast => !!t);
     if (!made.length) return;
-    setList((l) => [...l, ...made].slice(-3));
+    setList((l) => [...l.filter((x) => !made.some((m) => m.id === x.id)), ...made].slice(-3));
     for (const t of made) window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), t.tone === 'bad' ? 9000 : 5000);
   }, [events]);
   return (

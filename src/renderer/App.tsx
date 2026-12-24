@@ -10,6 +10,7 @@ import { HudBar, Toasts } from './hud.js';
 import { MiniTown } from './minitown.js';
 import { TeamPage, teamModels } from './team.js';
 import { SkillsPage } from './skills.js';
+import { AgentsPage, Notifier } from './agents.js';
 import { CvProvider, useCv } from './state.js';
 import { AnalysisProgress, VizWidget } from './viz.js';
 import { ChatWidget, FilesWidget, GitWidget } from './widgets.js';
@@ -18,6 +19,7 @@ export default function App(): JSX.Element {
   return (
     <CvProvider>
       <Shell />
+      <Notifier />
     </CvProvider>
   );
 }
@@ -38,6 +40,14 @@ function Shell(): JSX.Element {
   const [hub, setHub] = useState<HubTab | null>(null);
   const [team, setTeam] = useState(false);
   const [skills, setSkills] = useState(false);
+  const [agents, setAgents] = useState(false);
+  useEffect(() => {
+    const show = (): void => setAgents(true);
+    window.addEventListener('cv:open-agents', show);
+    return () => window.removeEventListener('cv:open-agents', show);
+  }, []);
+  // The list of agents lies over the other pages, so opening one of those closes it.
+  useEffect(() => setAgents(false), [hub, team, skills]);
   useEffect(() => {
     const open = (tab: HubTab) => (): void => {
       setTeam(false);
@@ -92,6 +102,7 @@ function Shell(): JSX.Element {
         setHub(null);
         setTeam(false);
         setSkills(false);
+        setAgents(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -107,6 +118,7 @@ function Shell(): JSX.Element {
       {hub ? <AIHub tab={hub} setTab={setHub} onBack={() => setHub(null)} /> : null}
       {team ? <TeamPage onBack={() => setTeam(false)} /> : null}
       {skills && cv.root ? <SkillsPage onBack={() => setSkills(false)} /> : null}
+      {agents ? <AgentsPage onBack={() => setAgents(false)} /> : null}
     </>
   );
   if (!cv.analysis) return <>{<Welcome />}{enginesPage}<Toasts /></>;

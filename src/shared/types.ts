@@ -175,3 +175,62 @@ export interface Features {
   visualizer: boolean;
   testVisualizer: boolean;
 }
+
+/** An agent the person added to the team: one Markdown file, in the project or in their own folder. */
+export interface OwnAgent {
+  id: string;
+  name: string;
+  scope: 'project' | 'mine';
+  label: string;
+  color: string;
+  /** When the Lead should call it. */
+  description: string;
+  body: string;
+  may: 'read' | 'tests' | 'build' | 'code';
+  /** The file did not say what it may do, so it may only read. */
+  undecided: boolean;
+  turn: 'before' | 'after';
+  checks: boolean;
+  sendsBack: boolean;
+  always: boolean;
+  file: string;
+}
+
+/** One thing an agent is doing, or did: a chat turn, a team run, or a job such as writing skills. */
+export interface AgentRun {
+  id: string;
+  kind: 'chat' | 'team' | 'skills' | 'agents';
+  title: string;
+  engine: string;
+  root: string;
+  state: 'working' | 'waiting' | 'done' | 'failed' | 'stopped';
+  /** Which agent of the team works now. */
+  who: string;
+  /** The last thing it did. */
+  now: string;
+  /** What it waits for the person to decide. */
+  need: string;
+  detail: string;
+  /** It ended because it wants to do something it needs an OK for. */
+  asks: boolean;
+  actions: number;
+  files: string[];
+  started: number;
+  ended: number | null;
+  outputId: string;
+}
+
+/** Which moments make a notification. `always`: also while the window is in front. */
+export interface NotifySettings {
+  needs: boolean;
+  done: boolean;
+  failed: boolean;
+  always: boolean;
+  sound: boolean;
+}
+
+export interface Activity {
+  running: AgentRun[];
+  recent: AgentRun[];
+  notify: NotifySettings;
+}

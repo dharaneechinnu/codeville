@@ -294,6 +294,8 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `POST /api/skills`, `/build`, `/write`, `/remove`, `/from` | The project's skills: list, make from facts, have an agent write them, remove one, look in or copy from a git repository. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
 | `GET /api/team`, `POST /api/team/settings` | The team's roles and this computer's settings for them. |
+| `POST /api/agents`, `/save`, `/remove`, `/draft` | Your own agents: list, add or change one, remove one, let AI draft one from a sentence. |
+| `GET /api/activity`, `POST /api/notify` | What every agent is doing now and how the last ones ended; when to notify. |
 | `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the design, a serious security finding), stop it. |
 | `POST /api/map/prompt`, `/api/map/clear` | The request that asks the agent to map the project; forget the agent's map. |
 | `GET /api/project/templates`, `POST /api/project/new`, `/clone` | Start a project. |
@@ -301,6 +303,31 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 
 Errors come back as `{"error": "..."}`, and for git and project actions also as a `problem`: what broke, why, the file and
 line if any, and what to do next.
+
+## Your own agents
+
+On the **Team** page, press **Add an agent**. Describe who you need and AI fills in the form, start from a ready one
+(Copywriter, Accessibility checker, Database expert, Speed checker, Docs writer), or write it yourself. You decide:
+
+- when the Lead should call it, or that it joins every request;
+- what it may change: nothing, test files, docs and build files, or project files. Codeville puts back anything else;
+- if it works before or after the Developer, may run the project's checks, and may send the Developer back;
+- which of your AIs and which model it runs on.
+
+Start a message in the Chat with `@its-name` to give it the work directly, without the Lead. The other agents answer to
+their names too (`@tester`, `@developer`).
+
+Each agent is one file, `.claude/agents/<name>.md`, which Claude Code reads as well. Keep it in the project and commit it to
+share it, or keep it on your computer for all your projects. An agent file that does not say what it may change may only read
+until you decide. No agent can change the agent files or the settings that make commands run.
+
+## Seeing agents work, and notifications
+
+The robot in the top bar shows how many agents work, or that one needs you. Press it to see each one: what it is doing now, how
+long, its actions and changed files, and a Stop button. The last 30 runs since the start are listed below.
+
+Codeville sends a notification of the system when an agent needs you, finished or stopped with a problem, as long as another
+window is in front. Choose which ones on the same page.
 
 ## The team
 

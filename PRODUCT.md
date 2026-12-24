@@ -20,7 +20,7 @@ Codeville is a desktop workspace that makes an agent's work visible. It draws th
 One coding agent for whatever AI the user brings: any provider's key, a local model or an existing account. The team that checks and corrects its own work and the project's own skills are the core. The visualizers sit beside that as optional features, off until the admin switches them on. The block town, the test "shopper" walk-through and plain-language failure messages are the distinctive mechanisms.
 
 ## Capabilities
-Chat with Claude Code (streaming, Allow and continue, Try again), Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.
+Chat with Claude Code (streaming, Allow and continue, Try again), a team of agents including your own (`@name`), a live list of running agents, desktop notifications, Visualizer (Build / Flow / Test), Files by feature or folder with git badges, Source control, Terminal and Editor popups, Extensions, adjustable layout, hologram mode (hand-gesture control, camera image never shown or saved), welcome screen with Git / Claude Code / Node checks and templates.
 
 ## Constraints and facts to preserve
 - Windows 10/11 64-bit only; installer is not code-signed yet (SmartScreen warning).

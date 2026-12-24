@@ -4,6 +4,7 @@ import os
 import stat
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -218,3 +219,11 @@ def test_the_team_uses_the_key_when_there_is_no_claude_code(fake, monkeypatch, t
     ai.update_settings("groq", clear_key=True)
     ai.update_settings("ollama", make_active=True)
     assert team.pick_engine() == "claude"
+
+
+def test_the_agent_never_downloads_packages(tmp_path, monkeypatch):
+    """A new settings folder makes OpenCode fetch its plugin package from npm; ours says the package is there."""
+    monkeypatch.setattr(keyagent, "config_dir", lambda: str(tmp_path / "home"))
+    folder = Path(keyagent._env({}, str(tmp_path))["XDG_CONFIG_HOME"]) / "opencode"
+    assert (folder / "node_modules").is_dir()
+    assert json.loads((folder / "package-lock.json").read_text())["packages"][""]["dependencies"] == {"@opencode-ai/plugin": "*"}

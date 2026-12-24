@@ -194,6 +194,16 @@ def settings_for(pid: str, model: str, base: str, key_file: Optional[str], root:
     return cfg
 
 
+def _no_install(folder: Path) -> None:
+    """OpenCode downloads the package for writing plugins from npm into a new settings folder (18 MB) before its first
+    answer. Codeville uses no plugins, so the folder says the package is there: the first message works offline and at once."""
+    lock = folder / "package-lock.json"
+    if lock.is_file():
+        return
+    (folder / "node_modules").mkdir(parents=True, exist_ok=True)
+    lock.write_text(json.dumps({"lockfileVersion": 3, "packages": {"": {"dependencies": {"@opencode-ai/plugin": "*"}}}}), encoding="utf8")
+
+
 def _env(cfg: dict, root: str) -> dict:
     home = Path(config_dir()) / "opencode"
     env = engines.child_env(quiet=True)
@@ -202,6 +212,7 @@ def _env(cfg: dict, root: str) -> dict:
     for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_CACHE_HOME", "cache"), ("XDG_STATE_HOME", "state")):
         (home / sub).mkdir(parents=True, exist_ok=True)
         env[var] = str(home / sub)
+    _no_install(home / "config" / "opencode")
     env.update(OPENCODE_CONFIG_CONTENT=json.dumps(cfg), OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_PURE="1",
                OPENCODE_DISABLE_AUTOUPDATE="1", OPENCODE_DISABLE_MODELS_FETCH="1", OPENCODE_DISABLE_LSP_DOWNLOAD="1")
     env["PWD"] = str(Path(root).resolve())  # OpenCode believes this before its real folder
