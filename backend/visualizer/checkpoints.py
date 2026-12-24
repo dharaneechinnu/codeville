@@ -263,8 +263,8 @@ def take(root: str, title: str, kind: str = "chat", alone: Optional[list] = None
     return c
 
 
-def before(hub, root: str, title: str, kind: str = "chat") -> Optional[str]:
-    """A checkpoint for work that is about to start. The work goes on without one when it cannot be made."""
+def before(hub, root: str, title: str, kind: str = "chat", plan: bool = False) -> Optional[str]:
+    """A checkpoint for work that is about to start; `plan` marks a message that only asks for a plan. The work goes on without one when it cannot be made."""
     try:
         cid, why = take(root, title, kind)["id"], ""
     except CheckpointProblem as err:
@@ -273,7 +273,7 @@ def before(hub, root: str, title: str, kind: str = "chat") -> Optional[str]:
         log.exception("no checkpoint")
         cid, why = None, "The log of Codeville Server says more."
     if kind == "chat":
-        hub.push({"type": "checkpoint", "source": "app", "checkpoint": cid or "", "title": " ".join(title.split())[:80], **({"why": why} if why else {})})
+        hub.push({"type": "checkpoint", "source": "app", "checkpoint": cid or "", "title": " ".join(title.split())[:80], **({"why": why} if why else {}), **({"plan": True} if plan else {})})
     return cid
 
 

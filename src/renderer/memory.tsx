@@ -277,7 +277,7 @@ export function MemoryPage({ onBack }: { onBack: () => void }): JSX.Element {
   }, [root]);
 
   const add = async (): Promise<void> => {
-    if (await act('/api/memory/save', { text, kind, everywhere })) setText('');
+    if (await act('/api/memory/save', { text, kind, everywhere })) setText((now) => (now === text ? '' : now));
   };
   const all = info?.memories ?? [];
   const asked = all.filter((m) => !m.kept);

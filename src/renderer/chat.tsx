@@ -25,6 +25,8 @@ export interface ChatTurn {
   prompt?: string;
   /** How the files were before this message, or why that could not be kept. */
   checkpoint?: { id: string; why?: string };
+  /** It asked for a plan only: nothing was changed. */
+  plan?: boolean;
   steps: Step[];
   answer: string;
   ended: boolean;
@@ -84,7 +86,10 @@ export function buildItems(events: CvEvent[], root: string): ChatItem[] {
     else if (e.type === 'prompt') {
       const t = turn(e, e.text);
       // It is made just before the message is sent, so it belongs to the next message with those words.
-      if (point && e.text.trim().split(/\s+/).join(' ').startsWith(point.title)) t.checkpoint = { id: point.checkpoint, why: point.why };
+      if (point && e.text.trim().split(/\s+/).join(' ').startsWith(point.title)) {
+        t.checkpoint = point.plan ? undefined : { id: point.checkpoint, why: point.why };
+        t.plan = point.plan;
+      }
       point = null;
     } else if (e.type === 'checkpoint.back') {
       items.push({ kind: 'note', id: e.id, text: `You put ${e.files === 1 ? 'one file' : `${e.files} files`} back to before “${e.title.replace(/^Before going back to: /, '')}”.`, undo: e.undo });
@@ -179,6 +184,25 @@ function Prompt({ text, waiting }: { text: string; waiting?: boolean }): JSX.Ele
   );
 }
 
+/** The plan, before anything is built: read it, change it, then start. */
+function PlanCard({ text, who, onBuild }: { text: string; who: string; onBuild?: (plan: string) => void }): JSX.Element {
+  const [mine, setMine] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const now = mine ?? text;
+  return (
+    <section className="plancard" aria-label="Plan">
+      <div className="planh"><b>Plan</b><span className="mut small">{who}{mine !== null && mine !== text ? ' · changed by you' : ''}</span></div>
+      {editing ? <textarea aria-label="Change the plan" value={now} rows={Math.min(24, now.split('\n').length + 2)} onChange={(e) => setMine(e.target.value)} /> : <Md text={now} />}
+      <div className="mbtn">
+        {onBuild && <button className="big" disabled={!now.trim()} onClick={() => onBuild(now.trim())}>Build this</button>}
+        {onBuild && <button onClick={() => setEditing((v) => !v)}>{editing ? 'Show it' : 'Change it'}</button>}
+        <Copy text={now} />
+      </div>
+      {onBuild && <p className="small mut">Nothing is changed yet. You can also answer its questions below: with Plan on, it writes a new plan.</p>}
+    </section>
+  );
+}
+
 export interface TurnProps {
   turn: ChatTurn;
   root: string;
@@ -189,11 +213,13 @@ export interface TurnProps {
   onOpen: (path: string) => void;
   /** Sends this turn's prompt again. */
   onRetry?: () => void;
+  /** Builds the plan of this turn, as the person left it. */
+  onBuild?: (plan: string) => void;
   /** Lets the agent run what it was refused in this turn, and go on. */
   onAllow?: () => void;
 }
 
-export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow }: TurnProps): JSX.Element {
+export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBuild }: TurnProps): JSX.Element {
   const running = !!live?.running;
   const parts = live?.parts ?? [];
   // While it works, and when it ended without a final message, the live stream is the best account of the turn.
@@ -221,7 +247,8 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow }: Tu
       ) : (
         <>
           {turn.steps.length > 0 && <Steps steps={turn.steps} onOpen={onOpen} />}
-          {turn.answer && !stopped && (
+          {turn.answer && !stopped && turn.plan && !turn.failed && <PlanCard text={turn.answer} who={who} onBuild={onBuild} />}
+          {turn.answer && !stopped && !(turn.plan && !turn.failed) && (
             <div className={`m ai ${turn.failed ? 'failed' : ''}`}>
               <span className="who">{who}{turn.failed ? ' · did not finish' : ''}</span>
               <Md text={turn.answer} />
@@ -234,7 +261,7 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow }: Tu
           {turn.ended && !turn.answer && <div className="tool dim"><i /><span className="steptext">Finished without a message.</span></div>}
         </>
       )}
-      {onAllow && !running && turn.ended && turn.steps.some((s) => s.bad) && (
+      {onAllow && !turn.plan && !running && turn.ended && turn.steps.some((s) => s.bad) && (
         <div className="cc warn" role="status">
           <b>{who} was stopped {turn.steps.filter((s) => s.bad).length === 1 ? 'once' : `${turn.steps.filter((s) => s.bad).length} times`}: it needs your OK</b>
           {turn.steps.filter((s) => s.bad).map((s) => <code key={s.id} className="asked">{s.text.replace(/^Ran /, '')}</code>)}

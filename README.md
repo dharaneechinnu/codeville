@@ -104,6 +104,14 @@ repository is not used for it. Left alone: what git ignores, installed packages,
 5 MB. Work that Claude Code does in a terminal, outside Codeville, has no such point. The code is
 `backend/visualizer/checkpoints.py`.
 
+## Plan first
+
+With **Plan** on in the message box, the agent can only read. It answers with a plan: what you get, the steps and their
+files, how to check it, and its questions. Change the plan in place, answer below for a new one, or press **Build this**,
+which starts the work in the same conversation. The limit is not a request to the agent: it is started without any tool
+that edits or runs commands. Amp has no such mode, so it cannot plan first. The team has its own moment for this: it waits
+for your OK on the design.
+
 ## Inside VS Code and Cursor
 
 `extension/` is Codeville as an extension: the Chat, the team, agents at work, skills, memory and the AI Hub in a side

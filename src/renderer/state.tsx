@@ -69,14 +69,15 @@ interface Ctx {
   gitAct: (path: string, body: Record<string, unknown>) => Promise<boolean>;
   run: (command: string, cwd?: string) => Promise<void>;
   /** Sends a prompt to an AI engine. Claude Code continues the project's conversation unless `fresh` starts a new one or `sessionId` names another. */
-  sendPrompt: (prompt: string, model: string, opts?: { fresh?: boolean; sessionId?: string; engine?: string; allowDenied?: boolean; attach?: string[] }) => Promise<boolean>;
+  sendPrompt: (prompt: string, model: string, opts?: { fresh?: boolean; sessionId?: string; engine?: string; allowDenied?: boolean; attach?: string[]; plan?: boolean }) => Promise<boolean>;
   /** What the agent has said and done in the prompt that is running, or that ran last. */
   agentParts: LivePart[];
   agentRunning: boolean;
   /** When the last prompt was sent. */
   agentSince: number;
   /** A prompt that was sent and has not come back from the agent yet. The chat shows it at once. */
-  pending: { text: string; at: number } | null;
+  /** `after` is the time of the last event before it was sent, on the server's clock: what is newer belongs to it. */
+  pending: { text: string; at: number; after: number } | null;
   /** Forgets the waiting prompt, when the chat moves to another conversation. */
   clearPending: () => void;
   /** Asks the connected agent to read the code and write the project map; the town rebuilds when it has. */
@@ -134,7 +135,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const [recent, setRecent] = useState<string[]>(readRecent);
   const [agentRun, setAgentRun] = useState<string | null>(null);
   const [agentSince, setAgentSince] = useState(0);
-  const [pending, setPending] = useState<{ text: string; at: number } | null>(null);
+  const [pending, setPending] = useState<{ text: string; at: number; after: number } | null>(null);
   const [sending, setSending] = useState(false);
   const clearPending = useCallback(() => setPending(null), []);
 
@@ -279,16 +280,18 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
     [root],
   );
 
+  const latest = useRef(0);
+  latest.current = events[events.length - 1]?.ts ?? 0;
   const sendPrompt = useCallback(
-    async (prompt: string, model: string, opts?: { fresh?: boolean; sessionId?: string; engine?: string; allowDenied?: boolean; attach?: string[] }): Promise<boolean> => {
+    async (prompt: string, model: string, opts?: { fresh?: boolean; sessionId?: string; engine?: string; allowDenied?: boolean; attach?: string[]; plan?: boolean }): Promise<boolean> => {
       if (!root) return false;
       try {
         const sentAt = Date.now() - 500;
-        setPending({ text: prompt, at: sentAt });
+        setPending({ text: prompt, at: sentAt, after: latest.current });
         // From this moment it is working: starting the agent takes a few seconds, and the chat says so.
         setAgentRun(null);
         setSending(true);
-        const r = await api<{ runId: string }>('/api/agent/send', { path: root, prompt, model, fresh: opts?.fresh ?? false, sessionId: opts?.sessionId ?? '', engine: opts?.engine ?? 'claude', allowDenied: opts?.allowDenied ?? false, attach: opts?.attach ?? [] });
+        const r = await api<{ runId: string }>('/api/agent/send', { path: root, prompt, model, fresh: opts?.fresh ?? false, sessionId: opts?.sessionId ?? '', engine: opts?.engine ?? 'claude', allowDenied: opts?.allowDenied ?? false, attach: opts?.attach ?? [], plan: opts?.plan ?? false });
         setAgentSince(sentAt);
         setAgentRun(r.runId);
         return true;
@@ -341,14 +344,9 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const agentRunning = useMemo(() => {
     if (sending) return true;
     if (!agentRun) return false;
-    // Only an ending that came after this prompt was sent counts; earlier turns ended too.
-    for (let i = events.length - 1; i >= 0; i--) {
-      const e = events[i];
-      if (e && e.ts < agentSince) break;
-      if (e?.type === 'turn.end' && e.source === 'app') return false;
-    }
-    return true;
-  }, [events, agentRun, agentSince, sending]);
+    // The run says itself that it is over. Times do not decide it: the turn before can have ended a moment ago.
+    return !events.some((e) => e.type === 'agent.run' && e.run.id === agentRun && ['done', 'failed', 'stopped'].includes(e.run.state));
+  }, [events, agentRun, sending]);
 
   const select = useCallback((path: string | null) => {
     setSelected(path);

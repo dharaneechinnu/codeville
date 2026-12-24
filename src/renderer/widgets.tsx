@@ -123,6 +123,16 @@ export function ChatWidget(): JSX.Element {
       // Remembering the switch is a convenience only.
     }
   };
+  // Plan first: the agent can only read, and answers with a plan. The team has its own moment to agree on a design.
+  const [planOn, setPlanOn] = useState(() => localStorage.getItem('cv.chat.plan') === '1');
+  const setPlan = (v: boolean): void => {
+    setPlanOn(v);
+    try {
+      localStorage.setItem('cv.chat.plan', v ? '1' : '0');
+    } catch {
+      // Remembering the switch is a convenience only.
+    }
+  };
   const { run: teamRun, info: teamInfo } = useTeam();
   const myTeamRun = teamRun && root && teamRun.root.replace(/[\\/]+$/, '').toLowerCase() === root.replace(/[\\/]+$/, '').toLowerCase() ? teamRun : null;
   const teamBusy = !!myTeamRun && !['done', 'stopped', 'failed'].includes(myTeamRun.state);
@@ -215,14 +225,14 @@ export function ChatWidget(): JSX.Element {
       }
       return null;
     };
-    if (pending && !seen.some((e) => e.type === 'prompt' && e.ts >= pending.at - 1500)) {
+    if (pending && !seen.some((e) => e.type === 'prompt' && e.ts > pending.after)) {
       const end = lastTurn();
       // It ended before it could report the prompt (it could not start): the prompt still belongs above its error.
-      if (end && end.prompt === undefined && end.ts >= pending.at - 1500) end.prompt = pending.text;
+      if (end && end.prompt === undefined && end.ts > pending.after) end.prompt = pending.text;
       else list.push({ kind: 'turn', turn: { id: `pending${pending.at}`, ts: pending.at, prompt: pending.text, steps: [], answer: '', ended: false, failed: false } });
     }
     const end = lastTurn();
-    return { shown: list, liveTurn: end && pending && end.ts >= pending.at - 1500 ? end : null };
+    return { shown: list, liveTurn: end && pending && end.ts > pending.after ? end : null };
   }, [items, pending, seen]);
 
   // Follow the answer as it is written, unless the user has scrolled up to read something.
@@ -262,11 +272,11 @@ export function ChatWidget(): JSX.Element {
   };
 
   /** Sends one prompt to the engine and the session that are picked. */
-  const send = async (prompt: string, allowDenied = false, withNotes: string[] = []): Promise<boolean> => {
+  const send = async (prompt: string, allowDenied = false, withNotes: string[] = [], plan = false): Promise<boolean> => {
     toEnd();
     // A new session starts a fresh conversation; a picked older one is continued; otherwise the current one goes on.
     // Only Claude Code has named models and sessions; the other engines take the prompt on its own.
-    return sendPrompt(prompt, engine === 'claude' ? model : '', { fresh: picked === 'new', sessionId: picked && picked !== 'new' ? picked : undefined, engine, allowDenied, attach: withNotes });
+    return sendPrompt(prompt, engine === 'claude' ? model : '', { fresh: picked === 'new', sessionId: picked && picked !== 'new' ? picked : undefined, engine, allowDenied, attach: withNotes, plan });
   };
 
   const go = async (): Promise<void> => {
@@ -276,7 +286,7 @@ export function ChatWidget(): JSX.Element {
     if (keepIt) {
       try {
         await remember(root, keepIt);
-        setText('');
+        setText((now) => (now === text ? '' : now));
         requestAnimationFrame(grow);
         setNote({ kind: 'ok', title: 'Every agent will be told that from now on', next: 'Change or remove it on the Memory page.' });
       } catch (err) {
@@ -298,7 +308,7 @@ export function ChatWidget(): JSX.Element {
       try {
         await api('/api/team/start', { path: root, request: prompt, attach: attached.map((s) => s.id) });
         setAttached([]);
-        setText('');
+        setText((now) => (now === text ? '' : now));
         requestAnimationFrame(grow);
       } catch (err) {
         const p = (err as { problem?: { what: string; why: string[]; next: string } }).problem;
@@ -311,7 +321,7 @@ export function ChatWidget(): JSX.Element {
     requestAnimationFrame(grow);
     const notes = attached;
     setAttached([]);
-    if (!(await send(prompt, false, notes.map((s) => s.id)))) {
+    if (!(await send(prompt, false, notes.map((s) => s.id), planOn))) {
       setAttached(notes);
       setText((now) => now || prompt);
       requestAnimationFrame(grow);
@@ -396,7 +406,11 @@ export function ChatWidget(): JSX.Element {
               who={it.turn === liveTurn ? engineLabel : ((shownId && agents.get(shownId)) || 'Claude Code')}
               live={it.turn === liveTurn ? { parts: agentParts, since: (pending?.at ?? agentSince) + 500, running: agentRunning } : undefined}
               onOpen={openEditor}
-              onRetry={i === shown.length - 1 && !agentRunning && it.turn.prompt ? () => void send(it.turn.prompt!) : undefined}
+              onRetry={i === shown.length - 1 && !agentRunning && it.turn.prompt ? () => void send(it.turn.prompt!, false, [], it.turn.plan) : undefined}
+              onBuild={i === shown.length - 1 && !agentRunning ? (plan) => {
+                setPlan(false);
+                void send(`Build this plan:\n\n${plan}`);
+              } : undefined}
               onAllow={i === shown.length - 1 && !agentRunning && talks && picked !== 'new' ? () => void send('I allow it. Run what you were stopped from running, then finish.', true) : undefined}
             />
           ),
@@ -457,7 +471,7 @@ export function ChatWidget(): JSX.Element {
             rows={2}
             value={text}
             aria-label="Prompt"
-            placeholder={!root ? 'Open a project first' : teamOn ? 'Describe a feature or a fix for the team' : 'Describe what to build or fix'}
+            placeholder={!root ? 'Open a project first' : teamOn ? 'Describe a feature or a fix for the team' : planOn ? 'Describe what to plan. Nothing is changed yet' : 'Describe what to build or fix'}
             disabled={!root}
             onChange={(e) => {
               setText(e.target.value);
@@ -484,6 +498,11 @@ export function ChatWidget(): JSX.Element {
           <div className="pbar">
             <ContextPicker picked={attached} onPick={attach} />
             <TeamToggle on={teamOn} onChange={setTeam} />
+            {!teamOn && (
+              <button className="ch team" aria-pressed={planOn} aria-label="Plan first" onClick={() => setPlan(!planOn)} title={planOn ? 'Plan is on: the agent only reads, and answers with a plan' : 'Plan first: see the plan before anything is changed'}>
+                <Ico name="plan" size={13} /> <span>Plan</span>
+              </button>
+            )}
             {!teamOn && <div className="menuwrap">
               <button className="ch" aria-haspopup="menu" onClick={() => setEngMenu((v) => !v)} title="AI engine">
                 {engineLabel}

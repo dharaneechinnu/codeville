@@ -37,20 +37,19 @@ documentation in December 2026; the other rows are general knowledge and worth c
 | Specialists and own agents | yes | yes | yes | yes, with limits Codeville enforces |
 | Runs the project's checks and corrects itself | when asked | when asked | when asked | built into the team |
 | Undo what an agent did (checkpoints) | yes | yes | yes | yes, also what a command changed |
-| **Plan first, then build** | yes | yes | yes | team only (you approve the design) |
+| Plan first, then build | yes | yes | yes | yes, and you can edit the plan |
 | **Several agents at once, each on its own copy** | yes | yes | yes | **no** |
 | **Your own MCP servers** | yes | yes | yes | **no** |
 
 The bold rows are the gaps. In this order they help most:
 
-1. **Plan first** in the Chat: the agent only reads and writes a plan; you change it, then press Build.
-2. **Background agents**, each in its own git worktree, with a review before merging.
-3. **MCP servers of your own.**
+1. **Background agents**, each in its own git worktree, with a review before merging.
+2. **MCP servers of your own.**
 
 ## Next
 
 - [x] **Checkpoints** — going back to before any message or team run.
-- [ ] **Plan first** in the Chat.
+- [x] **Plan first** in the Chat.
 - [ ] **MCP servers of your own** — add, list and switch off tool servers per project.
 - [ ] **Background agents** — several at once, each in its own git worktree, with a review before merging.
 - [~] **Codeville inside VS Code and Cursor** — the extension is built and tested in VS Code 1.108 on Linux. Left: try it in

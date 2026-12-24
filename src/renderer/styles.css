@@ -263,6 +263,10 @@ select { padding-right: 4px; }
 .m.ai.failed { border: 1px solid color-mix(in srgb, var(--bad) 50%, transparent); border-radius: var(--r2); background: color-mix(in srgb, var(--bad) 9%, var(--bg)); padding: 10px 12px; }
 .m.ai.failed .who { color: var(--bad); }
 .m.live { color: var(--muted); }
+.plancard { align-self: stretch; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--r2); }
+.plancard p { margin: 0; }
+.planh { display: flex; align-items: baseline; gap: 8px; }
+.plancard textarea { width: 100%; resize: vertical; border: 1px solid var(--edge); border-radius: var(--r); background: var(--field); color: var(--text); font: 12.5px/1.55 var(--code); padding: 8px 10px; }
 .goback { align-self: flex-end; max-width: 100%; margin: 0; color: var(--muted); }
 .goback.open { align-self: stretch; }
 .goback.small { font-size: 12px; text-align: right; }
@@ -270,7 +274,7 @@ select { padding-right: 4px; }
 .goback.open .gbtn { display: none; }
 .gbtn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .gbtn:disabled { opacity: .5; }
-.gbpanel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r2); color: var(--text); }
+.gbpanel { scroll-margin-bottom: 52px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r2); color: var(--text); }
 .gbpanel p { margin: 0; }
 .gbpanel ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
 .gbpanel label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 3px 0; cursor: pointer; }
@@ -301,6 +305,8 @@ select { padding-right: 4px; }
 .tolatest { position: absolute; left: 50%; transform: translateX(-50%); bottom: 140px; z-index: 2; font-size: 12px; background: var(--raise); border: 1px solid var(--line2); border-radius: 999px; color: var(--text); padding: 4px 12px; box-shadow: var(--shadow); }
 .composer { padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 6px; }
 .composer > * { width: 100%; max-width: 860px; margin-inline: auto; }
+.composer { container: composer / inline-size; }
+@container composer (max-width: 340px) { .pbar > .ch.team span { display: none; } }
 .pbox { position: relative; border: 1px solid var(--edge); border-radius: var(--r3); background: var(--field); display: flex; flex-direction: column; }
 .pbox:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .pbox textarea { width: 100%; resize: none; border: none; background: transparent; color: var(--text); font: 13.5px/1.5 var(--ui); padding: 10px 12px 4px; max-height: 180px; }

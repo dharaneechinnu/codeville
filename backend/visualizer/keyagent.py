@@ -142,6 +142,11 @@ def chat_permission(accept_edits: bool, also_allow: Optional[list] = None) -> di
     return rules
 
 
+def plan_permission() -> dict:
+    """Reading only: no edits, no commands, and nobody is asked."""
+    return role_permission([], [t for t in agent.SAFE_TOOLS if t != "save_project_map"])
+
+
 def role_permission(tools: list, mcp: list) -> dict:
     """What one agent of the team may do: only its own tools, and never a command."""
     rules: dict = {"*": "deny", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
@@ -404,7 +409,7 @@ _denied: dict = {}  # the same key -> {"session", "items"}: what the agent was n
 
 def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[Callable[[str, str, str], None]] = None,
          accept_edits: bool = True, session_id: Optional[str] = None, fresh: bool = False, allow_denied: bool = False,
-         attach: Optional[list] = None) -> str:
+         attach: Optional[list] = None, plan: bool = False) -> str:
     """One prompt in the Chat. The project's conversation with this engine goes on unless `fresh` starts a new one."""
     key = (agent._key(cwd), engine)
     with agent._lock:
@@ -418,8 +423,8 @@ def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[
             "That cannot be allowed from here", ["Only one plain command at a time can be allowed, in the conversation that asked for it"],
             "Run it yourself in the Terminal, then tell the agent to go on.",
         ))
-    given, mark = agent._with_context(cwd, prompt, attach, resume)
-    proc, model, cleanup = launch(engine, cwd, chat_permission(accept_edits, also), session=resume)
+    given, mark = agent._with_context(cwd, prompt, attach, resume, plan)
+    proc, model, cleanup = launch(engine, cwd, plan_permission() if plan else chat_permission(accept_edits, also), session=resume)
     run_id = new_id("agent")
     run = agent.AgentRun(run_id, proc)
     with agent._lock:

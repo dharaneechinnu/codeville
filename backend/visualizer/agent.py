@@ -43,6 +43,14 @@ SAFE_TOOLS = (
     "remember", "recall", "read_session",
 )
 ALLOWED_TOOLS = [f"mcp__{server}__{tool}" for server in (MCP_NAME, f"plugin_code-visualizer_{MCP_NAME}") for tool in SAFE_TOOLS]
+# Plan first: the agent gets no tool that changes a file or runs a command, so it cannot start early.
+PLAN_TOOLS = ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "TodoWrite")
+PLAN = (
+    "Plan only, for this one message. Do not change any file and do not run commands: you have no tools for that now. Read what you need, "
+    "then answer with the plan in Markdown, for a person who will change it and may not be a programmer: one sentence on what they get, the "
+    "steps in order with the files each one touches, how to check that it works, and the questions you need answered, if any. Keep it "
+    "short. The person starts the work themselves."
+)
 NOT_SIGNED_IN = re.compile(r"(invalid api key|please run /login|not logged in|authentication_error|oauth token has expired)", re.I)
 NO_SESSION = re.compile(r"no conversation found", re.I)
 # How much of a prompt and of an answer is kept in the conversation. Long answers are common: a plan, a review, a file.
@@ -143,21 +151,24 @@ def mcp_config() -> Optional[str]:
 
 
 def build_args(exe: str, model: Optional[str], accept_edits: bool, resume: Optional[str], hooked: bool,
-               also_allow: Optional[list] = None) -> list:
+               also_allow: Optional[list] = None, plan: bool = False) -> list:
     """The prompt itself goes in on standard input, so long prompts with new lines survive every shell."""
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
     if resume:
         args += ["--resume", resume]
     if model:
         args += ["--model", model]
-    if accept_edits:
+    if plan:
+        args += ["--tools", ",".join(PLAN_TOOLS)]
+    elif accept_edits:
         args += ["--permission-mode", "acceptEdits"]
     if not hooked:
         cfg = mcp_config()
         if cfg:
             args += ["--mcp-config", cfg]
     # What the user allowed for this one prompt goes in as its own values, so a comma in a command stays in it.
-    args += ["--allowedTools", ",".join(ALLOWED_TOOLS), *(also_allow or [])]
+    allowed = [t for t in ALLOWED_TOOLS if not (plan and t.endswith("save_project_map"))]
+    args += ["--allowedTools", ",".join(allowed), *(also_allow or [])]
     return args
 
 
@@ -295,7 +306,10 @@ class Turn:
                     **({"usage": self.usage} if self.usage else {})})
 
 
-def _with_context(cwd: str, prompt: str, attach: Optional[list], session: Optional[str]) -> tuple:
+def _with_context(cwd: str, prompt: str, attach: Optional[list], session: Optional[str], plan: bool = False) -> tuple:
+    if plan:
+        given, mark = _with_context(cwd, prompt, attach, session)
+        return memory.beside(given, PLAN), mark
     try:
         return memory.with_context(cwd, prompt, attach, session)
     except memory.MemoryProblem as err:
@@ -308,10 +322,11 @@ def _with_context(cwd: str, prompt: str, attach: Optional[list], session: Option
 def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = None,
                 on_output: Optional[Callable[[str, str, str], None]] = None, accept_edits: bool = True,
                 session_id: Optional[str] = None, fresh: bool = False, engine: str = "claude",
-                allow_denied: bool = False, attach: Optional[list] = None) -> str:
+                allow_denied: bool = False, attach: Optional[list] = None, plan: bool = False) -> str:
     """Sends one prompt. With Claude Code it continues the project's conversation unless `fresh` asks for a new one or
     `session_id` names another one to continue. Any other engine gets the prompt on its own. What the person wants
-    remembered goes in front of it, and the notes of the earlier conversations in `attach`."""
+    remembered goes in front of it, and the notes of the earlier conversations in `attach`. With `plan` the agent can
+    only read, and answers with a plan."""
     show = on_output
 
     def on_output(line: str, stream: str, run_id: str) -> None:  # noqa: F811 - the same callback, and the run is noted
@@ -322,11 +337,11 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
     if engine.startswith("key:"):
         from . import keyagent  # it builds on this module, so it is loaded when it is needed
 
-        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied, attach)
+        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied, attach, plan)
     if session_id and session_id.startswith("ses_"):
         session_id = None  # a conversation of a key engine; Claude Code cannot continue it
     if engine != "claude":
-        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits, attach)
+        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits, attach, plan)
     exe = claude_path()
     if not exe:
         raise AgentProblem(problem(
@@ -347,11 +362,11 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             "There is nothing to allow any more", ["Codeville was restarted, or another prompt or conversation came in between"],
             "Send your request again. If Claude Code is stopped again, allow it then.",
         ))
-    given, mark = _with_context(cwd, prompt, attach, resume)
+    given, mark = _with_context(cwd, prompt, attach, resume, plan)
     hooked = plugin_installed()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     proc = subprocess.Popen(
-        build_args(exe, model, accept_edits, resume, hooked, also_allow), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        build_args(exe, model, accept_edits, resume, hooked, also_allow, plan), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         stdin=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=flags,
     )
     try:
@@ -391,14 +406,14 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
 
 
 def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Optional[str],
-                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool, attach: Optional[list] = None) -> str:
+                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool, attach: Optional[list] = None, plan: bool = False) -> str:
     """An engine without Claude Code's stream: the prompt goes in on standard input and its lines are shown as they come."""
     try:
         label = engines.spec(engine)["label"]
-        args = engines.agent_command(engine, model, accept_edits)
+        args = engines.plan_command(engine, model) if plan else engines.agent_command(engine, model, accept_edits)
     except engines.EngineProblem as err:
         raise AgentProblem(err.problem) from None
-    given, _ = _with_context(cwd, prompt, attach, None)
+    given, _ = _with_context(cwd, prompt, attach, None, plan)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         proc = subprocess.Popen(

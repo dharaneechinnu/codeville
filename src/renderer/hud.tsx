@@ -92,6 +92,10 @@ function toastOf(e: CvEvent): Toast | null {
   }
 }
 
+/** The conversation is on the screen and says it already. */
+const chatShows = (e: CvEvent): boolean =>
+  (e.type === 'turn.end' || (e.type === 'agent.run' && (e.run.kind === 'chat' || e.run.kind === 'team'))) && !!document.querySelector<HTMLElement>('.chat')?.offsetParent;
+
 /** Toasts for what just happened. Only events that arrive after the window opened make one. */
 export function Toasts(): JSX.Element {
   const { events } = useCv();
@@ -106,7 +110,7 @@ export function Toasts(): JSX.Element {
     if (!fresh.length) return;
     for (const e of fresh) seen.current.add(e.id);
     if (seen.current.size > 2000) seen.current = new Set([...seen.current].slice(-1000));
-    const made = fresh.filter((e) => e.ts >= opened.current).map(toastOf).filter((t): t is Toast => !!t);
+    const made = fresh.filter((e) => e.ts >= opened.current && !chatShows(e)).map(toastOf).filter((t): t is Toast => !!t);
     if (!made.length) return;
     setList((l) => [...l.filter((x) => !made.some((m) => m.id === x.id)), ...made].slice(-3));
     for (const t of made) window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), t.tone === 'bad' ? 9000 : 5000);

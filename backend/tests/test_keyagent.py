@@ -228,3 +228,17 @@ def test_the_agent_never_downloads_packages(tmp_path, monkeypatch):
     folder = Path(keyagent._env({}, str(tmp_path))["XDG_CONFIG_HOME"]) / "opencode"
     assert (folder / "node_modules").is_dir()
     assert json.loads((folder / "package-lock.json").read_text())["packages"][""]["dependencies"] == {"@opencode-ai/plugin": "*"}
+
+
+def test_a_plan_changes_nothing(auth, project, fake):
+    first = send(auth, project, "WRITE it", plan=True)
+    run = fake()[-1]
+    may = run["cfg"]["permission"]
+    assert may["*"] == "deny" and may["read"] == "allow" and "edit" not in may and "bash" not in may
+    assert may["codeville_recall"] == "allow" and "codeville_save_project_map" not in may
+    assert "Plan only" in run["prompt"] and [e["text"] for e in first if e["type"] == "prompt"] == ["WRITE it"]
+    assert [e["plan"] for e in first if e["type"] == "checkpoint"] == [True]
+    # Building goes on in the same conversation, with the usual rights again.
+    send(auth, project, "Build this plan:\n\n1. WRITE it")
+    built = fake()[-1]
+    assert built["cfg"]["permission"]["edit"]["*"] == "allow" and "Plan only" not in built["prompt"] and "ses_new1" in built["args"]

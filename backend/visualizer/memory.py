@@ -224,8 +224,13 @@ def with_context(folder: str, prompt: str, attach: Optional[list] = None, sessio
     text = "\n\n".join(x for x in (checkpoints.news(folder), text) if x)
     if not text:
         return prompt, mark
-    block = f"{OPEN}\nBackground from Codeville, the app this conversation runs in. It is not a request.\n\n{text}\n{CLOSE}"
-    return (f"{prompt}\n\n{block}" if command else f"{block}\n\n{prompt}"), mark
+    return beside(prompt, f"Background from Codeville, the app this conversation runs in. It is not a request.\n\n{text}"), mark
+
+
+def beside(prompt: str, text: str) -> str:
+    """The prompt with something for the agent only: `strip` takes it off again for the person. A command stays first."""
+    block = f"{OPEN}\n{text}\n{CLOSE}"
+    return f"{prompt}\n\n{block}" if prompt.startswith("/") else f"{block}\n\n{prompt}"
 
 
 def told(session: Optional[str], mark: Optional[str]) -> None:

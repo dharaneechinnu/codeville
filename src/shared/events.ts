@@ -60,7 +60,7 @@ export type CvEvent = Base &
     | { type: 'team.run'; run: TeamRun }
     | { type: 'agent.run'; run: AgentRun }
     | { type: 'features'; features: Features }
-    | { type: 'checkpoint'; /** Empty when none could be made; `why` says what stopped it. */ checkpoint: string; title: string; why?: string }
+    | { type: 'checkpoint'; /** Empty when none could be made; `why` says what stopped it. */ checkpoint: string; title: string; why?: string; /** The message only asks for a plan. */ plan?: boolean }
     | { type: 'checkpoint.back'; title: string; files: number; undo: string }
     | { type: 'memory'; /** Suggestions of agents that nobody has looked at yet. */ waiting: number }
   );

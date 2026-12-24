@@ -96,6 +96,8 @@ class AgentSerializer(FolderSerializer):
     allowDenied = serializers.BooleanField(default=False)
     # Earlier conversations whose notes go with this prompt.
     attach = serializers.ListField(child=serializers.CharField(max_length=80), required=False, max_length=3, default=list)
+    # Read only, and answer with a plan.
+    plan = serializers.BooleanField(default=False)
 
 
 class EngineSerializer(serializers.Serializer):

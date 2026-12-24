@@ -96,7 +96,7 @@ ENGINES: dict = {
         "install": "npm install -g @sourcegraph/amp", "url": "https://ampcode.com",
         "login": ["login"], "status": None, "tokens": ["AMP_API_KEY"], "creds": [],
         "ask": ["-x", "--no-color"],
-        "agent": ["-x", "--no-color"], "edits": [], "noedits": [],
+        "agent": ["-x", "--no-color"], "edits": [], "noedits": [], "noplan": True,
         "model": None, "models": [],
     },
 }
@@ -160,6 +160,14 @@ def ask_command(engine: str, model: Optional[str] = None, exe: Optional[str] = N
 def agent_command(engine: str, model: Optional[str] = None, accept_edits: bool = True, exe: Optional[str] = None) -> list:
     s = spec(engine)
     return [need(engine, exe), *s["agent"], *_model_args(engine, model), *(s["edits"] if accept_edits else s["noedits"])]
+
+
+def plan_command(engine: str, model: Optional[str] = None, exe: Optional[str] = None) -> list:
+    """Only for a tool that can be kept from changing files."""
+    s = spec(engine)
+    if s.get("noplan"):
+        raise EngineProblem(problem(f"{s['label']} cannot be kept from changing files, so it cannot plan first", ["It has no read-only mode"], "Pick another AI for the plan, or send this without Plan."))
+    return agent_command(engine, model, False, exe)
 
 
 def child_env(quiet: bool = False) -> dict:

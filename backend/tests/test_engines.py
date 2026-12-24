@@ -253,3 +253,9 @@ def test_an_unknown_or_missing_engine_is_refused(auth, tools, tmp_path):
     tools.pop("copilot")
     r = auth.post("/api/agent/send", {"path": str(tmp_path), "prompt": "x", "engine": "copilot"}, format="json")
     assert r.status_code == 400 and r.json()["error"] == "GitHub Copilot CLI was not found"
+
+
+def test_a_plan_needs_a_tool_that_can_be_held_back():
+    assert engines.plan_command("codex", None, exe="x")[-2:] == ["--sandbox", "read-only"]
+    with pytest.raises(engines.EngineProblem, match="cannot plan first"):
+        engines.plan_command("amp", None, exe="x")

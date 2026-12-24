@@ -149,6 +149,12 @@ def test_claude_code_may_not_run_commands_through_codeville_without_asking():
     assert not any(t.endswith("run_check") or t in ("mcp__codeville", "mcp__plugin_code-visualizer_codeville") for t in listed)
 
 
+def test_a_plan_gets_no_tool_that_changes_anything():
+    args = agent.build_args("claude", None, True, "s-9", hooked=True, plan=True)
+    assert args[args.index("--tools") + 1] == "Read,Grep,Glob,WebFetch,WebSearch,TodoWrite"
+    assert "acceptEdits" not in args and "save_project_map" not in args[-1] and "recall" in args[-1]
+
+
 def test_the_user_can_allow_exactly_what_was_refused_and_nothing_wider(monkeypatch, tmp_path):
     t, hub, _ = turn(cwd=str(tmp_path))
     feed(t, INIT, {"type": "result", "is_error": False, "result": "blocked", "permission_denials": [
