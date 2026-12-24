@@ -45,7 +45,7 @@ class GuardMiddleware:
             response = self.get_response(request)
         if origin is not None:
             response["Access-Control-Allow-Origin"] = origin
-            response["Access-Control-Allow-Headers"] = "content-type,x-cv-token"
+            response["Access-Control-Allow-Headers"] = "content-type,x-cv-token,x-cv-admin"
             response["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
             response["Vary"] = "Origin"
         return response
@@ -69,6 +69,25 @@ class TokenAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request) -> str:
         return "Token"
+
+
+class AdminUser(LocalUser):
+    username = "admin"
+
+
+class AdminAuthentication(BaseAuthentication):
+    """The admin portal has its own key. The normal token does not open it."""
+
+    def authenticate(self, request):
+        from .features import admin_key
+
+        sent = request.META.get("HTTP_X_CV_ADMIN") or ""
+        if not hmac.compare_digest(str(sent).encode(), admin_key().encode()):
+            raise exceptions.AuthenticationFailed("Missing or wrong admin key. Print it with: python serve.py admin")
+        return (AdminUser(), None)
+
+    def authenticate_header(self, request) -> str:
+        return "Admin"
 
 
 def exception_handler(exc, context):

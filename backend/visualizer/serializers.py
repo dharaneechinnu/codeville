@@ -116,3 +116,13 @@ class TeamAnswerSerializer(serializers.Serializer):
     roles = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=10)
     approve = serializers.BooleanField(required=False, default=False)
     proceed = serializers.BooleanField(required=False, default=False)
+
+
+class SkillSerializer(FolderSerializer):
+    name = serializers.CharField(max_length=64, error_messages={"required": "Pick a skill", "blank": "Pick a skill"})
+
+
+class SkillsFromSerializer(FolderSerializer):
+    url = serializers.CharField(max_length=400, error_messages={"required": "Paste a repository link", "blank": "Paste a repository link"})
+    # Leave out to see what the repository offers; name them to copy them into the project.
+    names = serializers.ListField(child=serializers.CharField(max_length=64), required=False, allow_empty=False, max_length=50)

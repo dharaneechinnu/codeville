@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codeville Admin</title>
+<style>
+:root{--ground:#0D1226;--panel:#161D3A;--panel2:#1E2750;--edge:#2C3870;--hi:#3A4A8F;--ink:#EEF1FF;--soft:#A9B2DA;--gold:#FFC93C;--go:#3DDC84;--bad:#FF5A6A;--warn:#FFB020;--sky:#4D8DFF;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 500px at 50% -200px,#1b2a66,transparent),var(--ground);color:var(--ink);font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;min-height:100vh}
+::selection{background:var(--gold);color:#141414}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:44px;height:44px}
+h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.state{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--panel);border:2px solid var(--edge)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--go);box-shadow:0 0 0 4px #3ddc8433}
+.dot.off{background:var(--bad);box-shadow:0 0 0 4px #ff5a6a33}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}
+.chip{background:var(--panel);border:2px solid var(--edge);border-top-color:var(--hi);border-radius:12px;padding:12px 14px}
+.chip b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.chip span{color:var(--soft);font-size:13px}
+.card{background:var(--panel);border:2px solid var(--edge);border-top-color:var(--hi);border-radius:14px;padding:20px;margin-top:14px}
+.card h2{margin:0 0 4px;font-size:18px}
+.card p.sub{margin:0 0 14px;color:var(--soft)}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 6px;color:var(--soft)}
+input[type=text],input[type=password],input[type=number]{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:2px solid var(--edge);background:var(--ground);color:var(--ink);font:16px "Cascadia Mono",Consolas,monospace}
+input:focus{border-color:var(--sky)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+button{min-height:44px;padding:8px 18px;border-radius:10px;border:2px solid var(--edge);background:var(--panel2);color:var(--ink);font:700 15px inherit;font-family:inherit;cursor:pointer}
+button:hover{border-color:var(--sky)}
+button.gold{background:var(--gold);border-color:#c99a14;color:#1a1400;box-shadow:0 3px 0 #a07a0c}
+button.gold:active{transform:translateY(2px);box-shadow:0 1px 0 #a07a0c}
+button.danger{border-color:#7a2a35;color:#ffb3bd}
+.switch{display:flex;align-items:center;gap:12px;margin-top:14px;font-weight:700}
+.switch input{width:52px;height:30px;appearance:none;border-radius:999px;background:var(--edge);position:relative;cursor:pointer;margin:0;flex:none}
+.switch input::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:left .15s ease-out}
+.switch input:checked{background:var(--go)}
+.switch input:checked::after{left:26px}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;font-weight:600;display:none}
+.msg.ok{display:block;background:#123b28;color:#a8f0c6;border:2px solid #23704a}
+.msg.bad{display:block;background:#3a1219;color:#ffc2ca;border:2px solid #7a2a35}
+.msg.warn{display:block;background:#3a2b0c;color:#ffe2a3;border:2px solid #7a5a14}
+code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+.conn{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:8px 14px;align-items:center}
+.conn dt{color:var(--soft);font-weight:700;font-size:13px}.conn dd{margin:0}
+.providers{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.prov{background:var(--ground);border:2px solid var(--edge);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center}
+.prov i{width:12px;height:12px;border-radius:50%;background:var(--edge);flex:none}
+.prov.ready i{background:var(--go)}.prov.on{border-color:var(--gold)}
+.prov small{display:block;color:var(--soft)}
+#gate{max-width:460px;margin:12vh auto 0}
+.hidden{display:none!important}
+@media(max-width:700px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr)}.conn{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.switch input::after{transition:none}}
+.flag{display:flex;align-items:center;gap:18px;padding:16px 0;border-top:2px solid var(--edge)}
+.flag:first-child{border-top:0;padding-top:4px}
+.flag>div{flex:1}.flag b{font-size:16px}.flag p{margin:2px 0 0;color:var(--soft)}
+.flag small{color:var(--soft)}
+.flag .switch{margin:0;color:var(--ink);min-width:104px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4l16 9v18l-16 9-16-9V13z" fill="#FFC93C"/><path d="M22 22l16-9v18l-16 9z" fill="#c99a14"/><path d="M22 22L6 13v18l16 9z" fill="#e6b22e"/><path d="M22 4l16 9-16 9-16-9z" fill="#ffe08a"/></svg>
+    <div><h1>Codeville Admin</h1><div style="color:var(--soft)" id="where">Features for everyone on this server</div></div>
+  </header>
+
+  <section id="gate" class="card hidden" aria-labelledby="gate-h">
+    <h2 id="gate-h">Admin key</h2>
+    <p class="sub">Print it with <code>python serve.py admin</code>, or read it from <code>admin.json</code> in the server's config folder. The app's normal token does not open this page.</p>
+    <form id="gateForm"><label for="key">Admin key</label><input id="key" type="password" autocomplete="off" spellcheck="false" required>
+      <div class="btns"><button class="gold" type="submit">Open</button></div>
+      <div class="msg" id="gateMsg" role="alert"></div></form>
+  </section>
+
+  <main id="app" class="hidden">
+    <section class="card" aria-labelledby="f-h">
+      <h2 id="f-h">Features</h2>
+      <p class="sub">Every feature starts off. A change reaches open Codeville windows at once.</p>
+      <div id="flags"></div>
+      <div class="msg" id="msg" role="status"></div>
+    </section>
+    <div class="btns"><button type="button" id="lock">Lock</button></div>
+  </main>
+</div>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  let key = '';
+  try { key = sessionStorage.getItem('cv-admin') || ''; } catch {}
+  const call = async (body) => {
+    const r = await fetch('/api/admin/features', { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cv-admin': key }, body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.error || `Error ${r.status}`), { status: r.status });
+    return d;
+  };
+  const say = (el, kind, text) => { el.className = `msg ${kind}`; el.textContent = text; };
+  const make = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+  const show = (d) => {
+    $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('where').textContent = `Features for everyone on ${d.server}`;
+    $('flags').replaceChildren(...d.features.map((f) => {
+      const box = make('input', { type: 'checkbox', id: `flag-${f.id}`, checked: f.on });
+      box.setAttribute('role', 'switch');
+      box.addEventListener('change', async () => {
+        box.disabled = true;
+        try { show(await call({ id: f.id, on: box.checked })); say($('msg'), 'ok', `${f.label} is ${box.checked ? 'on' : 'off'}.`); $(`flag-${f.id}`).focus(); }
+        catch (e) { box.checked = f.on; box.disabled = false; say($('msg'), 'bad', e.message); }
+      });
+      const about = make('div', {}, make('b', { textContent: f.label }), make('p', { textContent: f.about }),
+        make('small', { textContent: f.changed ? `Changed ${new Date(f.changed).toLocaleString()}` : 'Never changed' }));
+      const label = make('label', { className: 'switch' }, box, make('span', { textContent: f.on ? 'On' : 'Off' }));
+      box.setAttribute('aria-label', f.label);
+      return make('div', { className: 'flag' }, about, label);
+    }));
+  };
+  const lock = () => { key = ''; try { sessionStorage.removeItem('cv-admin'); } catch {} $('app').classList.add('hidden'); $('gate').classList.remove('hidden'); $('key').value = ''; $('key').focus(); };
+
+  $('gateForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); key = $('key').value.trim();
+    try { show(await call()); $('gateMsg').className = 'msg'; try { sessionStorage.setItem('cv-admin', key); } catch {} }
+    catch (err) { say($('gateMsg'), 'bad', err.status === 401 || err.status === 403 ? 'That key was not accepted.' : err.message); }
+  });
+  $('lock').addEventListener('click', lock);
+  if (key) call().then(show).catch(lock); else lock();
+}
+</script>
+</body>
+</html>

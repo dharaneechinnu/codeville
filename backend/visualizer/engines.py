@@ -165,6 +165,8 @@ def agent_command(engine: str, model: Optional[str] = None, accept_edits: bool =
 def child_env(quiet: bool = False) -> dict:
     env = dict(os.environ)
     env["NO_COLOR"] = "1"
+    for name in ("PWD", "OLDPWD"):
+        env.pop(name, None)  # the server's folder, not the child's: OpenCode would work there instead of in the project
     if quiet:
         env["CODEVILLE_QUIET"] = "1"  # the Codeville plugin stays silent: a one-off question is not a coding session
     return env

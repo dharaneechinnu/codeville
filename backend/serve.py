@@ -5,6 +5,7 @@
     python serve.py config          show the settings
     python serve.py config --port 4400 --remote on --host 0.0.0.0 --name "Build box"
     python serve.py token --new     make a new token (clients must use the new one)
+    python serve.py admin           print the admin portal's address and its key (--new makes a new key)
 
 With remote access on, other computers connect over https and check the certificate fingerprint that `status` prints.
 
@@ -85,6 +86,11 @@ def start(port_arg: int | None) -> None:
     from cv_backend.wsgi import application
     from waitress import create_server, serve
 
+    # Django has read its settings by now. Left in the environment, this name would reach every command the server
+    # starts, and a Django project's own tests would load Codeville's settings instead of theirs.
+    if os.environ.get("DJANGO_SETTINGS_MODULE") == "cv_backend.settings":
+        del os.environ["DJANGO_SETTINGS_MODULE"]
+
     print(f"Codeville Server {VERSION}: http://127.0.0.1:{port}", flush=True)
     print(f"Settings page: http://127.0.0.1:{port}/", flush=True)
     print(f"Config (port and token): {config_path()}", flush=True)
@@ -163,6 +169,17 @@ def token(args) -> int:
     return 0
 
 
+def admin(args) -> int:
+    from visualizer.config import load_config
+    from visualizer.features import admin_key
+
+    print(f"Admin portal: http://127.0.0.1:{load_config()['port']}/admin")
+    print(f"Admin key:    {admin_key(new=args.new)}")
+    if args.new:
+        print("New key saved. The old one stopped working now.", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="codeville-server", description="Codeville Server: the backend of the Codeville app.")
     parser.add_argument("--port", type=int, help="start on this port (start only)")
@@ -177,6 +194,8 @@ def main() -> int:
     p_cfg.add_argument("--name")
     p_tok = sub.add_parser("token", help="print the token, or make a new one")
     p_tok.add_argument("--new", action="store_true")
+    p_adm = sub.add_parser("admin", help="print the admin portal's address and key")
+    p_adm.add_argument("--new", action="store_true")
     args = parser.parse_args()
 
     if args.cmd in (None, "start"):
@@ -186,6 +205,8 @@ def main() -> int:
         return status()
     if args.cmd == "config":
         return show_config(args)
+    if args.cmd == "admin":
+        return admin(args)
     return token(args)
 
 

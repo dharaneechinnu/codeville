@@ -56,6 +56,7 @@ class AgentProblem(Exception):
 class AgentRun:
     run_id: str
     proc: subprocess.Popen
+    stopped: bool = False  # the person pressed Stop
 
 
 _runs: dict = {}
@@ -291,6 +292,12 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
                 allow_denied: bool = False) -> str:
     """Sends one prompt. With Claude Code it continues the project's conversation unless `fresh` asks for a new one or
     `session_id` names another one to continue. Any other engine gets the prompt on its own."""
+    if engine.startswith("key:"):
+        from . import keyagent  # it builds on this module, so it is loaded when it is needed
+
+        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied)
+    if session_id and session_id.startswith("ses_"):
+        session_id = None  # a conversation of a key engine; Claude Code cannot continue it
     if engine != "claude":
         return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits)
     exe = claude_path()
@@ -429,5 +436,6 @@ def stop(run_id: str) -> bool:
     if not run:
         return False
     if run.proc.poll() is None:
+        run.stopped = True
         run.proc.kill()
     return True

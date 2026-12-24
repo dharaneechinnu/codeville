@@ -1,11 +1,16 @@
-"""The development team: a Lead that is always on, and six specialists it calls only when a request needs them.
+"""The development team: a Lead that is always on, and eight specialists it calls only when a request needs them.
 
     Lead -> picks the smallest team -> you agree -> each picked agent works in turn -> a summary
 
-Each agent is its own Claude Code run with its own instructions and its own tool list, so what it may do is decided
-here, when it is started, not by what it is asked to do. On top of that, Codeville takes a picture of the project before
+Each agent is its own run of Claude Code, or of the key agent (keyagent.py) when the person uses an API key, with its
+own instructions and its own tool list, so what it may do is decided here, when it is started, not by what it is asked
+to do. On top of that, Codeville takes a picture of the project before
 each agent works and puts back any file the agent was not allowed to change. The agents never run a shell: the Tester
 and Deployment can only run the project's own test and build commands, through the Codeville tools.
+
+The team corrects itself. After the Developer works, Codeville runs the project's own type check, lint and tests; what
+broke, and was not broken before, goes straight back to the Developer. So do a Code reviewer's and a Tester's findings.
+What had to be fixed is kept as a lesson in the project's skills (skills.py), so the next run does not repeat it.
 
 Each agent's last reply is its handoff note. Codeville saves the notes in `.codeville/team/<run>/` inside the project,
 and passes them to the agents that come after.
@@ -23,14 +28,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import agent, engines, gitops
+from . import agent, engines, gitops, keyagent, skills
+from .analysis.commands import find_commands
 from .analysis.knowledge import EXTENSIONS, IGNORE_DIRS
 from .config import config_dir
 from .events import new_id, problem
 from .hub import EventHub
+from .runner import run_command
 
 # ---------------------------------------------------------------------------------------------- the roles
 
+MAX_FIX_ROUNDS = 2  # unless the Team page says otherwise
 READ = ["Read", "Glob", "Grep"]
 EDIT = ["Edit", "Write", "NotebookEdit"]
 # The Codeville tools that only read the project.
@@ -40,6 +48,11 @@ ROLES: dict = {
     "lead": {
         "label": "Team lead", "color": "#8a93b8", "writes": "none", "tools": READ, "mcp": LOOK,
         "job": "Always on. Decides which specialists your request needs and calls only them.",
+        "may": "Read the project. Never edits files.",
+    },
+    "product": {
+        "label": "Product manager", "color": "#ffd166", "writes": "none", "tools": READ, "mcp": LOOK,
+        "job": "Turns an idea into a short plan: who it is for, what must work, and what is left out.",
         "may": "Read the project. Never edits files.",
     },
     "architect": {
@@ -57,6 +70,11 @@ ROLES: dict = {
         "job": "Writes the code, following the design and the screen spec.",
         "may": "Read and edit project files. Not .env files, not .git. Never runs commands.",
     },
+    "reviewer": {
+        "label": "Code reviewer", "color": "#7ea6ff", "writes": "none", "tools": READ, "mcp": LOOK,
+        "job": "Reads the change like a senior engineer: bugs, missed cases, and code that does not fit the project.",
+        "may": "Read the project. Never edits files. Can send the Developer back.",
+    },
     "tester": {
         "label": "Tester", "color": "#5be37a", "writes": "tests", "tools": READ + EDIT, "mcp": LOOK + ["run_check"],
         "job": "Writes tests for the new behaviour, runs the project's tests, reports what failed.",
@@ -73,7 +91,7 @@ ROLES: dict = {
         "may": "Edit build and CI files. Run the project's own build command. Never pushes.",
     },
 }
-SPECIALISTS = ["architect", "ux", "developer", "tester", "security", "deployment"]
+SPECIALISTS = ["product", "architect", "ux", "developer", "reviewer", "tester", "security", "deployment"]
 
 DONE_LINE = (
     'On the very last line, write one JSON object and nothing after it: {"status": "done" or "fail", "needs": [], '
@@ -82,24 +100,38 @@ DONE_LINE = (
 )
 # Who may ask the Lead for help, and from whom. Help is for a decision the agent cannot make itself, so it can only go
 # to the Architect or the designer; the Tester, Security and Deployment are the Lead's call (and Security the rules').
-HELP = {"developer": {"architect", "ux"}, "ux": {"architect"}, "tester": {"architect"}}
+HELP = {"developer": {"architect", "ux"}, "ux": {"architect"}, "tester": {"architect"}, "architect": {"product"}}
+# Whose "fail" sends the Developer back, and what the Developer is told.
+SENDS_BACK = {
+    "tester": "The Tester found failures. Fix the application code so the tests pass. Do not weaken the tests.",
+    "reviewer": "The Code reviewer found problems that must be fixed. Fix each one, and nothing else.",
+}
 
 INSTRUCTIONS: dict = {
     "lead": """You are the Team lead of a small software team working on the project in this folder. You never change files.
 Read the request, look at the project (use the Codeville project_map tool, then read files as needed), and choose the SMALLEST team that can do the job well. Most requests need one or two specialists. Never call someone with nothing to do.
 
 The specialists, and when to call each:
+- product: the request is an idea, a whole product or a problem to solve, and it is not yet clear what must work.
 - architect: the change adds data, spans more than one feature, adds a new part such as a service or a package, or the request asks how something works.
 - ux: something people see changes: a screen, a form, wording.
 - developer: any code must change.
+- reviewer: the change spans several files or is easy to get wrong. Not for a small fix.
 - tester: behaviour changes, or tests are already failing.
 - security: the change touches sign-in, payments, user input, uploaded files, secrets or new packages, or the request asks about safety.
 - deployment: only when the request asks for a release, a build or a deploy.
 
-Order: architect, ux, developer, tester, security, deployment. When tests are already failing, start with tester, then developer, then tester.
+Order: product, architect, ux, developer, reviewer, tester, security, deployment. When tests are already failing, start with tester, then developer, then tester.
 
 Reply with ONLY one JSON object, no other text:
 {"steps": [{"role": "developer", "why": "one short line"}], "tasks": ["short task"], "summary": "one sentence saying what will be done"}""",
+    "product": """You are the Product manager. You never change files. Read the project first, so the plan fits what is already there. Write:
+1. The problem in one or two sentences, and who has it.
+2. What must work, as a numbered list. Each line is something a person can check by using the app.
+3. What is left out for now.
+4. Anything you had to assume.
+Choose the smallest version that solves the problem. Keep it short enough to read in a minute.
+""" + DONE_LINE,
     "architect": """You are the Architect. You never change files. Read the code that matters to the request and write a short design:
 1. The approach in two or three sentences.
 2. Files to change or add, one line each saying why.
@@ -116,6 +148,10 @@ Plain words, short lists.
     "developer": """You are the Developer. Implement the request in the project's own style, following the Architect's design and the designer's spec when there are any. Change only what the request needs. Do not edit .env files. You cannot run commands; the Tester runs the tests after you.
 When you finish, write a handoff note: what you changed, file by file, and anything the Tester should check.
 If you find the work needs a design decision you cannot make, stop and put "architect" in "needs".
+""" + DONE_LINE,
+    "reviewer": """You are the Code reviewer. You never change files. Read the change described in the handoff notes (use the Codeville git_status tool and read the changed files), and check it against the request and the plan. Look for: behaviour that is wrong or missing, cases nobody handled, code that repeats or ignores what the project already has, and names or structure that will confuse the next person.
+List each finding as: must fix, or nice to have; file and line; what is wrong; how to fix it. Leave style that the project's own checks cover to them.
+Use "status": "fail" only when something must be fixed, so the Developer is called back. Say plainly when the change is good.
 """ + DONE_LINE,
     "tester": """You are the Tester. Write or update tests for the behaviour in the request, in the project's existing test style. You may only edit test files. Run the project's tests with the Codeville run_check tool (kind "test"; also "lint" or "typecheck" when the project has them). Do not try to fix application code.
 Write a handoff note: which tests you added, what you ran, and for every failure the file, the line and what broke.
@@ -255,13 +291,19 @@ def settings_path() -> Path:
     return Path(config_dir()) / "team.json"
 
 
+def _rounds(value) -> int:
+    return max(0, min(5, value)) if isinstance(value, int) and not isinstance(value, bool) else MAX_FIX_ROUNDS
+
+
 def load_settings() -> dict:
     try:
         raw = json.loads(settings_path().read_text(encoding="utf8"))
     except (OSError, ValueError):
         raw = {}
     roles = raw.get("roles") if isinstance(raw.get("roles"), dict) else {}
-    out = {"approveDesign": raw.get("approveDesign", True) is not False, "roles": {}}
+    out = {"approveDesign": raw.get("approveDesign", True) is not False, "autoCheck": raw.get("autoCheck", True) is not False,
+           "buildSkills": raw.get("buildSkills", True) is not False,
+           "fixRounds": _rounds(raw.get("fixRounds")), "engine": str(raw.get("engine") or "auto")[:60], "roles": {}}
     for r in ROLES:
         mine = roles.get(r) if isinstance(roles.get(r), dict) else {}
         out["roles"][r] = {
@@ -276,6 +318,13 @@ def save_settings(change: dict) -> dict:
     s = load_settings()
     if "approveDesign" in change:
         s["approveDesign"] = bool(change["approveDesign"])
+    for k in ("autoCheck", "buildSkills"):
+        if k in change:
+            s[k] = bool(change[k])
+    if "fixRounds" in change:
+        s["fixRounds"] = _rounds(change["fixRounds"])
+    if isinstance(change.get("engine"), str) and (change["engine"] in ("auto", "claude") or keyagent.is_key_engine(change["engine"])):
+        s["engine"] = change["engine"]
     for r, v in (change.get("roles") or {}).items():
         if r not in ROLES or not isinstance(v, dict):
             continue
@@ -298,7 +347,25 @@ def describe() -> dict:
     for r, meta in ROLES.items():
         roles.append({"id": r, "label": meta["label"], "color": meta["color"], "job": meta["job"], "may": meta["may"],
                       "instructions": INSTRUCTIONS[r], **s["roles"][r]})
-    return {"roles": roles, "approveDesign": s["approveDesign"], "engine": "claude"}
+    engine = pick_engine()
+    choices = [{"id": "claude", "label": "Claude Code"}, *({"id": e["id"], "label": f"{e['label']} · {e['model']}"} for e in keyagent.ready_engines())]
+    return {"roles": roles, "approveDesign": s["approveDesign"], "autoCheck": s["autoCheck"], "buildSkills": s["buildSkills"], "fixRounds": s["fixRounds"],
+            "engine": engine, "engineLabel": engine_label(engine), "engineSetting": s["engine"], "engines": choices}
+
+
+def engine_label(engine: str) -> str:
+    return keyagent.label_of(engine) if keyagent.is_key_engine(engine) else "Claude Code"
+
+
+def pick_engine() -> str:
+    """What the team runs on: the person's choice, or else Claude Code when it is here, or else their own key."""
+    chosen = load_settings()["engine"]
+    keys = [e["id"] for e in keyagent.ready_engines()]
+    if chosen == "claude" or chosen in keys:
+        return chosen
+    if agent.claude_path() or not keys:
+        return "claude"
+    return keys[0]
 
 
 # ---------------------------------------------------------------------------------------------- one run
@@ -322,6 +389,7 @@ class Stage:
     result: dict = field(default_factory=dict)
     outputId: str = ""
     added: str = ""  # why it was added during the run, when it was
+    brief: str = ""  # what this turn in particular is about: the failures to fix
 
 
 @dataclass
@@ -341,6 +409,14 @@ class Run:
     commit: Optional[dict] = None
     # The tests could not be run at all (a missing package, no test command): the work is done but nobody checked it.
     untested: bool = False
+    engine: str = "claude"
+    checking: bool = False  # Codeville is running the project's own checks right now
+    # The project's own checks, as Codeville ran them itself: [{kind, command, when, status, what}].
+    checks: list = field(default_factory=list)
+    # Checks that still fail at the end, although the team tried to fix them.
+    unfixed: list = field(default_factory=list)
+    # Lessons this run added to the project's skills.
+    learned: list = field(default_factory=list)
     notes: str = ""
     started: int = field(default_factory=lambda: int(time.time() * 1000))
     gate: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -357,14 +433,14 @@ class Run:
             "id": self.id, "root": self.root, "request": self.request, "state": self.state, "pick": self.pick,
             "tasks": self.tasks, "plan": self.plan, "stages": [st(s) for s in self.stages], "lead": st(self.lead) if self.lead else None,
             "changed": self.changed, "summary": self.summary, "problem": self.problem, "commit": self.commit, "notes": self.notes,
-            "started": self.started, "untested": self.untested,
+            "started": self.started, "untested": self.untested, "engine": engine_label(self.engine), "checking": self.checking, "checks": self.checks,
+            "unfixed": self.unfixed, "learned": self.learned,
         }
 
 
 _lock = threading.Lock()
 _current: dict = {"run": None}
 MAX_STAGES = 14
-MAX_FIX_ROUNDS = 2
 
 
 def current() -> Optional[Run]:
@@ -456,7 +532,80 @@ class _TeamTurn(agent.Turn):
             self.emit(text, "err")
 
 
-run_stage = _claude_stage
+class _KeyTeamTurn(keyagent.KeyTurn):
+    """The key agent's events for one agent of the team, tagged with the role like Claude Code's."""
+
+    def __init__(self, engine: str, prompt: str, cwd: str, hub: EventHub, emit: Callable[[str, str], None], role: str):
+        super().__init__(engine, "", prompt, cwd, hub, emit, resumed=True, live=False)
+        self.role = role
+        self.text = ""
+        self.failed_run = False
+
+    _push = _TeamTurn._push
+    finish = _TeamTurn.finish
+
+
+def _key_stage(engine: str, role: str, prompt: str, root: str, hub: EventHub, emit: Callable[[str, str], None], model: str,
+               on_proc: Callable[[subprocess.Popen], None]) -> tuple:
+    """Runs one agent with the person's own key. Returns (reply text, failed)."""
+    meta = ROLES[role]
+    turn = _KeyTeamTurn(engine, prompt, root, hub, emit, role)
+    model = "" if model in ("default", *engines.ENGINES["claude"]["models"]) else model  # those are Claude Code's names
+    try:
+        code = keyagent.ask_role(engine, prompt, root, keyagent.role_permission(meta["tools"], meta["mcp"]), turn, on_proc, model)
+    except agent.AgentProblem as err:
+        raise TeamProblem(err.problem) from None
+    turn.end(code)
+    return turn.text, turn.failed_run
+
+
+def _any_stage(role: str, prompt: str, root: str, hub: EventHub, emit: Callable[[str, str], None], model: str,
+               on_proc: Callable[[subprocess.Popen], None]) -> tuple:
+    run = current()
+    engine = run.engine if run else pick_engine()
+    if keyagent.is_key_engine(engine):
+        return _key_stage(engine, role, prompt, root, hub, emit, model, on_proc)
+    return _claude_stage(role, prompt, root, hub, emit, model, on_proc)
+
+
+run_stage = _any_stage
+
+
+def read_only(prompt: str, root: str, hub: EventHub) -> tuple:
+    """One agent that may read the project and nothing else, outside a team run. Returns (reply text, failed)."""
+    engine = pick_engine()
+    args = ("architect", prompt, root, hub, lambda line, stream: None, "", lambda proc: None)
+    return _key_stage(engine, *args) if keyagent.is_key_engine(engine) else _claude_stage(*args)
+
+
+# ---------------------------------------------------------------------------------------------- the project's own checks
+
+CHECK_ORDER = ["typecheck", "lint", "test"]
+CHECK_SECONDS = 180
+MAX_CHECKS = 6
+_COULD_NOT_RUN = ("The tests did not run", "The build failed")
+
+
+def run_project_checks(root: str, hub: EventHub, kinds: list, stopped: Callable[[], bool]) -> list:
+    """Runs the project's own commands of these kinds and says how each ended: [{kind, command, status, what}].
+    Codeville does this itself, so whether the code works is measured, not reported by the agent that wrote it."""
+    found = [c for k in kinds for c in find_commands(Path(root)) if c["kind"] == k][:MAX_CHECKS]
+    out = []
+    for c in found:
+        if stopped():
+            break
+        cwd = str(Path(root) / c["cwd"]) if c["cwd"] else root
+        handle = run_command(c["command"], cwd, hub, timeout=CHECK_SECONDS, source="terminal", root=root)
+        while not handle.wait(0.25):
+            if stopped():
+                handle.kill()
+        end = hub.find(lambda e: e["type"] == "run.end" and e.get("runId") == handle.run_id)
+        p = (end or {}).get("problem") or {}
+        what = ". ".join(x for x in [p.get("what") or "", *(p.get("why") or [])[:3]] if x)
+        where = f" ({p['file']}{':' + str(p['line']) if p.get('line') else ''})" if p.get("file") else ""
+        status = "pass" if end and end["status"] == "pass" else "blocked" if p.get("what") in _COULD_NOT_RUN else "fail"
+        out.append({"kind": c["kind"], "command": c["command"], "cwd": c["cwd"], "status": status, "what": (what + where)[:600]})
+    return out
 
 
 def _json_object(text: str) -> Optional[dict]:
@@ -513,6 +662,7 @@ class Team:
                 raise TeamProblem(problem("The team is already working", ["One run at a time"], "Wait for it to finish, or press Stop."), 409)
             run = Run(id=new_id("team"), root=str(Path(root).resolve()), request=request)
             run.notes = f".codeville/team/{run.id}"
+            run.engine = pick_engine()
             _current["run"] = run
         threading.Thread(target=self._main, args=(run,), daemon=True).start()
         self._tell(run)
@@ -575,6 +725,9 @@ class Team:
         done = [x for x in run.stages if x.status == "done" and x.note]
         if done:
             parts.append("Handoff notes so far, oldest first:\n\n" + "\n\n".join(f"## {ROLES[x.role]['label']}\n{x.note[-6000:]}" for x in done))
+        known = skills.for_prompt(run.root)
+        if known:
+            parts.append(known)
         if stage.why:
             parts.append(f"Why you were called: {stage.why}")
         if extra:
@@ -599,7 +752,7 @@ class Team:
         except TeamProblem as err:
             text, failed = f"{err.problem['what']}. {err.problem['next']}", True
         except OSError as err:
-            text, failed = f"Claude Code could not be started: {err}", True
+            text, failed = f"{engine_label(run.engine)} could not be started: {err}", True
         run.proc = None
         changed = changed_files(before, snapshot(root))
         refused = [p for p in changed if not may_write(stage.role, p) and (p in before or _source_like(p))]
@@ -616,7 +769,7 @@ class Team:
             stage.note, stage.result = _split_result(text)
         # A check that could not even start is not a pass, whatever the agent says: say so where nobody can miss it.
         blocked = [e for e in self.hub.recent(1000) if e.get("type") == "run.end" and e.get("ts", 0) >= began and e.get("status") == "fail"
-                   and (e.get("problem") or {}).get("what") in ("The tests did not run", "The build failed")]
+                   and (e.get("problem") or {}).get("what") in _COULD_NOT_RUN]
         if blocked:
             stage.result["didNotRun"] = sorted({f"{e['kind']}: {((e['problem'].get('why') or [''])[0])[:160]}" for e in blocked})
         if stage.putBack:
@@ -674,7 +827,7 @@ class Team:
         if run.stop:
             return
         if run.lead.status != "done":
-            run.state, run.problem = "failed", problem("The Lead could not start", [run.lead.note[:300] or "No answer"], "Check that Claude Code is signed in on the AI engines page, then try again.")
+            run.state, run.problem = "failed", problem("The Lead could not start", [run.lead.note[:300] or "No answer"], "Check your account or key in the AI Hub, then try again.")
             return
         picked = self._pick(run, run.lead)
         if not picked:
@@ -694,13 +847,21 @@ class Team:
         self._tell(run)
 
         settings = load_settings()
+        if settings["buildSkills"] and not skills.list_skills(run.root):
+            try:
+                skills.build(run.root)  # facts only, no AI: so even the first run knows the project's commands and layout
+            except (OSError, skills.SkillProblem):
+                pass  # the team can work without them
         rounds, helped, i = 0, set(), 0
+        most = settings["fixRounds"]
+        before_run = self._checks_before(run, settings)
         while i < len(run.stages) and not run.stop:
             stage = run.stages[i]
-            extra = ""
-            if (stage.role == "developer" and i > 0 and run.stages[i - 1].role == "tester" and run.stages[i - 1].result.get("status") == "fail"
+            before = run.stages[i - 1] if i > 0 else None
+            extra = stage.brief
+            if (not extra and stage.role == "developer" and before and before.role in SENDS_BACK and before.result.get("status") == "fail"
                     and not run.untested):
-                extra = "The Tester found failures. Fix the application code so the tests pass. Do not weaken the tests."
+                extra = SENDS_BACK[before.role]
             self._work(run, stage, extra)
             if run.stop:
                 break
@@ -717,15 +878,24 @@ class Team:
                 if risky and "security" not in later:
                     at = later.index("deployment") + i + 1 if "deployment" in later else len(run.stages)
                     run.stages.insert(at, Stage("security", why="The change touches " + ", ".join(risky[:3]), added="The Lead added Security after the code was written."))
+            if stage.role == "developer" and self._check_and_fix(run, i, later, settings, before_run, rounds):
+                rounds += 1
+                self._tell(run)
+                i += 1
+                continue
             # Tests that could not even start are not failing code: a missing package is not the Developer's to fix, and
             # sending the Developer back only costs time and adds files nobody asked for. The run says so instead.
             could_not_test = stage.role == "tester" and any(str(w).startswith("test:") for w in stage.result.get("didNotRun", []))
             if stage.role == "tester":
                 run.untested = could_not_test
-            if stage.role == "tester" and not could_not_test and stage.result.get("status") == "fail" and rounds < MAX_FIX_ROUNDS and any(s.role == "developer" for s in run.stages) and len(run.stages) < MAX_STAGES:
+            if stage.role == "tester" and not could_not_test and stage.result.get("status") == "fail" and rounds < most and any(s.role == "developer" for s in run.stages) and len(run.stages) < MAX_STAGES:
                 rounds += 1
-                run.stages[i + 1:i + 1] = [Stage("developer", why="Fix what the Tester found", added=f"Fix round {rounds} of {MAX_FIX_ROUNDS}"),
-                                           Stage("tester", why="Check the fix", added=f"Fix round {rounds} of {MAX_FIX_ROUNDS}")]
+                run.stages[i + 1:i + 1] = [Stage("developer", why="Fix what the Tester found", added=f"Fix round {rounds} of {most}"),
+                                           Stage("tester", why="Check the fix", added=f"Fix round {rounds} of {most}")]
+            if stage.role == "reviewer" and stage.result.get("status") == "fail" and rounds < most:
+                rounds += 1
+                run.stages[i + 1:i + 1] = [Stage("developer", why="Fix what the Code reviewer found", added=f"Fix round {rounds} of {most}"),
+                                           Stage("reviewer", why="Look at the fix", added=f"Fix round {rounds} of {most}")]
             for need in stage.result.get("needs") or []:
                 if need not in HELP.get(stage.role, set()) or need in later or (need, stage.role) in helped or len(run.stages) >= MAX_STAGES - 1:
                     continue
@@ -741,8 +911,57 @@ class Team:
         if run.stop:
             return
         if any(s.role == "deployment" and s.status == "done" for s in run.stages):
-            run.commit = self._commit(run)
+            # Broken work is never committed on its own: the person decides.
+            run.commit = {"error": "The project's checks still fail", "next": "Look at what is still failing, then commit from Source control"} if run.unfixed else self._commit(run)
+        self._learn(run)
         run.state = "done"
+
+    def _checks(self, run: Run, kinds: list, when: str) -> list:
+        run.checking = True
+        self._tell(run)
+        try:
+            done = run_project_checks(run.root, self.hub, kinds, lambda: run.stop)
+        finally:
+            run.checking = False
+        run.checks += [{**c, "when": when} for c in done]
+        self._tell(run)
+        return done
+
+    def _checks_before(self, run: Run, settings: dict) -> dict:
+        """How each check ended before anyone changed a file: {(folder, command): status}. The team is not sent back
+        for what was already broken."""
+        if not settings["autoCheck"] or not any(s.role == "developer" for s in run.stages):
+            return {}
+        return {(c["cwd"], c["command"]): c["status"] for c in self._checks(run, CHECK_ORDER, "before")}
+
+    def _check_and_fix(self, run: Run, i: int, later: list, settings: dict, before: dict, rounds: int) -> bool:
+        """After the Developer: run the project's checks, and add a fix round when something new is broken. The tests
+        are left to the Tester when one comes later."""
+        if not settings["autoCheck"] or not run.stages[i].changed or run.stop:
+            return False
+        kinds = [k for k in CHECK_ORDER if k != "test" or "tester" not in later]
+        done = self._checks(run, kinds, f"after {ROLES['developer']['label']} {sum(1 for s in run.stages[:i + 1] if s.role == 'developer')}")
+        # A check that passed and now cannot even start (a syntax error, say) is broken by the change too.
+        was = lambda c: before.get((c["cwd"], c["command"]), "new")  # noqa: E731
+        bad = [c for c in done if (was(c) == "pass" and c["status"] != "pass") or (was(c) == "new" and c["status"] == "fail")]
+        run.unfixed = [f"{c['kind']}: {c['what']}" for c in bad]
+        if not bad or run.stop:
+            return False
+        run.stages[i].result["checks"] = run.unfixed
+        if rounds >= settings["fixRounds"]:
+            return False
+        brief = ("Codeville ran the project's own checks on your change, and these fail now. They were not failing before it. Fix the cause. Do not "
+                 "switch a check off or weaken a test.\n" + "\n".join(f"- `{c['command']}`: {c['what']}" for c in bad))
+        run.stages.insert(i + 1, Stage("developer", why="Fix what the checks found", added=f"Fix round {rounds + 1} of {settings['fixRounds']}", brief=brief))
+        return True
+
+    def _learn(self, run: Run) -> None:
+        """What the checks sent back, and the team then fixed, is worth knowing next time."""
+        if run.unfixed:
+            return
+        fixed = [w for s in run.stages if s.role == "developer" for w in s.result.get("checks", [])]
+        if fixed:
+            run.learned = skills.learn(run.root, fixed)
 
     def _commit(self, run: Run) -> Optional[dict]:
         """Deployment prepares and commits; the person pushes. Only the files the team changed go in the commit, even
@@ -767,7 +986,7 @@ class Team:
                 "files": len(files), "message": message}
 
     def _summary(self, run: Run) -> str:
-        result = "done, not tested" if run.state == "done" and run.untested else run.state
+        result = "done, with failing checks" if run.state == "done" and run.unfixed else "done, not tested" if run.state == "done" and run.untested else run.state
         lines = [f"# Team run {run.id}", "", f"**Request:** {run.request}", "", f"**Result:** {result}"]
         if run.plan:
             lines += ["", f"**Plan:** {run.plan}"]
@@ -782,6 +1001,10 @@ class Team:
         if stuck:
             lines += ["", "## Checks that could not run", *[f"- {w}" for w in stuck],
                       "", "Install what is missing, or add a test command, then ask the team to test again. The team cannot install packages."]
+        if run.unfixed:
+            lines += ["", "## Still failing", *[f"- {w}" for w in run.unfixed], "", "The team could not fix these. They were not failing before the change."]
+        if run.learned:
+            lines += ["", "## Learned for next time", *[f"- {w}" for w in run.learned]]
         if run.changed:
             lines += ["", "## Files changed", *[f"- {p}" for p in run.changed]]
         if run.commit and run.commit.get("hash"):

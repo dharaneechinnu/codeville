@@ -4,6 +4,14 @@ from . import views
 
 urlpatterns = [
     path("", views.ServerPageView.as_view()),
+    path("admin", views.AdminPageView.as_view()),
+    path("api/features", views.FeaturesView.as_view()),
+    path("api/admin/features", views.AdminFeaturesView.as_view()),
+    path("api/skills", views.SkillsView.as_view()),
+    path("api/skills/build", views.SkillsBuildView.as_view()),
+    path("api/skills/write", views.SkillsWriteView.as_view()),
+    path("api/skills/remove", views.SkillRemoveView.as_view()),
+    path("api/skills/from", views.SkillsFromView.as_view()),
     path("health", views.HealthView.as_view()),
     path("api/server", views.ServerView.as_view()),
     path("api/ai/models", views.AIModelsView.as_view()),

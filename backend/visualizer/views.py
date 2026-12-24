@@ -22,14 +22,15 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import agent, ai, connector, doctor, engines, gitops, projects, team
+from . import agent, ai, connector, doctor, engines, features, gitops, keyagent, projects, skills, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
-    FolderSerializer, PushSerializer, RunSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
+    FolderSerializer, PushSerializer, RunSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
+from .security import AdminAuthentication
 from .tls import current_fingerprint
 
 
@@ -332,13 +333,113 @@ class ServerPageView(APIView):
     permission_classes: list = []
 
     def get(self, request):
-        from django.http import HttpResponse
+        return _page("server_page.html")
 
-        html = (Path(__file__).parent / "server_page.html").read_text(encoding="utf8")
-        r = HttpResponse(html, content_type="text/html; charset=utf-8")
-        r["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:"
-        r["X-Frame-Options"] = "DENY"
-        return r
+
+class AdminPageView(APIView):
+    """The admin portal. Like the settings page it holds no secret: it asks for the admin key."""
+
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    def get(self, request):
+        return _page("admin_page.html")
+
+
+def _page(name: str):
+    from django.http import HttpResponse
+
+    r = HttpResponse((Path(__file__).parent / name).read_text(encoding="utf8"), content_type="text/html; charset=utf-8")
+    r["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:"
+    r["X-Frame-Options"] = "DENY"
+    return r
+
+
+class FeaturesView(APIView):
+    """Which features are on. The window asks this when it opens, and hears of changes as `features` events."""
+
+    def get(self, request):
+        return Response({"features": features.flags()})
+
+
+class AdminFeaturesView(APIView):
+    """The admin portal's view of the flags, and the switch."""
+
+    authentication_classes = [AdminAuthentication]
+
+    def get(self, request):
+        return Response({"features": features.describe(), "server": load_config()["name"]})
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        try:
+            now = features.set_flag(str(data.get("id") or ""), data.get("on"))
+        except ValueError as err:
+            return Response({"error": str(err)}, status=status.HTTP_400_BAD_REQUEST)
+        hub.push({"type": "features", "source": "app", "features": now})
+        return Response({"features": features.describe(), "server": load_config()["name"]})
+
+
+def _skill_error(err: "skills.SkillProblem") -> Response:
+    return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
+
+
+def _skills_of(root: str, **more) -> Response:
+    return Response({"skills": skills.list_skills(root), "writing": skills.writing(root), "engine": team.engine_label(team.pick_engine()), **more})
+
+
+class _SkillsAction(APIView):
+    """What every skills call shares: a project folder in, the project's skills out, and problems in plain words."""
+
+    serializer = FolderSerializer
+
+    def post(self, request):
+        s = self.serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            return _skills_of(d["path"], **self.act(d))
+        except skills.SkillProblem as err:
+            return _skill_error(err)
+
+    def act(self, d: dict) -> dict:
+        return {}
+
+
+class SkillsView(_SkillsAction):
+    """The project's skills."""
+
+
+class SkillsBuildView(_SkillsAction):
+    """Makes the skills that come from facts: commands, layout, tests. No AI."""
+
+    def act(self, d: dict) -> dict:
+        return skills.build(d["path"])
+
+
+class SkillsWriteView(_SkillsAction):
+    """Asks an agent that may only read to write skills for this project. It works on; ask SkillsView how it goes."""
+
+    def act(self, d: dict) -> dict:
+        skills.write_with_ai(d["path"], hub)
+        return {}
+
+
+class SkillRemoveView(_SkillsAction):
+    serializer = SkillSerializer
+
+    def act(self, d: dict) -> dict:
+        skills.remove(d["path"], d["name"])
+        return {}
+
+
+class SkillsFromView(_SkillsAction):
+    """Skills from a git repository: what it offers, or a copy of the ones that were picked."""
+
+    serializer = SkillsFromSerializer
+
+    def act(self, d: dict) -> dict:
+        return skills.from_repository(d["path"], d["url"], d.get("names"))
 
 
 class AIEditView(APIView):
@@ -366,7 +467,8 @@ class EnginesView(APIView):
     """The command-line AI engines on this computer: installed or not, and the account each is signed in to."""
 
     def get(self, request):
-        return Response({"engines": engines.status(refresh=request.query_params.get("refresh") == "1")})
+        return Response({"engines": engines.status(refresh=request.query_params.get("refresh") == "1"),
+                         "keys": keyagent.ready_engines(), "keyAgent": bool(keyagent.opencode_path())})
 
 
 class EngineLoginView(APIView):
