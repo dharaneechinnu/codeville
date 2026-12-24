@@ -12,6 +12,9 @@ The team corrects itself. After the Developer works, Codeville runs the project'
 broke, and was not broken before, goes straight back to the Developer. So do a Code reviewer's and a Tester's findings.
 What had to be fixed is kept as a lesson in the project's skills (skills.py), so the next run does not repeat it.
 
+A person can add their own agents (myagents.py). They get the same treatment: a tool list from what they may change, a
+picture taken before they work, and a handoff note. A request that starts with @name goes straight to that agent.
+
 Each agent's last reply is its handoff note. Codeville saves the notes in `.codeville/team/<run>/` inside the project,
 and passes them to the agents that come after.
 """
@@ -28,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import agent, engines, gitops, keyagent, skills
+from . import activity, agent, engines, gitops, keyagent, myagents, skills
 from .analysis.commands import find_commands
 from .analysis.knowledge import EXTENSIONS, IGNORE_DIRS
 from .config import config_dir
@@ -175,11 +178,26 @@ _BUILD = re.compile(
 _SECRET = re.compile(r"(^|/)\.env($|\.(?!example$)[^/]*$)", re.I)
 
 
-def may_write(role: str, path: str) -> bool:
+# These decide who the agents are, and what runs when one starts. No agent may change that; a person does.
+_SETUP = re.compile(r"^(\.git/|\.codeville/|\.claude/(agents|hooks|commands)/|\.claude/settings[^/]*$|\.mcp\.json$)", re.I)
+
+
+def role_meta(role: str) -> dict:
+    """What a role is and may do. The person's own agents are read once, when the run starts, so an agent cannot
+    change its own limits by editing its file while the team works."""
+    if role in ROLES:
+        return ROLES[role]
+    run = current()
+    if run and role in run.own:
+        return run.own[role]
+    raise KeyError(role)
+
+
+def may_write(role: str, path: str, meta: Optional[dict] = None) -> bool:
     """Whether this role may change this project file (a path relative to the project, with forward slashes)."""
-    if path.startswith((".git/", ".codeville/")):
+    if _SETUP.search(path):
         return False
-    kind = ROLES[role]["writes"]
+    kind = (meta or role_meta(role))["writes"]
     if kind == "code":
         return not _SECRET.search(path)
     if kind == "tests":
@@ -306,12 +324,26 @@ def load_settings() -> dict:
            "fixRounds": _rounds(raw.get("fixRounds")), "engine": str(raw.get("engine") or "auto")[:60], "roles": {}}
     for r in ROLES:
         mine = roles.get(r) if isinstance(roles.get(r), dict) else {}
-        out["roles"][r] = {
-            "enabled": r == "lead" or mine.get("enabled", True) is not False,
-            "model": str(mine.get("model") or "")[:80],
-            "extra": str(mine.get("extra") or "")[:4000],
-        }
+        out["roles"][r] = _role_settings(r, mine)
+    for r, mine in roles.items():
+        if r.startswith(myagents.PREFIX) and isinstance(mine, dict):
+            out["roles"][r] = _role_settings(r, mine)
     return out
+
+
+def _role_settings(role: str, mine: dict) -> dict:
+    engine = str(mine.get("engine") or "")[:60]
+    return {
+        "enabled": role == "lead" or mine.get("enabled", True) is not False,
+        "model": str(mine.get("model") or "")[:80],
+        "extra": str(mine.get("extra") or "")[:4000],
+        # "" is what the rest of the team runs on
+        "engine": engine if engine == "claude" or keyagent.is_key_engine(engine) else "",
+    }
+
+
+def settings_of(settings: dict, role: str) -> dict:
+    return settings["roles"].get(role) or _role_settings(role, {})
 
 
 def save_settings(change: dict) -> dict:
@@ -326,8 +358,12 @@ def save_settings(change: dict) -> dict:
     if isinstance(change.get("engine"), str) and (change["engine"] in ("auto", "claude") or keyagent.is_key_engine(change["engine"])):
         s["engine"] = change["engine"]
     for r, v in (change.get("roles") or {}).items():
-        if r not in ROLES or not isinstance(v, dict):
+        own = r.startswith(myagents.PREFIX) and myagents.NAME.fullmatch(r) and len(r) <= 60
+        if (r not in ROLES and not own) or not isinstance(v, dict):
             continue
+        mine = s["roles"].setdefault(r, _role_settings(r, {}))
+        if "engine" in v:
+            mine["engine"] = _role_settings(r, {"engine": v["engine"]})["engine"]
         if "enabled" in v and r != "lead":
             s["roles"][r]["enabled"] = bool(v["enabled"])
         if "model" in v:
@@ -340,13 +376,17 @@ def save_settings(change: dict) -> dict:
     return s
 
 
-def describe() -> dict:
-    """The roles as the Team page shows them, with this computer's settings."""
+def describe(root: Optional[str] = None) -> dict:
+    """The roles as the Team page shows them, with this computer's settings, and the person's own agents."""
     s = load_settings()
     roles = []
     for r, meta in ROLES.items():
         roles.append({"id": r, "label": meta["label"], "color": meta["color"], "job": meta["job"], "may": meta["may"],
                       "instructions": INSTRUCTIONS[r], **s["roles"][r]})
+    for a in myagents.list_agents(root):
+        meta = _own_role(a)
+        roles.append({"id": a["id"], "label": meta["label"], "color": meta["color"], "job": meta["job"], "may": meta["may"], "instructions": a["body"],
+                      "own": a, **settings_of(s, a["id"])})
     engine = pick_engine()
     choices = [{"id": "claude", "label": "Claude Code"}, *({"id": e["id"], "label": f"{e['label']} · {e['model']}"} for e in keyagent.ready_engines())]
     return {"roles": roles, "approveDesign": s["approveDesign"], "autoCheck": s["autoCheck"], "buildSkills": s["buildSkills"], "fixRounds": s["fixRounds"],
@@ -355,6 +395,18 @@ def describe() -> dict:
 
 def engine_label(engine: str) -> str:
     return keyagent.label_of(engine) if keyagent.is_key_engine(engine) else "Claude Code"
+
+
+def _own_role(a: dict) -> dict:
+    return myagents.as_role(a, READ, EDIT, LOOK, DONE_LINE)
+
+
+def engine_for(role: str, usual: str) -> str:
+    """What this agent runs on: the person's choice for it when that is ready, else what the rest of the team uses."""
+    chosen = settings_of(load_settings(), role)["engine"]
+    if chosen == "claude":
+        return chosen if agent.claude_path() else usual
+    return chosen if chosen and any(e["id"] == chosen for e in keyagent.ready_engines()) else usual
 
 
 def pick_engine() -> str:
@@ -419,14 +471,19 @@ class Run:
     learned: list = field(default_factory=list)
     notes: str = ""
     started: int = field(default_factory=lambda: int(time.time() * 1000))
+    # The person's own agents, as they were when the run started: {role: what it is and may do}.
+    own: dict = field(default_factory=dict, repr=False)
     gate: threading.Event = field(default_factory=threading.Event, repr=False)
     answer: dict = field(default_factory=dict, repr=False)
     stop: bool = False
     proc: Optional[subprocess.Popen] = field(default=None, repr=False)
 
+    def meta(self, role: str) -> dict:
+        return ROLES.get(role) or self.own[role]
+
     def public(self) -> dict:
         def st(s: Stage) -> dict:
-            return {"role": s.role, "label": ROLES[s.role]["label"], "color": ROLES[s.role]["color"], "why": s.why, "status": s.status,
+            return {"role": s.role, "label": self.meta(s.role)["label"], "color": self.meta(s.role)["color"], "why": s.why, "status": s.status,
                     "note": s.note, "file": s.file, "changed": s.changed, "putBack": s.putBack, "result": s.result,
                     "outputId": s.outputId, "added": s.added}
         return {
@@ -459,7 +516,7 @@ def _claude_stage(role: str, prompt: str, root: str, hub: EventHub, emit: Callab
     exe = agent.claude_path()
     if not exe:
         raise TeamProblem(problem("Claude Code was not found", ["The team runs on Claude Code"], "Install Claude Code and sign in, then try again."))
-    meta = ROLES[role]
+    meta = role_meta(role)
     allowed = [f"mcp__{srv}__{t}" for srv in (agent.MCP_NAME, f"plugin_code-visualizer_{agent.MCP_NAME}") for t in meta["mcp"]]
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence",
             "--tools", ",".join(meta["tools"]), "--allowedTools", ",".join(allowed)]
@@ -548,7 +605,7 @@ class _KeyTeamTurn(keyagent.KeyTurn):
 def _key_stage(engine: str, role: str, prompt: str, root: str, hub: EventHub, emit: Callable[[str, str], None], model: str,
                on_proc: Callable[[subprocess.Popen], None]) -> tuple:
     """Runs one agent with the person's own key. Returns (reply text, failed)."""
-    meta = ROLES[role]
+    meta = role_meta(role)
     turn = _KeyTeamTurn(engine, prompt, root, hub, emit, role)
     model = "" if model in ("default", *engines.ENGINES["claude"]["models"]) else model  # those are Claude Code's names
     try:
@@ -562,7 +619,7 @@ def _key_stage(engine: str, role: str, prompt: str, root: str, hub: EventHub, em
 def _any_stage(role: str, prompt: str, root: str, hub: EventHub, emit: Callable[[str, str], None], model: str,
                on_proc: Callable[[subprocess.Popen], None]) -> tuple:
     run = current()
-    engine = run.engine if run else pick_engine()
+    engine = engine_for(role, run.engine if run else pick_engine())
     if keyagent.is_key_engine(engine):
         return _key_stage(engine, role, prompt, root, hub, emit, model, on_proc)
     return _claude_stage(role, prompt, root, hub, emit, model, on_proc)
@@ -663,6 +720,8 @@ class Team:
             run = Run(id=new_id("team"), root=str(Path(root).resolve()), request=request)
             run.notes = f".codeville/team/{run.id}"
             run.engine = pick_engine()
+            run.own = {a["id"]: _own_role(a) for a in myagents.list_agents(run.root)}
+            run.pick, run.request = _mentioned(request, run.own)
             _current["run"] = run
         threading.Thread(target=self._main, args=(run,), daemon=True).start()
         self._tell(run)
@@ -692,6 +751,7 @@ class Team:
 
     def _tell(self, run: Run) -> None:
         self.hub.push({"type": "team.run", "source": "app", "run": run.public()})
+        activity.from_team(self.hub, run)
 
     def _wait(self, run: Run, gate: str) -> dict:
         run.state = gate
@@ -716,15 +776,21 @@ class Team:
 
     def _prompt(self, run: Run, stage: Stage, extra: str) -> str:
         s = load_settings()
-        parts = [INSTRUCTIONS[stage.role]]
-        if s["roles"][stage.role]["extra"].strip():
-            parts.append("Extra instructions from the person:\n" + s["roles"][stage.role]["extra"].strip())
+        parts = [INSTRUCTIONS.get(stage.role) or run.meta(stage.role)["instructions"]]
+        more = settings_of(s, stage.role)["extra"].strip()
+        if more:
+            parts.append("Extra instructions from the person:\n" + more)
+        if stage.role == "lead":
+            mine = [(r, m) for r, m in run.own.items() if settings_of(s, r)["enabled"]]
+            if mine:
+                parts.append("The person added their own specialists. Call one by its exact role name when its line fits the request:\n" + "\n".join(
+                    f"- {r}: {m['label']}. {m['job']} Works {'before' if m['turn'] == 'before' else 'after'} the developer." for r, m in mine))
         parts.append(f"The request:\n{run.request}")
         if run.plan or run.tasks:
             parts.append("The Lead's plan:\n" + run.plan + "".join(f"\n- {t}" for t in run.tasks))
         done = [x for x in run.stages if x.status == "done" and x.note]
         if done:
-            parts.append("Handoff notes so far, oldest first:\n\n" + "\n\n".join(f"## {ROLES[x.role]['label']}\n{x.note[-6000:]}" for x in done))
+            parts.append("Handoff notes so far, oldest first:\n\n" + "\n\n".join(f"## {run.meta(x.role)['label']}\n{x.note[-6000:]}" for x in done))
         known = skills.for_prompt(run.root)
         if known:
             parts.append(known)
@@ -741,12 +807,15 @@ class Team:
         self._tell(run)
         before = snapshot(root)
         began = int(time.time() * 1000)
-        model = load_settings()["roles"][stage.role]["model"]
+        model = settings_of(load_settings(), stage.role)["model"]
 
         def on_proc(proc: subprocess.Popen) -> None:
             run.proc = proc
 
-        emit = lambda line, stream: self.hub.output({"runId": stage.outputId, "line": line, "stream": stream})  # noqa: E731
+        def emit(line: str, stream: str) -> None:
+            activity.note(run.id, line)
+            self.hub.output({"runId": stage.outputId, "line": line, "stream": stream})
+
         try:
             text, failed = run_stage(stage.role, self._prompt(run, stage, extra), run.root, self.hub, emit, model, on_proc)
         except TeamProblem as err:
@@ -755,7 +824,7 @@ class Team:
             text, failed = f"{engine_label(run.engine)} could not be started: {err}", True
         run.proc = None
         changed = changed_files(before, snapshot(root))
-        refused = [p for p in changed if not may_write(stage.role, p) and (p in before or _source_like(p))]
+        refused = [p for p in changed if not may_write(stage.role, p, run.meta(stage.role)) and (p in before or _source_like(p) or _SETUP.search(p))]
         stage.putBack = put_back(root, before, refused)
         stage.changed = [p for p in changed if p not in refused]
         for p in stage.changed:
@@ -773,28 +842,34 @@ class Team:
         if blocked:
             stage.result["didNotRun"] = sorted({f"{e['kind']}: {((e['problem'].get('why') or [''])[0])[:160]}" for e in blocked})
         if stage.putBack:
-            stage.note += "\n\nCodeville put back " + ", ".join(stage.putBack) + f": the {ROLES[stage.role]['label']} may not change them."
+            stage.note += "\n\nCodeville put back " + ", ".join(stage.putBack) + f": the {run.meta(stage.role)['label']} may not change them."
         stage.status = "stopped" if run.stop else "failed" if failed else "done"
         n = len([x for x in run.stages if x.status != "waiting"]) if stage.role != "lead" else 0
-        stage.file = self._save(run, f"{n:02d}-{stage.role}.md", f"# {ROLES[stage.role]['label']}\n\n{stage.note}\n")
+        stage.file = self._save(run, f"{n:02d}-{stage.role}.md", f"# {run.meta(stage.role)['label']}\n\n{stage.note}\n")
         self._tell(run)
 
     def _pick(self, run: Run, lead: Stage) -> Optional[list]:
         """The Lead's choice, checked: known roles, switched-on roles, a sane order, and Security when it is needed."""
         data = _json_object(lead.note) or {}
         steps = data.get("steps") if isinstance(data.get("steps"), list) else []
-        enabled = load_settings()["roles"]
+        settings = load_settings()
         out: list = []
         for st in steps:
             role = st.get("role") if isinstance(st, dict) else None
-            if role in SPECIALISTS and enabled[role]["enabled"] and sum(1 for x in out if x["role"] == role) < 2:
+            if (role in SPECIALISTS or role in run.own) and settings_of(settings, role)["enabled"] and sum(1 for x in out if x["role"] == role) < 2:
                 out.append({"role": role, "why": str(st.get("why") or "")[:200], "locked": False})
         if not out:
             return None
         run.tasks = [str(t)[:200] for t in data.get("tasks") or [] if isinstance(t, str)][:10]
         run.plan = str(data.get("summary") or "")[:400]
+        for role, m in run.own.items():
+            if m["always"] and settings_of(settings, role)["enabled"] and all(x["role"] != role for x in out):
+                _insert(out, role, "You set it to join every request", run.own)
+        return self._with_security(run, out)
+
+    def _with_security(self, run: Run, out: list) -> list:
         words = sensitive_request(run.request)
-        if words and any(x["role"] in ("developer", "tester", "deployment") for x in out):
+        if words and any(run.meta(x["role"])["writes"] != "none" for x in out):
             sec = next((x for x in out if x["role"] == "security"), None)
             reason = f"The request mentions {', '.join(words[:3])}. Security always reviews such changes."
             if sec:
@@ -822,6 +897,11 @@ class Team:
         self._tell(run)
 
     def _flow(self, run: Run) -> None:
+        if run.pick:  # the person named who should do it, so there is nothing for the Lead to decide
+            run.pick = self._with_security(run, run.pick)
+            run.state = "running"
+            self._build(run)
+            return
         run.lead = Stage("lead", why="Picks the team")
         self._work(run, run.lead, extra="")
         if run.stop:
@@ -839,10 +919,14 @@ class Team:
             return
         chosen = answer.get("roles")
         if isinstance(chosen, list):
-            run.pick = _apply_choice(run.pick, chosen)
+            run.pick = _apply_choice(run.pick, chosen, run.own)
         if not run.pick:
             run.stop = True
             return
+        self._build(run)
+
+    def _build(self, run: Run) -> None:
+        """The picked agents work, one after the other."""
         run.stages = [Stage(p["role"], why=p["why"]) for p in run.pick]
         self._tell(run)
 
@@ -862,23 +946,24 @@ class Team:
             if (not extra and stage.role == "developer" and before and before.role in SENDS_BACK and before.result.get("status") == "fail"
                     and not run.untested):
                 extra = SENDS_BACK[before.role]
+            writes_code = run.meta(stage.role)["writes"] == "code"
             self._work(run, stage, extra)
             if run.stop:
                 break
             if stage.status == "failed":
-                run.state, run.problem = "failed", problem(f"The {ROLES[stage.role]['label']} could not finish", [stage.note.splitlines()[0][:300] if stage.note else "No answer"], "Check that Claude Code is signed in, then try again.")
+                run.state, run.problem = "failed", problem(f"The {run.meta(stage.role)['label']} could not finish", [stage.note.splitlines()[0][:300] if stage.note else "No answer"], "Check your account or key in the AI Hub, then try again.")
                 return
             later = [s.role for s in run.stages[i + 1:]]
             if stage.role == "architect" and settings["approveDesign"] and any(r in later for r in ("developer", "ux")):
                 if not self._wait(run, "design").get("approve"):
                     run.stop = True
                     break
-            if stage.role == "developer":
+            if writes_code:
                 risky = sensitive_paths(stage.changed)
                 if risky and "security" not in later:
                     at = later.index("deployment") + i + 1 if "deployment" in later else len(run.stages)
                     run.stages.insert(at, Stage("security", why="The change touches " + ", ".join(risky[:3]), added="The Lead added Security after the code was written."))
-            if stage.role == "developer" and self._check_and_fix(run, i, later, settings, before_run, rounds):
+            if writes_code and self._check_and_fix(run, i, later, settings, before_run, rounds):
                 rounds += 1
                 self._tell(run)
                 i += 1
@@ -896,6 +981,13 @@ class Team:
                 rounds += 1
                 run.stages[i + 1:i + 1] = [Stage("developer", why="Fix what the Code reviewer found", added=f"Fix round {rounds} of {most}"),
                                            Stage("reviewer", why="Look at the fix", added=f"Fix round {rounds} of {most}")]
+            if run.meta(stage.role).get("sendsBack") and stage.result.get("status") == "fail" and rounds < most and len(run.stages) < MAX_STAGES - 1:
+                rounds += 1
+                name = run.meta(stage.role)["label"]
+                run.stages[i + 1:i + 1] = [
+                    Stage("developer", why=f"Fix what the {name} found", added=f"Fix round {rounds} of {most}",
+                          brief=f"The {name} found problems that must be fixed. Its note is above. Fix each one, and nothing else."),
+                    Stage(stage.role, why="Look at the fix", added=f"Fix round {rounds} of {most}")]
             for need in stage.result.get("needs") or []:
                 if need not in HELP.get(stage.role, set()) or need in later or (need, stage.role) in helped or len(run.stages) >= MAX_STAGES - 1:
                     continue
@@ -930,7 +1022,7 @@ class Team:
     def _checks_before(self, run: Run, settings: dict) -> dict:
         """How each check ended before anyone changed a file: {(folder, command): status}. The team is not sent back
         for what was already broken."""
-        if not settings["autoCheck"] or not any(s.role == "developer" for s in run.stages):
+        if not settings["autoCheck"] or not any(run.meta(s.role)["writes"] == "code" for s in run.stages):
             return {}
         return {(c["cwd"], c["command"]): c["status"] for c in self._checks(run, CHECK_ORDER, "before")}
 
@@ -940,7 +1032,7 @@ class Team:
         if not settings["autoCheck"] or not run.stages[i].changed or run.stop:
             return False
         kinds = [k for k in CHECK_ORDER if k != "test" or "tester" not in later]
-        done = self._checks(run, kinds, f"after {ROLES['developer']['label']} {sum(1 for s in run.stages[:i + 1] if s.role == 'developer')}")
+        done = self._checks(run, kinds, f"after {run.meta(run.stages[i].role)['label']} {sum(1 for s in run.stages[:i + 1] if s.role == run.stages[i].role)}")
         # A check that passed and now cannot even start (a syntax error, say) is broken by the change too.
         was = lambda c: before.get((c["cwd"], c["command"]), "new")  # noqa: E731
         bad = [c for c in done if (was(c) == "pass" and c["status"] != "pass") or (was(c) == "new" and c["status"] == "fail")]
@@ -952,14 +1044,14 @@ class Team:
             return False
         brief = ("Codeville ran the project's own checks on your change, and these fail now. They were not failing before it. Fix the cause. Do not "
                  "switch a check off or weaken a test.\n" + "\n".join(f"- `{c['command']}`: {c['what']}" for c in bad))
-        run.stages.insert(i + 1, Stage("developer", why="Fix what the checks found", added=f"Fix round {rounds + 1} of {settings['fixRounds']}", brief=brief))
+        run.stages.insert(i + 1, Stage(run.stages[i].role, why="Fix what the checks found", added=f"Fix round {rounds + 1} of {settings['fixRounds']}", brief=brief))
         return True
 
     def _learn(self, run: Run) -> None:
         """What the checks sent back, and the team then fixed, is worth knowing next time."""
         if run.unfixed:
             return
-        fixed = [w for s in run.stages if s.role == "developer" for w in s.result.get("checks", [])]
+        fixed = [w for s in run.stages for w in s.result.get("checks", [])]
         if fixed:
             run.learned = skills.learn(run.root, fixed)
 
@@ -996,7 +1088,7 @@ class Team:
             lines += ["", "## Who worked"]
             for s in run.stages:
                 first = next((l.strip("# ").strip() for l in s.note.splitlines() if l.strip()), "")
-                lines.append(f"- {ROLES[s.role]['label']}: {s.status}" + (f". {first[:160]}" if first else "") + (f" ({s.added})" if s.added else ""))
+                lines.append(f"- {run.meta(s.role)['label']}: {s.status}" + (f". {first[:160]}" if first else "") + (f" ({s.added})" if s.added else ""))
         stuck = sorted({w for s in run.stages for w in s.result.get("didNotRun", [])})
         if stuck:
             lines += ["", "## Checks that could not run", *[f"- {w}" for w in stuck],
@@ -1020,14 +1112,42 @@ def _ordered(pick: list) -> list:
     return rest + [p for p in pick if p["role"] == "security"][:1] + [p for p in pick if p["role"] == "deployment"][:1]
 
 
-def _apply_choice(pick: list, roles: list) -> list:
+def _place(own: dict) -> list:
+    """The usual order of everyone who can be picked. The person's own agents work around the Developer."""
+    at = SPECIALISTS.index("developer")
+    turn = lambda t: [r for r, m in own.items() if m["turn"] == t]  # noqa: E731
+    return [*SPECIALISTS[:at], *turn("before"), "developer", *turn("after"), *SPECIALISTS[at + 1:]]
+
+
+def _insert(pick: list, role: str, why: str, own: dict) -> None:
+    order = _place(own)
+    at = next((k for k, p in enumerate(pick) if order.index(p["role"]) > order.index(role)), len(pick))
+    pick.insert(at, {"role": role, "why": why, "locked": False})
+
+
+def _apply_choice(pick: list, roles: list, own: Optional[dict] = None) -> list:
     """The person's changes to the pick. A locked Security cannot be removed; added roles take their usual place."""
-    wanted = [r for r in roles if r in SPECIALISTS]
+    own = own or {}
+    order = _place(own)
+    wanted = [r for r in roles if r in order]
     kept = [p for p in pick if p["role"] in wanted or p.get("locked")]
-    have = {p["role"] for p in kept}
-    for r in SPECIALISTS:
-        if r in wanted and r not in have:
-            at = next((k for k, p in enumerate(kept) if SPECIALISTS.index(p["role"]) > SPECIALISTS.index(r)), len(kept))
-            kept.insert(at, {"role": r, "why": "Added by you", "locked": False})
-            have.add(r)
+    for r in order:
+        if r in wanted and all(p["role"] != r for p in kept):
+            _insert(kept, r, "Added by you", own)
     return _ordered(kept)
+
+
+def _mentioned(request: str, own: dict) -> tuple:
+    """(pick, request): the agents a request starts with, as in "@copywriter @tester check the sign-up page". Words
+    after an @ that name nobody are part of the request."""
+    pick: list = []
+    rest = request
+    while True:
+        m = re.match(r"@([a-z0-9][a-z0-9-]*)[\s,:]+(?=\S)", rest, re.I)
+        name = m.group(1).lower() if m else ""
+        role = myagents.PREFIX + name if myagents.PREFIX + name in own else name if name in SPECIALISTS else ""
+        if not role:
+            return (pick, rest) if pick else ([], request)
+        if all(p["role"] != role for p in pick):
+            pick.append({"role": role, "why": "You asked for it", "locked": False})
+        rest = rest[m.end():]

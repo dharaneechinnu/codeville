@@ -25,7 +25,7 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import agent, ai, engines
+from . import activity, agent, ai, engines
 from .config import config_dir
 from .events import new_id, problem
 from .exe import find_exe
@@ -49,7 +49,7 @@ _REJECTED = "rejected permission"
 _PLAIN_COMMAND = re.compile(r"[^\n\r*?;&|<>`$(){}\\]+")
 
 # Files the agent may never write: they decide what runs the next time an agent starts, or hold secrets.
-_NEVER_EDIT = ["*.git/*", "*.opencode/*", "*opencode.json", "*opencode.jsonc", "*.env", "*.env.*"]
+_NEVER_EDIT = ["*.git/*", "*.opencode/*", "*opencode.json", "*opencode.jsonc", "*.claude/settings*", "*.mcp.json", "*.env", "*.env.*"]
 _MAY_EDIT_ANYWAY = ["*.env.example"]
 
 
@@ -218,7 +218,6 @@ class KeyTurn(agent.Turn):
         super().__init__(prompt, cwd, hub, emit, hooked=False, resumed=resumed, live=live)
         self.engine, self.model = engine, model
         self.said: list = []
-        self.refused: list = []
         self.began = False
         self.cost = 0.0
         self.out_tokens = 0
@@ -412,6 +411,7 @@ def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[
     run = agent.AgentRun(run_id, proc)
     with agent._lock:
         agent._runs[run_id] = run
+    activity.begin(hub, run_id, "chat", prompt, label_of(engine), cwd)
     turn = KeyTurn(engine, model, prompt, cwd, hub, lambda line, stream: on_output(line, stream, run_id) if on_output else None, bool(resume))
     turn.session = resume
 
@@ -424,6 +424,7 @@ def send(engine: str, prompt: str, cwd: str, hub: EventHub, on_output: Optional[
             _denied[key] = {"session": turn.session, "items": turn.refused}
         turn._begin(None)
         turn.end(code, run.stopped)
+        agent.end_activity(hub, run, turn.trouble, turn.refused)
 
     threading.Thread(target=watch, daemon=True).start()
     return run_id

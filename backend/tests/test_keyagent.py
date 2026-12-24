@@ -76,7 +76,7 @@ def send(auth, project, prompt, **more):
     assert r.status_code == 202, (since, r.content)
     end = time.time() + 10
     while time.time() < end:
-        new = [e for e in hub.recent(2000) if e["id"] not in before]
+        new = [e for e in hub.recent(2000) if e["id"] not in before and e["type"] != "agent.run"]
         if any(e["type"] == "turn.end" for e in new):
             time.sleep(0.05)
             return new

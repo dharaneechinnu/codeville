@@ -31,7 +31,7 @@ from typing import Optional
 
 from .analysis import steps
 from .analysis.commands import find_commands
-from .events import problem
+from .events import new_id, problem
 
 FOLDER = ".claude/skills"
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -287,7 +287,7 @@ def save_written(root: str, data) -> tuple:
 
 def write_with_ai(root: str, hub) -> dict:
     """Starts an agent that may only read, and saves the skills it answers with."""
-    from . import team  # it uses this module too, so it is loaded when it is needed
+    from . import activity, team  # it uses this module too, so it is loaded when it is needed
 
     root = str(Path(root).resolve())
     _home(root)
@@ -298,6 +298,8 @@ def write_with_ai(root: str, hub) -> dict:
 
     def go() -> None:
         trouble, written, kept = None, [], []
+        run_id = new_id("skills")
+        activity.begin(hub, run_id, "skills", "Write skills for this project", team.engine_label(team.pick_engine()), root)
         try:
             text, failed = team.read_only(WRITE_PROMPT, root, hub)
             data = None if failed else team._json_object(text)
@@ -313,6 +315,7 @@ def write_with_ai(root: str, hub) -> dict:
             trouble = problem("Writing the skills stopped with an error", [str(err)[:300]], "Try again.")
         with _lock:
             _state.update(working=False, problem=trouble, written=written, kept=kept)
+        activity.update(hub, run_id, "failed" if trouble else "done", detail=trouble["what"] if trouble else "")
 
     threading.Thread(target=go, daemon=True).start()
     return writing(root)

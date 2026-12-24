@@ -113,9 +113,22 @@ class TeamStartSerializer(FolderSerializer):
 class TeamAnswerSerializer(serializers.Serializer):
     runId = serializers.CharField(max_length=80)
     gate = serializers.ChoiceField(choices=["pick", "design", "security"])
-    roles = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=10)
+    roles = serializers.ListField(child=serializers.CharField(max_length=60), required=False, max_length=50)
     approve = serializers.BooleanField(required=False, default=False)
     proceed = serializers.BooleanField(required=False, default=False)
+
+
+class AgentFileSerializer(FolderSerializer):
+    scope = serializers.ChoiceField(choices=["project", "mine"], default="project")
+    name = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+
+
+class AgentSaveSerializer(AgentFileSerializer):
+    agent = serializers.DictField()
+
+
+class AgentDraftSerializer(FolderSerializer):
+    idea = serializers.CharField(max_length=2000, error_messages={"required": "Describe the agent you want", "blank": "Describe the agent you want"})
 
 
 class SkillSerializer(FolderSerializer):

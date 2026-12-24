@@ -235,7 +235,7 @@ def test_the_chat_can_send_to_copilot_which_may_write_files_but_not_run_commands
     assert args == ["-s", "--no-color", "--no-ask-user", "--allow-tool=write"]
     assert not any("allow-all" in a for a in args)
     # Its reply becomes a message in the conversation, after the prompt that asked for it.
-    asked, ended = hub.recent(2)
+    asked, ended = [e for e in hub.recent(9) if e["type"] != "agent.run"][-2:]
     assert asked["type"] == "prompt" and asked["text"] == "Add coupon" and ended["message"].startswith("OK args=")
 
 
@@ -244,7 +244,7 @@ def test_a_failed_chat_run_says_what_to_do(auth, tools, tmp_path, monkeypatch):
     start = int(time.time() * 1000)
     out = _send(auth, tmp_path, monkeypatch, {"prompt": "Add coupon", "engine": "copilot"})
     assert "GitHub Copilot CLI is not signed in. Press Sign in on the AI engines page" in out
-    assert "GitHub Copilot CLI is not signed in" in hub.recent(1)[0]["message"]
+    assert "GitHub Copilot CLI is not signed in" in [e for e in hub.recent(9) if e["type"] != "agent.run"][-1]["message"]
 
 
 def test_an_unknown_or_missing_engine_is_refused(auth, tools, tmp_path):

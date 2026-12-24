@@ -22,11 +22,11 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import agent, ai, connector, doctor, engines, features, gitops, keyagent, projects, skills, team
+from . import activity, agent, ai, connector, doctor, engines, features, gitops, keyagent, myagents, projects, skills, team
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
-    FolderSerializer, PushSerializer, RunSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
+    AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, PushSerializer, RunSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
@@ -650,14 +650,77 @@ class TeamView(APIView):
 
     def get(self, request):
         run = team.current()
-        return Response({**team.describe(), "run": run.public() if run else None})
+        return Response({**team.describe(request.query_params.get("path") or None), "run": run.public() if run else None})
 
 
 class TeamSettingsView(APIView):
     def post(self, request):
         data = request.data if isinstance(request.data, dict) else {}
         team.save_settings(data)
-        return Response(team.describe())
+        return Response(team.describe(data["path"] if isinstance(data.get("path"), str) else None))
+
+
+class _AgentsAction(APIView):
+    """The person's own agents: a project folder in, the agents out, and problems in plain words."""
+
+    serializer = FolderSerializer
+
+    def post(self, request):
+        s = self.serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            more = self.act(d) or {}
+        except myagents.AgentFileProblem as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
+        except team.TeamProblem as err:
+            return _team_error(err)
+        return Response({"agents": myagents.list_agents(d["path"]), "starters": myagents.STARTERS, **more})
+
+    def act(self, d: dict) -> dict:
+        return {}
+
+
+class AgentsView(_AgentsAction):
+    """The agents in the project and the person's own."""
+
+
+class AgentSaveView(_AgentsAction):
+    """Adds an agent, or changes the one called `name`."""
+
+    serializer = AgentSaveSerializer
+
+    def act(self, d: dict) -> dict:
+        return {"saved": myagents.save(d["path"], d["scope"], d["agent"], d["name"] or None)}
+
+
+class AgentRemoveView(_AgentsAction):
+    serializer = AgentFileSerializer
+
+    def act(self, d: dict) -> dict:
+        myagents.remove(d["path"], d["scope"], d["name"])
+        return {}
+
+
+class AgentDraftView(_AgentsAction):
+    """AI writes an agent from one sentence. The answer fills the form; nothing is saved."""
+
+    serializer = AgentDraftSerializer
+
+    def act(self, d: dict) -> dict:
+        return {"draft": myagents.draft(d["path"], d["idea"], hub)}
+
+
+class ActivityView(APIView):
+    """Every agent that is working or waiting now, the last ones that ended, and when to notify."""
+
+    def get(self, request):
+        return Response({**activity.show(), "notify": activity.notify_settings()})
+
+
+class NotifyView(APIView):
+    def post(self, request):
+        return Response({"notify": activity.save_notify(request.data if isinstance(request.data, dict) else {})})
 
 
 class TeamStartView(APIView):

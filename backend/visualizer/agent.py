@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import engines
+from . import activity, engines
 from .claude_hooks import FILE_TOOLS
 from .config import config_dir
 from .events import new_id, problem
@@ -180,6 +180,8 @@ class Turn:
         # How full the conversation's memory is after this turn, and what the turn cost. Shown as a ring in the chat.
         self.context = 0
         self.usage: Optional[dict] = None
+        self.refused: list = []  # what the agent wanted to do and was not allowed to
+        self.trouble = ""  # the error the turn ended with
 
     def _push(self, event: dict) -> None:
         self.hub.push({**event, **({"sessionId": self.session} if self.session else {})})
@@ -273,12 +275,14 @@ class Turn:
             # Kept so the user can allow exactly these and let Claude Code go on.
             with _lock:
                 _denied[_key(self.cwd)] = {"session": self.session, "items": refused}
+            self.refused = refused
             self.finish(text, bool(d.get("is_error")))
 
     def finish(self, text: str, failed: bool = False) -> None:
         if self.done:
             return
         self.done = True
+        self.trouble = text if failed else ""
         if failed and text:
             self.emit(text, "err")
         # The whole answer, also with the plugin: its Stop hook reports the last words too, and the chat shows one of them.
@@ -292,6 +296,13 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
                 allow_denied: bool = False) -> str:
     """Sends one prompt. With Claude Code it continues the project's conversation unless `fresh` asks for a new one or
     `session_id` names another one to continue. Any other engine gets the prompt on its own."""
+    show = on_output
+
+    def on_output(line: str, stream: str, run_id: str) -> None:  # noqa: F811 - the same callback, and the run is noted
+        activity.note(run_id, line)
+        if show:
+            show(line, stream, run_id)
+
     if engine.startswith("key:"):
         from . import keyagent  # it builds on this module, so it is loaded when it is needed
 
@@ -332,8 +343,10 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
     except OSError:
         pass
     run_id = new_id("agent")
+    run = AgentRun(run_id, proc)
     with _lock:
-        _runs[run_id] = AgentRun(run_id, proc)
+        _runs[run_id] = run
+    activity.begin(hub, run_id, "chat", prompt, "Claude Code", cwd)
     turn = Turn(prompt, cwd, hub, lambda line, stream: on_output(line, stream, run_id) if on_output else None, hooked, bool(resume), live=True)
     turn.session = resume
 
@@ -353,6 +366,7 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             _runs.pop(run_id, None)
         # A turn that never reported its own end: it was stopped, or the command failed before it could start.
         turn.finish(turn.failed or ("Stopped." if proc.returncode else ""), failed=bool(turn.failed))
+        end_activity(hub, run, turn.trouble or turn.failed or ("Claude Code stopped with an error" if proc.returncode else ""), turn.refused)
 
     threading.Thread(target=watch, daemon=True).start()
     return run_id
@@ -384,8 +398,10 @@ def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Option
 
     threading.Thread(target=feed, daemon=True).start()
     run_id = new_id("agent")
+    run = AgentRun(run_id, proc)
     with _lock:
-        _runs[run_id] = AgentRun(run_id, proc)
+        _runs[run_id] = run
+    activity.begin(hub, run_id, "chat", prompt, label, cwd)
     hub.push({"type": "prompt", "source": "app", "text": prompt[:PROMPT_KEPT]})
     said: dict = {"out": [], "err": []}  # the last lines it printed, to explain a failure
     answer: list = []  # what it wrote on standard output: that is its reply
@@ -425,9 +441,21 @@ def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Option
         # Like Claude Code's last words, the reply becomes a message in the conversation.
         text = "\n".join(answer)[-ANSWER_KEPT:] or ("Stopped." if proc.returncode else f"{label} finished and printed nothing.")
         hub.push({"type": "turn.end", "source": "app", "message": text, **({"failed": True} if (proc.returncode or 0) > 0 else {})})
+        end_activity(hub, run, answer[-1] if (proc.returncode or 0) > 0 else "", [])
 
     threading.Thread(target=watch, daemon=True).start()
     return run_id
+
+
+def end_activity(hub: EventHub, run: AgentRun, trouble: str, refused: list) -> None:
+    """How a chat turn ended, for the list of runs and the notifications."""
+    if run.stopped:
+        activity.update(hub, run.run_id, "stopped")
+    elif trouble:
+        activity.update(hub, run.run_id, "failed", detail=trouble[:300])
+    else:
+        wanted = "; ".join(_target(r["input"]) or r["tool"] for r in refused)
+        activity.update(hub, run.run_id, "done", **({"detail": f"It needs your OK: {wanted}"[:300], "asks": True} if refused else {}))
 
 
 def stop(run_id: str) -> bool:

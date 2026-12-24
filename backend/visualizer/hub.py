@@ -13,6 +13,18 @@ from .events import stamp
 log = logging.getLogger(__name__)
 
 
+NOT_KEPT = frozenset({"agent.run"})  # true only while this server runs; kept, it would come back as an agent still working
+
+
+def _as_ended(e: dict) -> dict:
+    """A team run that was cut off when the server stopped is not running any more."""
+    run = e.get("run") if e.get("type") == "team.run" else None
+    if not isinstance(run, dict) or run.get("state") in ("done", "stopped", "failed"):
+        return e
+    ended = lambda s: {**s, "status": "stopped"} if s.get("status") in ("waiting", "working") else s  # noqa: E731
+    return {**e, "run": {**run, "state": "stopped", "checking": False, "stages": [ended(s) for s in run.get("stages") or []]}}
+
+
 class EventHub:
     def __init__(self, max_events: int = 2000, persist: bool = True) -> None:
         self._history: deque[dict] = deque(maxlen=max_events)
@@ -27,7 +39,7 @@ class EventHub:
             self._history.append(e)
             queues = list(self._queues)
             listeners = list(self._listeners)
-        if self._persist:
+        if self._persist and e["type"] not in NOT_KEPT:
             self._save(e)
         for q in queues:
             q.put(("message", e))
@@ -49,7 +61,7 @@ class EventHub:
         rows.reverse()
         with self._lock:
             for row in rows:
-                self._history.append(row.payload)
+                self._history.append(_as_ended(row.payload))
         return len(rows)
 
     def output(self, payload: dict) -> None:
