@@ -111,9 +111,9 @@ export function AgentsPage({ onBack }: { onBack: () => void }): JSX.Element {
     }
   };
   return (
-    <div className="page" role="dialog" aria-modal="true" aria-label="Agents">
+    <div className="page" role="region" aria-label="Agents">
       <header className="pagehead">
-        <button className="btn" onClick={onBack} aria-label="Back to the project">← Back</button>
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project"><Ico name="back" size={15} /></button>
         <h1>Agents</h1>
         <span className={`chip ${some ? 'ok' : ''}`}>{some ? `${running.length} at work` : 'Nobody is working'}</span>
       </header>

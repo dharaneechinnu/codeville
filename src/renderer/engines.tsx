@@ -111,9 +111,9 @@ export function EnginesPage({ onBack }: { onBack: () => void }): JSX.Element {
     />
   );
   return (
-    <div className="page" role="dialog" aria-modal="true" aria-label="AI engines">
+    <div className="page" role="region" aria-label="AI engines">
       <header className="pagehead">
-        <button className="btn" onClick={onBack} aria-label="Back to the project">← Back</button>
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project"><Ico name="back" size={15} /></button>
         <h1>AI engines</h1>
         {engines && <span className="chip">{here.length} of {engines.length} installed · {engines.filter(signedIn).length} signed in</span>}
         <span className="sp" />

@@ -22,6 +22,8 @@ export interface GitChanges {
 
 export interface Note {
   kind: 'ok' | 'err' | 'info';
+  /** Where it belongs: Source control shows its own notes, the Chat shows the others. */
+  from?: 'git';
   title: string;
   broke?: string;
   next?: string;
@@ -238,10 +240,10 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
         const res = await api<unknown>(path, { path: root, ...body });
         if (path === '/api/git/commit') {
           const r = res as { files: number; branch: string };
-          setNote({ kind: 'ok', title: `Committed ${r.files} files on ${r.branch}`, next: 'Push to origin.' });
+          setNote({ kind: 'ok', from: 'git', title: `Committed ${r.files} files on ${r.branch}`, next: 'Push to origin.' });
         } else if (path === '/api/git/push') {
           const r = res as { branch: string };
-          setNote({ kind: 'ok', title: `Pushed to origin/${r.branch}`, next: 'Open a pull request on your git host.' });
+          setNote({ kind: 'ok', from: 'git', title: `Pushed to origin/${r.branch}`, next: 'Open a pull request on your git host.' });
         }
         await refreshGit();
         return true;
@@ -250,6 +252,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
         const setUp = p?.what === 'This branch is not on the server yet';
         setNote({
           kind: 'err',
+          from: 'git',
           title: p?.what ?? 'That did not work',
           broke: p?.why.join('. ') ?? (err instanceof Error ? err.message : ''),
           next: p?.next,

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, bridge } from './api.js';
 import { Workspace, loadLayout, saveLayout, CODE_PRESETS, PRESETS, type Layout, type WId } from './layout.js';
 import { useAgentLink } from './agentlink.js';
-import { Ico } from './icons.js';
+import { Ico, type IconName } from './icons.js';
 import { ConnectAgent, CustomizePanel, EditorPopup, ExtensionsPopup, NewProjectPopup, TerminalPopup } from './popups.js';
 import { AIHub, openHub, type HubTab } from './aihub.js';
 import { useEngines } from './engines.js';
 import { HudBar, Toasts } from './hud.js';
-import { MiniTown } from './minitown.js';
+import { ThemePick } from './theme.js';
 import { TeamPage, teamModels } from './team.js';
 import { SkillsPage } from './skills.js';
 import { AgentsPage, Notifier } from './agents.js';
@@ -112,7 +112,21 @@ function Shell(): JSX.Element {
   // Hooks must run on every render, so this one stays above the early return below.
   const link = useAgentLink();
 
-  const enginesPage = (
+  const toolbox = cv.activity?.running ?? [];
+  const needs = toolbox.some((r) => r.state === 'waiting');
+  const pageOpen = !!hub || team || skills || agents;
+  const closePages = (): void => {
+    setHub(null);
+    setTeam(false);
+    setSkills(false);
+    setAgents(false);
+  };
+  /** Opens one page, or goes back to the work when it is the open one. */
+  const toggle = (open: boolean, set: (v: boolean) => void) => (): void => {
+    closePages();
+    set(!open);
+  };
+  const pages = (
     <>
       {teamModels}
       {hub ? <AIHub tab={hub} setTab={setHub} onBack={() => setHub(null)} /> : null}
@@ -121,9 +135,11 @@ function Shell(): JSX.Element {
       {agents ? <AgentsPage onBack={() => setAgents(false)} /> : null}
     </>
   );
-  if (!cv.analysis) return <>{<Welcome />}{enginesPage}<Toasts /></>;
+  if (!cv.analysis) return <>{<Welcome />}{pages}<Toasts /></>;
 
   const render = (id: WId): JSX.Element => (id === 'chat' ? <ChatWidget /> : id === 'viz' ? <VizWidget /> : id === 'files' ? <FilesWidget /> : <GitWidget />);
+  const claude = link.state === 'active' ? 'Claude Code is connected' : link.state === 'installed' ? 'Claude Code: waiting for a session' : 'Connect Claude Code';
+  const server = cv.connected ? 'Codeville Server is answering' : 'Reconnecting to Codeville Server';
 
   return (
     <div className="app">
@@ -134,19 +150,18 @@ function Shell(): JSX.Element {
         </div>
         <div className="menuwrap">
           <button className="btn proj" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} title={`${cv.analysis.title || cv.analysis.name}: ${cv.analysis.kind}. Open another project`}>
-            <Ico name="folder" size={15} />
             <span>{cv.analysis.name}</span>
             <Ico name="down" size={13} />
           </button>
           {menu && (
             <div className="menu pmenu" role="menu">
-              <div className="mh">Project</div>
               <button role="menuitem" onClick={() => { setMenu(false); void cv.chooseFolder(); }}>
                 <span>Open a folder…</span>
               </button>
               <button role="menuitem" onClick={() => { setMenu(false); setNewp(true); }}>
                 <span>New or copy a project…</span>
               </button>
+              {cv.recent.some((r) => r !== cv.root) && <div className="mh">Recent</div>}
               {cv.recent.filter((r) => r !== cv.root).map((r) => (
                 <button key={r} role="menuitem" onClick={() => { setMenu(false); void cv.openProject(r); }} title={r}>
                   <span>{r.split(/[\\/]/).pop()}</span>
@@ -155,87 +170,83 @@ function Shell(): JSX.Element {
             </div>
           )}
         </div>
-        <HudBar />
         <span className="sp" />
-        <div className="lamps" role="group" aria-label="Connections">
-          <button
-            className={`lampbtn ${link.state === 'active' ? 'go' : link.state === 'installed' ? 'warn' : 'off'}`}
-            onClick={() => setExt(true)}
-            title={link.state === 'active' ? 'Claude Code is connected' : link.state === 'installed' ? 'Claude Code: waiting for a session' : 'Connect Claude Code'}
-            aria-label={link.state === 'active' ? 'Claude Code is connected' : link.state === 'installed' ? 'Claude Code: waiting for a session' : 'Connect Claude Code'}
-          >
-            <Ico name="plug" size={15} />
-            <i aria-hidden="true" />
-          </button>
-          <button
-            className={`lampbtn ${cv.connected ? 'go' : 'bad'}`}
-            onClick={() => setHub('server')}
-            title={cv.connected ? 'Codeville Server is answering' : 'Reconnecting to Codeville Server'}
-            aria-label={cv.connected ? 'Codeville Server is answering' : 'Reconnecting to Codeville Server'}
-          >
-            <Ico name="server" size={15} />
-            <i aria-hidden="true" />
-          </button>
-        </div>
-        <div className="tbar" role="toolbar" aria-label="Tools">
-          <button className="btn ib" aria-pressed={cv.terminalOpen} onClick={() => cv.setTerminalOpen(!cv.terminalOpen)} title="Terminal (Ctrl+`)" aria-label="Terminal">
-            <Ico name="terminal" />
-          </button>
-          <button className="btn ib" aria-pressed={cv.editorOpen} onClick={() => cv.setEditorOpen(!cv.editorOpen)} title="Editor" aria-label="Editor">
-            <Ico name="editor" />
-          </button>
-          <button className="btn ib" aria-pressed={team} onClick={() => { setHub(null); setSkills(false); setTeam(!team); }} title="Team" aria-label="Team">
-            <Ico name="team" />
-          </button>
-          <button className="btn ib" aria-pressed={skills} onClick={() => { setHub(null); setTeam(false); setSkills(!skills); }} title="Skills: how to work in this project" aria-label="Skills">
-            <Ico name="bolt" />
-          </button>
-          <button className="btn ib" aria-pressed={ext} onClick={() => setExt(!ext)} title="Extensions" aria-label="Extensions">
-            <Ico name="extensions" />
-          </button>
-          <button className="btn ib" aria-pressed={adjust} onClick={() => setAdjust(!adjust)} title="Adjust layout" aria-label="Adjust layout">
-            <Ico name="layout" />
-          </button>
-          <button className="btn ib" aria-expanded={custom} onClick={() => setCustom(!custom)} title="Customize" aria-label="Customize">
-            <Ico name="sliders" />
-          </button>
-        </div>
-        <button className="big ib hubbtn" aria-pressed={!!hub} onClick={() => { setTeam(false); setSkills(false); setHub(hub ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
-          <Ico name="sparkle" size={16} />
-          <span>AI</span>
+        <button className="btn hubbtn" aria-pressed={!!hub} onClick={() => { const open = !!hub; closePages(); setHub(open ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
+          <Ico name="sparkle" size={15} />
+          <span>AI Hub</span>
         </button>
-        {custom && <CustomizePanel presets={presets} withViz={withViz} layout={layout} setLayout={setLayout} onClose={() => setCustom(false)} />}
       </header>
 
-      {enginesPage}
-      {cv.error && (
-        <div className="notice bad" role="alert">
-          <b>Broke</b> {cv.error}
-        </div>
-      )}
-      {adjust && (
-        <div className="adjbar">
-          <b>Adjust layout</b>
-          <span>Drag a widget to move it. Drag the bright bars to resize. Double-click a bar to reset it.</span>
+      <div className="shell">
+        <nav className="rail" aria-label="Tools">
+          <RailBtn icon="chat" name="Workspace" on={!pageOpen} onClick={closePages} />
+          <RailBtn icon="bot" name="Agents" tip={needs ? 'Agents: one needs you' : 'Agents at work'} on={agents} onClick={toggle(agents, setAgents)}>
+            {toolbox.length > 0 && <b className={needs ? 'needs' : ''}>{needs ? '!' : toolbox.length}</b>}
+          </RailBtn>
+          <RailBtn icon="team" name="Team" on={team} onClick={toggle(team, setTeam)} />
+          <RailBtn icon="bolt" name="Skills" tip="Skills: how to work in this project" on={skills} onClick={toggle(skills, setSkills)} />
+          <hr />
+          <RailBtn icon="terminal" name="Terminal" tip="Terminal (Ctrl+`)" on={cv.terminalOpen} onClick={() => cv.setTerminalOpen(!cv.terminalOpen)} />
+          <RailBtn icon="editor" name="Editor" on={cv.editorOpen} onClick={() => cv.setEditorOpen(!cv.editorOpen)} />
+          <RailBtn icon="extensions" name="Extensions" on={ext} onClick={() => setExt(!ext)} />
           <span className="sp" />
-          {Object.entries(presets).map(([k, p]) => (
-            <button key={k} className="btn sm" onClick={() => setLayout(() => structuredClone(p.layout))}>
-              {p.name}
-            </button>
-          ))}
-          <button className="big" onClick={() => setAdjust(false)}>
-            Done
+          <RailBtn icon="layout" name="Adjust layout" on={adjust} onClick={() => { closePages(); setAdjust(!adjust); }} />
+          <RailBtn icon="gear" name="Settings" tip="Theme and layout" on={custom} onClick={() => setCustom(!custom)} />
+        </nav>
+        <main className="work">
+          {cv.error && (
+            <div className="notice bad" role="alert">
+              <b>That did not work.</b> {cv.error}
+            </div>
+          )}
+          {adjust && (
+            <div className="adjbar">
+              <span>Drag a panel by its title to move it. Drag the lines to resize; double-click one to reset it.</span>
+              <span className="sp" />
+              {Object.entries(presets).map(([k, p]) => (
+                <button key={k} className="btn sm" onClick={() => setLayout(() => structuredClone(p.layout))}>
+                  {p.name}
+                </button>
+              ))}
+              <button className="btn sm" onClick={() => setAdjust(false)}>
+                Done
+              </button>
+            </div>
+          )}
+          <Workspace layout={layout} setLayout={setLayout} adjust={adjust} withViz={withViz} render={render} />
+          {pages}
+          {custom && <CustomizePanel presets={presets} withViz={withViz} layout={layout} setLayout={setLayout} onClose={() => setCustom(false)} />}
+        </main>
+      </div>
+
+      <footer className="statusbar">
+        <HudBar withViz={withViz} />
+        <span className="sp" />
+        <div className="lamps" role="group" aria-label="Connections">
+          <button className={`lampbtn ${link.state === 'active' ? 'go' : link.state === 'installed' ? 'warn' : ''}`} onClick={() => setExt(true)} title={claude} aria-label={claude}>
+            <i aria-hidden="true" /> Claude Code
+          </button>
+          <button className={`lampbtn ${cv.connected ? 'go' : 'bad'}`} onClick={() => { closePages(); setHub('server'); }} title={server} aria-label={server}>
+            <i aria-hidden="true" /> {cv.connected ? 'Server' : 'Reconnecting…'}
           </button>
         </div>
-      )}
+      </footer>
 
-      <Workspace layout={layout} setLayout={setLayout} adjust={adjust} withViz={withViz} render={render} />
       <TerminalPopup />
       <EditorPopup />
       {ext && <ExtensionsPopup onClose={() => setExt(false)} />}
       {newp && <NewProjectPopup onClose={() => setNewp(false)} />}
       <Toasts />
     </div>
+  );
+}
+
+function RailBtn({ icon, name, tip, on, onClick, children }: { icon: IconName; name: string; tip?: string; on: boolean; onClick: () => void; children?: ReactNode }): JSX.Element {
+  return (
+    <button aria-pressed={on} onClick={onClick} title={tip ?? name} aria-label={name}>
+      <Ico name={icon} size={19} />
+      {children}
+    </button>
   );
 }
 
@@ -277,75 +288,35 @@ function Welcome(): JSX.Element {
     <div className="welcome">
       <div className="wstart">
         <header className="whead">
-          {withViz && <MiniTown />}
-          <div className="brand xl">
+          <div className="brand">
             <i aria-hidden="true" />
-            <span>Codeville</span>
+            <div>
+              <h1>Codeville</h1>
+              <p>{withViz ? 'Build with your own AI, and see what it changes.' : 'Build with your own AI. Your keys, your computer, no account.'}</p>
+            </div>
           </div>
-          <h1>{withViz ? 'See what your coding agent builds' : 'Your AI, your keys, one coding agent'}</h1>
+          <ThemePick />
         </header>
 
-        <div className="wsteps">
-          <section className={`wstep ${step1 ? 'done' : ''}`} aria-label="Step 1: check this computer">
-            <div className="wsh">
-              <span className="wico"><Ico name="cpu" size={26} /></span>
-              <h2>Check</h2>
-              <span className={`stepno ${step1 ? 'done' : ''}`}>{step1 ? <Ico name="check" size={14} /> : '1'}</span>
+        <section className="wstep" aria-label="Open a project">
+          <div className="wsh">
+            <h2>Open a project</h2>
+          </div>
+          {cv.error && (
+            <div className="cc err" role="alert">
+              <b>Could not open that folder</b>
+              <div>{cv.error}</div>
             </div>
-            {!cv.connected && <p className="cs">Starting the server…</p>}
-            {checks && (
-              <ul className="checks">
-                {checks.map((c) => (
-                  <li key={c.id} className={c.ok ? 'ok' : c.required ? 'bad' : 'warn'} title={c.ok ? c.version : `${c.about} ${c.next}`}>
-                    <b aria-hidden="true">{c.ok ? <Ico name="check" size={13} /> : c.required ? <Ico name="close" size={13} /> : '!'}</b>
-                    <span>
-                      {c.title}
-                      {!c.ok && <em>{c.next}</em>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {checks && checks.some((c) => !c.ok) && (
-              <button className="btn sm ib" onClick={runChecks}>
-                <Ico name="refresh" size={13} /> Check again
-              </button>
-            )}
-          </section>
-
-          <section className={`wstep ${step2 ? 'done' : ''}`} aria-label="Step 2: connect an AI (optional)">
-            <div className="wsh">
-              <span className="wico"><Ico name="bot" size={26} /></span>
-              <h2>Connect AI <span className="opt">optional</span></h2>
-              <span className={`stepno ${step2 ? 'done' : ''}`}>{step2 ? <Ico name="check" size={14} /> : '2'}</span>
-            </div>
-            {keys.length > 0 && <p className="cs">Ready: {keys.map((k) => k.label).join(', ')}. The Chat can use it now.</p>}
-            {link.claudeFound ? <ConnectAgent /> : keys.length === 0 && <p className="cs">Paste a key, or use an agent you already have.</p>}
-            <div className="wais" role="group" aria-label="Other ways to add an AI">
-              <button className="aichip" onClick={() => openHub('accounts')} title="Codex, Gemini, Copilot and other agents"><Ico name="bot" size={15} />Codex &amp; more</button>
-              <button className="aichip" onClick={() => openHub('free')} title="Groq, Gemini, OpenRouter"><Ico name="gift" size={15} />Free key</button>
-              <button className="aichip" onClick={() => openHub('paid')} title="Anthropic, OpenAI, DeepSeek, any OpenAI-compatible"><Ico name="coin" size={15} />Paid key</button>
-              <button className="aichip" onClick={() => openHub('local')} title="Ollama, LM Studio, llama.cpp, vLLM"><Ico name="cpu" size={15} />Local</button>
-            </div>
-          </section>
-
-          <section className="wstep go" aria-label="Step 3: open a project">
-            <div className="wsh">
-              <span className="wico"><Ico name="folder" size={26} /></span>
-              <h2>Open a project</h2>
-              <span className="stepno">3</span>
-            </div>
-            {cv.error && (
-              <div className="cc err" role="alert">
-                <b>Could not open that folder</b>
-                <div>{cv.error}</div>
-              </div>
-            )}
-            {b.pickFolder ? (
+          )}
+          {b.pickFolder ? (
+            <div className="wacts">
               <button className="big wgo" disabled={cv.busy} onClick={() => void cv.chooseFolder()}>
                 <Ico name="folder" size={16} /> {cv.busy ? 'Reading the project…' : 'Open a folder'}
               </button>
-            ) : (
+              <button className="btn" onClick={() => setNewp(true)}>New or copy…</button>
+            </div>
+          ) : (
+            <>
               <form
                 className="pathform"
                 onSubmit={(e) => {
@@ -358,19 +329,66 @@ function Welcome(): JSX.Element {
                   {cv.busy ? 'Reading…' : 'Open'}
                 </button>
               </form>
-            )}
-            <AnalysisProgress />
-            <button className="btn ib" onClick={() => setNewp(true)}>
-              <Ico name="plus" size={14} /> New or copy
-            </button>
-            {cv.recent.length > 0 && (
+              <div className="wacts"><button className="btn" onClick={() => setNewp(true)}>New or copy…</button></div>
+            </>
+          )}
+          <AnalysisProgress />
+          {cv.recent.length > 0 && (
+            <>
+              <p className="wsub">Recent</p>
               <div className="recent" role="group" aria-label="Recent projects">
                 {cv.recent.map((r) => (
                   <button key={r} className="rchip" onClick={() => void cv.openProject(r)} title={r}>
-                    <Ico name="home" size={13} />
+                    <Ico name="folder" size={15} />
                     {r.split(/[\\/]/).pop()}
+                    <span>{r}</span>
                   </button>
                 ))}
+              </div>
+            </>
+          )}
+        </section>
+
+        <div className="wcol">
+          <section className="wstep" aria-label="Connect an AI">
+            <div className="wsh">
+              <h2>Connect an AI</h2>
+              {step2 && <span className="wdone"><Ico name="check" size={13} /> Ready</span>}
+            </div>
+            {keys.length > 0 && <p className="cs">{keys.map((k) => k.label).join(', ')}. The Chat can use it now.</p>}
+            {link.claudeFound ? <ConnectAgent /> : keys.length === 0 && <p className="cs">Paste a key, or use an agent you already have.</p>}
+            <div className="wais" role="group" aria-label="Ways to add an AI">
+              <button className="aichip" onClick={() => openHub('free')}><Ico name="key" size={15} />Free key<span>Groq, Gemini, OpenRouter</span></button>
+              <button className="aichip" onClick={() => openHub('paid')}><Ico name="key" size={15} />Paid key<span>Anthropic, OpenAI, DeepSeek and others</span></button>
+              <button className="aichip" onClick={() => openHub('accounts')}><Ico name="bot" size={15} />Your account<span>Claude Code, Codex, Gemini, Copilot</span></button>
+              <button className="aichip" onClick={() => openHub('local')}><Ico name="cpu" size={15} />On this computer<span>Ollama, LM Studio, llama.cpp, vLLM</span></button>
+            </div>
+          </section>
+
+          <section className="wstep" aria-label="This computer">
+            <div className="wsh">
+              <h2>This computer</h2>
+              {step1 && <span className="wdone"><Ico name="check" size={13} /> Ready</span>}
+            </div>
+            {!cv.connected && <p className="cs">Starting the server…</p>}
+            {checks && (
+              <ul className="checks">
+                {checks.filter((c) => !c.ok || c.required).map((c) => (
+                  <li key={c.id} className={c.ok ? 'ok' : c.required ? 'bad' : 'warn'} title={c.ok ? c.version : `${c.about} ${c.next}`}>
+                    <b aria-hidden="true">{c.ok ? <Ico name="check" size={14} /> : c.required ? <Ico name="close" size={14} /> : <Ico name="minus" size={14} />}</b>
+                    <span>
+                      {c.title}{!c.ok && !c.required && <span className="opt"> optional</span>}
+                      {!c.ok && <em>{c.next}</em>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {checks && checks.some((c) => !c.ok) && (
+              <div className="wacts">
+                <button className="btn sm" onClick={runChecks}>
+                  <Ico name="refresh" size={13} /> Check again
+                </button>
               </div>
             )}
           </section>

@@ -14,6 +14,8 @@ export interface CvBridge {
   openFile?: (root: string, rel: string) => Promise<boolean>;
   /** Shows a notification of the system. The desktop app has one; VS Code shows its own. */
   notify?: (n: Pick<Notice, 'kind' | 'title' | 'body'> & { sound: boolean }) => void;
+  /** Tells the desktop app which theme its own parts use. */
+  theme?: (t: 'system' | 'light' | 'dark') => void;
   /** Set when the window lives inside another program. VS Code's extension talks to the server for the page, so the
    * token never enters the page and it also works when the project is on another computer. */
   host?: 'vscode';

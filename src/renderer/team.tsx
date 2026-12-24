@@ -5,7 +5,7 @@ import type { OwnAgent, TeamRun, TeamStage } from '../shared/types.js';
 import { AgentForm } from './agentform.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
-import { Ico } from './icons.js';
+import { Ico, type IconName } from './icons.js';
 import { openSkills } from './skills.js';
 import { useCv } from './state.js';
 
@@ -100,7 +100,7 @@ const STATE_LABEL: Record<TeamRun['state'], string> = {
   failed: 'Stopped with a problem',
 };
 
-const STATUS_MARK: Record<TeamStage['status'], string> = { waiting: '·', working: '…', done: '✓', failed: '✕', stopped: '■' };
+const STATUS_MARK: Partial<Record<TeamStage['status'], IconName>> = { done: 'check', failed: 'close', stopped: 'stop' };
 
 /** One team run in the Chat: the Lead's pick, the stage bar, the gates, the live output, and the result. */
 export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
@@ -160,7 +160,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
         <ol className="trbar" aria-label="Who works, in order">
           {run.stages.map((s, i) => (
             <li key={i} className={`st-${s.status}`} style={{ ['--c' as string]: s.color }} title={s.added || s.why}>
-              <i aria-hidden="true">{STATUS_MARK[s.status]}</i>
+              {STATUS_MARK[s.status] && <Ico name={STATUS_MARK[s.status]!} size={12} />}
               {s.label}
             </li>
           ))}
@@ -228,7 +228,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
 
       {working && !ended && run.state !== 'pick' && (
         <div className="trlive">
-          <span className="who" style={{ color: working.color }}>{working.label} · working</span>
+          <span className="who" style={{ ['--c' as string]: working.color }}>{working.label} · working</span>
           {lines.length ? lines.join('\n') : 'Starting…'}
         </div>
       )}
@@ -267,7 +267,7 @@ export function TeamRunCard({ run }: { run: TeamRun }): JSX.Element {
               <summary className="trlabel">Checks Codeville ran ({run.checks.length})</summary>
               <ul className="trchecks">
                 {run.checks.map((c, i) => (
-                  <li key={i} className={c.status}><b>{c.status === 'pass' ? '✓' : c.status === 'fail' ? '✕' : '!'} {c.kind}</b><span>{c.when}{c.what ? `: ${c.what}` : ''}</span></li>
+                  <li key={i} className={c.status}><b>{c.kind} {c.status === 'pass' ? 'passed' : c.status === 'fail' ? 'failed' : 'could not run'}</b><span>{c.when}{c.what ? `: ${c.what}` : ''}</span></li>
                 ))}
               </ul>
             </details>
@@ -316,9 +316,9 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   const byKey = !!info?.engine.startsWith('key:');
   const ready = byKey || (link.claudeFound && link.signedIn);
   return (
-    <div className="page" role="dialog" aria-modal="true" aria-label="Team">
+    <div className="page" role="region" aria-label="Team">
       <header className="pagehead">
-        <button className="btn" onClick={onBack} aria-label="Back to the project">← Back</button>
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project"><Ico name="back" size={15} /></button>
         <h1>Team</h1>
         <span className={`chip ${ready ? 'ok' : 'bad'}`}>{ready ? `Ready on ${info?.engineLabel ?? 'Claude Code'}` : !link.claudeFound ? 'Claude Code is not installed' : 'Claude Code is not signed in'}</span>
         <span className="sp" />

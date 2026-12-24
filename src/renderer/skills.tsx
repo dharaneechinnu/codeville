@@ -117,9 +117,9 @@ export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
   const problem = err ?? (info && !working ? info.writing.problem : null);
 
   return (
-    <div className="page" role="dialog" aria-modal="true" aria-label="Skills">
+    <div className="page" role="region" aria-label="Skills">
       <header className="pagehead">
-        <button className="btn" onClick={onBack} aria-label="Back to the project">← Back</button>
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project"><Ico name="back" size={15} /></button>
         <h1>Skills</h1>
         {info && <span className="chip">{count(info.skills.length, 'skill')} in this project</span>}
         <span className="sp" />

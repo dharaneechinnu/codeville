@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('cv', {
   getServer: (): Promise<unknown> => ipcRenderer.invoke('server-get'),
   setServer: (choice: unknown): Promise<unknown> => ipcRenderer.invoke('server-set', choice),
   notify: (n: unknown): void => ipcRenderer.send('notify', n),
+  theme: (t: unknown): void => ipcRenderer.send('theme', t),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('pick-folder'),
   openFile: (root: string, rel: string): Promise<boolean> => ipcRenderer.invoke('open-file', root, rel),
 });

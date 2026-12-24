@@ -51,7 +51,7 @@ export function AIHub({ onBack, tab, setTab }: { onBack: () => void; tab: HubTab
   };
 
   return (
-    <div className="page hub" role="dialog" aria-modal="true" aria-label="AI Hub">
+    <div className="page hub" role="region" aria-label="AI Hub">
       <header className="pagehead">
         <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project">
           <Ico name="back" size={15} />
@@ -66,7 +66,7 @@ export function AIHub({ onBack, tab, setTab }: { onBack: () => void; tab: HubTab
       <nav className="hubtabs" role="tablist" aria-label="Kinds of AI">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} title={t.tip} onClick={() => setTab(t.id)}>
-            <Ico name={t.icon} size={22} />
+            <Ico name={t.icon} size={16} />
             <span>{t.label}</span>
             {t.id !== 'server' && <b className={count[t.id] ? 'on' : ''}>{count[t.id]}</b>}
           </button>

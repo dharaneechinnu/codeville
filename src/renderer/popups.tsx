@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, bridge } from './api.js';
 import { ALL, PRESETS, TITLES, type Layout } from './layout.js';
 import { useAgentLink } from './agentlink.js';
+import { ThemePick } from './theme.js';
 import { Ico } from './icons.js';
 import { openSkills } from './skills.js';
 import { useCv } from './state.js';
@@ -528,7 +529,9 @@ export function ExtensionsPopup({ onClose }: { onClose: () => void }): JSX.Eleme
 
 export function CustomizePanel({ presets, withViz, layout, setLayout, onClose }: { presets: typeof PRESETS; withViz: boolean; layout: Layout; setLayout: (fn: (l: Layout) => Layout) => void; onClose: () => void }): JSX.Element {
   return (
-    <div className="cust" role="dialog" aria-label="Customize">
+    <div className="cust" role="dialog" aria-label="Settings">
+      <div className="fl">Theme</div>
+      <ThemePick />
       <div className="fl">Layout</div>
       <div className="row2">
         {Object.entries(presets).map(([k, p]) => (
@@ -537,14 +540,14 @@ export function CustomizePanel({ presets, withViz, layout, setLayout, onClose }:
           </button>
         ))}
       </div>
-      <div className="fl">Widgets</div>
+      <div className="fl">Panels</div>
       {ALL.filter((id) => withViz || id !== 'viz').map((id) => (
         <label key={id}>
           <input type="checkbox" checked={layout.vis[id]} onChange={(e) => setLayout((l) => ({ ...l, vis: { ...l.vis, [id]: e.target.checked } }))} />
           {TITLES[id]}
         </label>
       ))}
-      <p className="mut small">Drag a widget header to move it. Drag the thin bars between widgets to resize.</p>
+      <p className="mut small">Drag a panel by its title to move it. Drag the lines between panels to resize.</p>
       <button className="btn sm" onClick={onClose}>
         Close
       </button>

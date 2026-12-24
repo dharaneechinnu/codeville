@@ -256,7 +256,7 @@ export function Workspace({ layout, setLayout, adjust, withViz, render, headerEx
                   </section>
                 </div>
               ))}
-              {ws.length === 0 && <div className="dropzone">Drop a widget here</div>}
+              {ws.length === 0 && <div className="dropzone">Drop a panel here</div>}
             </div>
           </div>
         );

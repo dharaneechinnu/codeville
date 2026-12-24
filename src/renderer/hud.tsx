@@ -1,4 +1,4 @@
-/** The town's HUD: resource counters along the top bar, and toasts when something happens in the town. */
+/** The status bar's facts about the project, and toasts when something happens. */
 import { useEffect, useRef, useState } from 'react';
 import type { CvEvent } from '../shared/events.js';
 import { Ico, type IconName } from './icons.js';
@@ -9,9 +9,8 @@ import { noticeOf } from '../shared/notice.js';
 function Res({ icon, value, tip, tone = '', onClick }: { icon: IconName; value: React.ReactNode; tip: string; tone?: string; onClick?: () => void }): JSX.Element {
   const body = (
     <>
-      <Ico name={icon} size={15} />
-      {/* The key restarts the bump animation each time the number changes. */}
-      <b key={String(value)}>{value}</b>
+      <Ico name={icon} size={13} />
+      <b>{value}</b>
     </>
   );
   return onClick ? (
@@ -23,8 +22,8 @@ function Res({ icon, value, tip, tone = '', onClick }: { icon: IconName; value: 
 
 type RunEnd = Extract<CvEvent, { type: 'run.end' }>;
 
-/** Files, districts, tests, changes and the agent, as counters. Each keeps a tooltip that says what it counts. */
-export function HudBar(): JSX.Element | null {
+/** The left of the status bar: branch and changes, the last test run, the agents. */
+export function HudBar({ withViz }: { withViz: boolean }): JSX.Element | null {
   const cv = useCv();
   const a = cv.analysis;
   if (!a) return null;
@@ -32,16 +31,16 @@ export function HudBar(): JSX.Element | null {
   const changes = cv.git?.files.length ?? 0;
   return (
     <div className="hud" role="group" aria-label="Project status">
-      <Res icon="files" value={a.totalFiles} tip={`${a.totalFiles} files`} tone="sky" />
-      <Res icon="flag" value={a.features.length} tip={`${a.features.length} features`} tone="gold" />
+      {cv.git && <Res icon="branch" value={`${cv.git.branch}${changes ? ` · ${changes} changed` : ''}`} tip={changes ? `${changes} changed files on ${cv.git.branch}` : `No changes on ${cv.git.branch}`} />}
       <Res
         icon="flask"
-        value={lastTest ? (lastTest.failed ? `${lastTest.failed}✕` : `${lastTest.passed}✓`) : '–'}
+        value={lastTest ? (lastTest.failed ? `${lastTest.failed} failed` : `${lastTest.passed} passed`) : 'No tests run'}
         tip={lastTest ? `Last test run: ${lastTest.passed} passed, ${lastTest.failed} failed` : 'No test run yet'}
-        tone={!lastTest ? 'dim' : lastTest.failed ? 'bad' : 'go'}
+        tone={!lastTest ? '' : lastTest.failed ? 'bad' : 'go'}
       />
-      <Res icon="branch" value={changes} tip={changes ? `${changes} changed files on ${cv.git?.branch ?? 'this branch'}` : 'No changes'} tone={changes ? 'warn' : 'dim'} />
       <AgentsRes />
+      <Res icon="files" value={`${a.totalFiles} files`} tip={`${a.totalFiles} files`} tone="opt-wide" />
+      {withViz && <Res icon="flag" value={`${a.features.length} features`} tip={`${a.features.length} features`} tone="opt-wide" />}
     </div>
   );
 }
@@ -54,13 +53,13 @@ export function AgentsRes(): JSX.Element {
   return waits ? (
     <Res icon="bot" value="Needs you" tip="An agent is waiting for you. Show the agents" tone="bad" onClick={openAgents} />
   ) : (
-    <Res icon="bot" value={n ? `${n} working` : 'Idle'} tip={n ? `${n} at work. Show the agents` : 'No agent is working. Show the agents'} tone={n ? 'gold busy' : 'dim'} onClick={openAgents} />
+    <Res icon="bot" value={n ? `${n} working` : 'No agent working'} tip={n ? `${n} at work. Show the agents` : 'No agent is working. Show the agents'} tone={n ? 'busy' : ''} onClick={openAgents} />
   );
 }
 
 interface Toast {
   id: string;
-  tone: 'bad' | 'go' | 'gold';
+  tone: 'bad' | 'go' | 'info';
   icon: IconName;
   title: string;
   sub?: string;
@@ -74,19 +73,19 @@ function toastOf(e: CvEvent): Toast | null {
       if (e.kind === 'command') return null;
       const what = e.kind === 'test' ? 'Tests' : e.kind.charAt(0).toUpperCase() + e.kind.slice(1);
       return e.status === 'pass'
-        ? { id: e.id, tone: 'go', icon: 'check', title: `${what} passed`, sub: e.passed ? `${e.passed} green` : undefined }
-        : { id: e.id, tone: 'bad', icon: 'close', title: `${what} failed`, sub: e.problem?.what ?? `${e.failed} red` };
+        ? { id: e.id, tone: 'go', icon: 'check', title: `${what} passed`, sub: e.passed ? `${e.passed} passed` : undefined }
+        : { id: e.id, tone: 'bad', icon: 'close', title: `${what} failed`, sub: e.problem?.what ?? `${e.failed} failed` };
     }
     case 'git.commit':
-      return { id: e.id, tone: 'gold', icon: 'commitPush', title: 'Committed', sub: e.message };
+      return { id: e.id, tone: 'info', icon: 'commitPush', title: 'Committed', sub: e.message };
     case 'git.push':
-      return { id: e.id, tone: 'gold', icon: 'push', title: `Pushed ${e.commits} commit${e.commits === 1 ? '' : 's'}`, sub: e.branch };
+      return { id: e.id, tone: 'info', icon: 'push', title: `Pushed ${e.commits} commit${e.commits === 1 ? '' : 's'}`, sub: e.branch };
     case 'turn.end':
       return e.failed ? { id: e.id, tone: 'bad', icon: 'bot', title: 'The agent stopped with an error' } : { id: e.id, tone: 'go', icon: 'bot', title: 'The agent finished' };
     case 'agent.run': {
       // A chat turn has its own line above, unless it ended because it needs an OK. A drafted agent shows in its form.
       const n = (e.run.kind !== 'chat' || e.run.asks) && e.run.kind !== 'agents' ? noticeOf(e.run) : null;
-      return n && { id: `${e.run.id}${e.run.state}${e.run.need}`, tone: n.kind === 'done' ? 'go' : n.kind === 'failed' ? 'bad' : 'gold', icon: 'bot', title: n.title, sub: n.body };
+      return n && { id: `${e.run.id}${e.run.state}${e.run.need}`, tone: n.kind === 'done' ? 'go' : n.kind === 'failed' ? 'bad' : 'info', icon: 'bot', title: n.title, sub: n.body };
     }
     default:
       return null;
@@ -116,7 +115,7 @@ export function Toasts(): JSX.Element {
     <div className="toasts" aria-live="polite">
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`} role="status">
-          <span className="tico"><Ico name={t.icon} size={18} /></span>
+          <span className="tico"><Ico name={t.icon} size={16} /></span>
           <div>
             <b>{t.title}</b>
             {t.sub && <span>{t.sub}</span>}

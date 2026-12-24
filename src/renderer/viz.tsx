@@ -194,7 +194,7 @@ export function AnalysisProgress(): JSX.Element | null {
     <ul className="progress" aria-live="polite" aria-label="Analyzing the project">
       {steps.map((st) => (
         <li key={st.label} className={st.status}>
-          <b>{st.status === 'done' ? '✓' : '…'}</b>
+          <b>{st.status === 'done' ? <Ico name="check" size={12} /> : '…'}</b>
           <span>{st.label}{st.detail ? <em> {st.detail}</em> : null}</span>
         </li>
       ))}

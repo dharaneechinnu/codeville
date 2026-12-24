@@ -23,8 +23,11 @@ The visualizers, a 3D block town (one building per feature, one block per file) 
 | Source control | Stage, commit, commit and push, push. Failures say what broke and the next step. |
 
 Also: **Terminal** and **Editor** popups (drag and resize them), **Extensions** (Claude Code connection, git), the
-**AI Hub** (the gold **AI** button), and **Adjust layout** to drag widgets, resize them with the bars, or pick a preset.
+**AI Hub** (the button at the top right), and **Adjust layout** to drag widgets, resize them with the bars, or pick a preset.
 The layout is remembered.
+
+The window comes in a dark and a light theme and follows your computer; pick one yourself in **Settings**. How it is
+designed is in [DESIGN.md](DESIGN.md).
 
 The top bar is a game HUD. Counters show files, districts (features), the last test run, changed files and whether the
 agent is busy; each one bumps when it changes and says what it counts on hover. Two lamps show the Claude Code link and
@@ -449,7 +452,7 @@ suggestion) and press Enter. The model sends back the whole updated file and the
 saves it (and the block lights up in the town), **Reject** drops it, **Try again** keeps your instruction. Saving
 refuses if the file changed meanwhile, so nothing is overwritten.
 
-Pick the AI in the **AI Hub** (the gold **AI** button, top right). It has five tabs:
+Pick the AI in the **AI Hub** (the button at the top right). It has five tabs:
 
 | Tab | What goes there |
 |---|---|

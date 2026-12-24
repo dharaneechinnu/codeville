@@ -137,6 +137,7 @@ export function ChatWidget(): JSX.Element {
   const called = callable.find((r) => handleOf(r) === /^@([a-z0-9-]+)[\s,:]+\S/i.exec(text)?.[1]?.toLowerCase());
   const byTeam = teamOn || !!called;
   const [confirm, setConfirm] = useState(false);
+  const [early, setEarly] = useState(false);
   // Another part of the app, or VS Code, puts a request in the box. It is never sent without the person.
   useEffect(() => {
     const onDraft = (e: Event): void => {
@@ -252,6 +253,11 @@ export function ChatWidget(): JSX.Element {
   const go = async (): Promise<void> => {
     const prompt = text.trim();
     if (!prompt || !root || agentRunning) return;
+    // Before the list of AIs is in, nobody knows whether Claude Code or the person's key should get it. It goes out then.
+    if (!engines && !byTeam) {
+      setEarly(true);
+      return;
+    }
     if (!localStorage.getItem('cv.app.agentOk')) {
       setConfirm(true);
       return;
@@ -276,12 +282,18 @@ export function ChatWidget(): JSX.Element {
     }
   };
 
+  useEffect(() => {
+    if (!early || !engines) return;
+    setEarly(false);
+    void go();
+  }, [early, engines]);
+
   return (
     <div className="chat">
       <div className="sesbar">
         <div className="menuwrap">
           <button className="ch" aria-haspopup="menu" aria-expanded={sesMenu} onClick={() => setSesMenu((v) => !v)} title="Switch session">
-            {picked === 'new' ? 'New session' : shownId ? `${sessions[0]?.id === shownId ? 'Current · ' : ''}${sessionName(sessions.find((x) => x.id === shownId)!)}` : 'No session yet'} ▾
+            <span>{picked === 'new' ? 'New session' : shownId ? `${sessions[0]?.id === shownId ? 'Current · ' : ''}${sessionName(sessions.find((x) => x.id === shownId)!)}` : 'No session yet'}</span> <Ico name="down" size={12} />
           </button>
           {sesMenu && (
             <div className="menu" role="menu">
@@ -356,12 +368,12 @@ export function ChatWidget(): JSX.Element {
       </div>
       {away && (
         <button className="tolatest" onClick={toEnd}>
-          {agentRunning ? 'Follow the answer ↓' : 'Latest ↓'}
+          {agentRunning ? 'Follow the answer' : 'Go to the latest'}
         </button>
       )}
 
       <div className="composer">
-        {note && <NoteCard note={note} onClose={() => setNote(null)} />}
+        {note && note.from !== 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
         {confirm && (
           <div className="cc info">
             <b>Run {called ? called.label : teamOn ? 'the team' : engineLabel} in this folder?</b>
@@ -396,7 +408,7 @@ export function ChatWidget(): JSX.Element {
                     box.current?.focus();
                   }}
                 >
-                  <span><b style={{ color: r.color }}>@{handleOf(r)}</b> {r.job}</span>
+                  <span><b style={{ ['--c' as string]: r.color }}>@{handleOf(r)}</b> {r.job}</span>
                 </button>
               ))}
             </div>
@@ -499,7 +511,7 @@ export function ChatWidget(): JSX.Element {
         </div>
         <div className="phint" aria-live="polite">
           <span className="branch" title="Current git branch">{git?.branch ?? 'no branch'}</span>
-          {agentRunning ? (text.trim() ? `${engineLabel} is still working. Stop it (Esc) to send this now, or wait.` : `${engineLabel} is working · Esc to stop`) : 'Enter to send · Shift+Enter for a new line'}
+          {early ? 'Looking for your AI…' : agentRunning ? (text.trim() ? `${engineLabel} is still working. Stop it (Esc) to send this now, or wait.` : `${engineLabel} is working · Esc to stop`) : 'Enter to send · Shift+Enter for a new line'}
         </div>
       </div>
     </div>
@@ -637,11 +649,11 @@ export function GitWidget(): JSX.Element {
           <Ico name="refresh" />
         </button>
       </div>
-      {note && <NoteCard note={note} onClose={() => setNote(null)} />}
+      {note?.from === 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
       <textarea className="gmsg" rows={3} value={msg} aria-label="Commit message" placeholder="Message: what changed" onChange={(e) => setMsg(e.target.value)} />
       <div className="gcm">
         <button className="big ib" onClick={() => void commit(false)} title="Commit" aria-label="Commit">
-          <Ico name="check" />
+          <Ico name="check" /> Commit
         </button>
         <button className="btn sm ib" onClick={() => void commit(true)} title="Commit and push" aria-label="Commit and push">
           <Ico name="commitPush" />

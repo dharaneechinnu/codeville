@@ -108,7 +108,8 @@ export function useAgentLink(): AgentLink {
     }
   }, []);
 
-  const last = events.reduce((t, e) => (e.source === 'agent' && e.ts > t ? e.ts : t), 0);
+  // The key agent's sessions start with ses_; its work says nothing about Claude Code.
+  const last = events.reduce((t, e) => (e.source === 'agent' && e.sessionId && !e.sessionId.startsWith('ses_') && e.ts > t ? e.ts : t), 0);
   const state: LinkState = last > Math.max(Date.now() - RECENT_MS, off) ? 'active' : status?.installed ? 'installed' : 'none';
   return { state, claudeFound: status?.claudeFound ?? true, version: status?.version ?? '', signedIn: status?.signedIn !== false, connecting, justConnected, error, connect, disconnect, disconnecting };
 }

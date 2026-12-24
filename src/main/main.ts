@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, Notification, protocol, session, shell } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -224,7 +224,7 @@ async function start(): Promise<void> {
     height: 920,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#0D1226',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#ffffff',
     title: 'Codeville',
     autoHideMenuBar: true,
     webPreferences: {
@@ -301,6 +301,10 @@ ipcMain.handle('pick-folder', async () => {
 
 /** An agent finished, failed or needs the person. A click on the notification brings the window back. */
 const shownNotices = new Set<Notification>(); // kept until it is closed, or its click would be lost
+// The title bar and the menus of the window follow the theme picked inside it.
+ipcMain.on('theme', (_e, t: unknown) => {
+  if (t === 'system' || t === 'light' || t === 'dark') nativeTheme.themeSource = t;
+});
 ipcMain.on('notify', (_e, raw: unknown) => {
   const n = raw as { kind?: unknown; title?: unknown; body?: unknown; sound?: unknown } | null;
   if (!win || typeof n?.title !== 'string' || typeof n.body !== 'string' || !Notification.isSupported()) return;
