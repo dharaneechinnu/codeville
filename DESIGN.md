@@ -54,7 +54,7 @@ changes, problems, last test run, agents; line and column, suggestions, connecti
 
 ## Layout: Vibe coder
 
-Two panes: the Chat on the left, and on the right what it made (**App**, **Phone**, **Versions**, **How it works**). No activity bar and
+Two panes: the Chat on the left, and on the right what it made (**Your app**, **Phone**, **Versions**, **How it works**). No activity bar and
 no status bar; the other pages are under **More**. The same parts and tokens as above, with fewer of them on the screen.
 
 - The main button is **Run my app**. Words for people who do not code: "Save my work", not "commit".
