@@ -1,5 +1,6 @@
 """The Explorer, search and replace, git beyond commit and push, suggestions, and terminals."""
 import os
+import re
 import subprocess
 import sys
 import time
@@ -317,7 +318,8 @@ def test_ctrl_c_stops_the_program_and_not_the_shell(ask, repo, window):
     ask("/api/term", id=t["id"], data=f'{call}"{sys.executable}" wait.py\r')
     window.until(lambda w: "waiting" in w.text)
     ask("/api/term", id=t["id"], data="\x03")
-    window.until(lambda w: "KeyboardInterrupt" in w.text)
+    # PowerShell throws away what is typed before it shows its prompt again, so wait for the prompt like a person does.
+    window.until(lambda w: re.search(r"[$#>%] ", w.text.rpartition("KeyboardInterrupt")[2]) if "KeyboardInterrupt" in w.text else None)
     ask("/api/term", id=t["id"], data="echo al''ive\r")
     window.until(lambda w: "alive" in w.text)
 

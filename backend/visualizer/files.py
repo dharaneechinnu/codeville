@@ -100,7 +100,7 @@ def rename(root: str, rel: str, to: str) -> None:
     a, b = place(root, rel), place(root, to)
     if not os.path.lexists(a):
         raise FileProblem(problem("That file is not there any more", [rel], "Refresh the list."), 404)
-    if a == b:
+    if str(a) == str(b):  # as text: two paths that differ only in case are equal on Windows
         return
     # Only the case can change on a disk that ignores case: then the new name "exists", and is this very file.
     same = os.path.lexists(b) and a.parent == b.parent and a.name.lower() == b.name.lower() and os.path.samestat(os.lstat(a), os.lstat(b))
