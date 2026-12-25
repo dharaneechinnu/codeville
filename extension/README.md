@@ -5,9 +5,10 @@ model on your computer, or your own Claude Code. No Codeville account.
 
 - **Chat** with an agent that reads and edits this folder and asks before it runs a command.
 - **Team**: a lead picks the specialists a job needs. The team runs your type check, lint and tests, and fixes what it broke.
-- **Your own agents**, with limits on what each one may change. Call one with `@name`.
+- **Your own agents**, with limits on what each one may change and which commands it may run. Try one before you save it, and call it with `@name`.
 - **Memory**: say a rule once, and every AI you use here is told it. Use an earlier conversation in a new one.
-- **Skills** for your project, and a list of every agent at work.
+- **Skills** for your project, with help to write them and a trial before you save. Call one with `/name`.
+- **Agents at work**: what each one is doing, and a message when one needs you or finished.
 
 ## In the editor
 

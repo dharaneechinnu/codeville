@@ -333,6 +333,7 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `recent_events` | The latest events, optionally filtered by type. |
 | `current_problems` | The newest failing test, lint, type or build run: what broke, where, what is next. |
 | `run_check` | Runs the project's own test, lint, type check or build and returns the same crisp result. |
+| `run_my_command` | For an agent you added to the team, while it works: runs one of the commands you gave it. |
 | `project_map_request` | The instructions, JSON shape and file list for describing the project. |
 | `save_project_map` | Saves the agent's description; the town is rebuilt from it. |
 | `git_status` | Branch, staged and changed files, ahead and behind. |
@@ -366,9 +367,11 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `GET /api/features` | Which features the admin has switched on. |
 | `GET`/`POST /api/admin/features` | The flags for the admin portal, and the switch. Needs the admin key in `x-cv-admin`; the normal token is refused. |
 | `POST /api/skills`, `/build`, `/write`, `/remove`, `/from` | The project's skills: list, make from facts, have an agent write them, remove one, look in or copy from a git repository. |
+| `POST /api/skills/save`, `/draft`, `/try` | Add or change one skill, let AI draft one from a sentence, see how one will work before it is saved. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
 | `GET /api/team`, `POST /api/team/settings` | The team's roles and this computer's settings for them. |
 | `POST /api/agents`, `/save`, `/remove`, `/draft` | Your own agents: list, add or change one, remove one, let AI draft one from a sentence. |
+| `POST /api/agents/preview`, `/try`, `/allow` | What an agent is told, a trial in which it only reads, and allowing the commands in its file. |
 | `GET /api/activity`, `POST /api/notify` | What every agent is doing now and how the last ones ended; when to notify. |
 | `POST /api/team/start`, `/answer`, `/stop` | Give a request to the team, answer it at a gate (the pick, the design, a serious security finding), stop it. |
 | `POST /api/map/prompt`, `/api/map/clear` | The request that asks the agent to map the project; forget the agent's map. |
@@ -385,8 +388,19 @@ On the **Team** page, press **Add an agent**. Describe who you need and AI fills
 
 - when the Lead should call it, or that it joins every request;
 - what it may change: nothing, test files, docs and build files, or project files. Codeville puts back anything else;
+- which commands it may run, one on each line. It can start exactly those lines and nothing else;
+- which project skills it always reads first;
 - if it works before or after the Developer, may run the project's checks, and may send the Developer back;
 - which of your AIs and which model it runs on.
+
+The form helps with the instructions: it adds the parts good ones have (steps, what to check, what to leave alone, what to
+report) and shows what is still missing. **Try it** gives the agent a request before you save it. In a trial it only reads, and
+you can also see word for word what it is told.
+
+An agent still gets no shell. It starts one of its commands through the Codeville tool `run_my_command`, which checks the
+line against the list the run started with. A project can come from anybody, so commands in an agent file that you did not
+save here wait: the Team page shows them, and the agent works without them until you press **Allow**. What you allowed is
+kept on your computer (`agent-commands.json` next to Codeville's settings), never in the project, and a changed command asks again.
 
 Start a message in the Chat with `@its-name` to give it the work directly, without the Lead. The other agents answer to
 their names too (`@tester`, `@developer`).
@@ -400,8 +414,20 @@ until you decide. No agent can change the agent files or the settings that make 
 The robot in the top bar shows how many agents work, or that one needs you. Press it to see each one: what it is doing now, how
 long, its actions and changed files, and a Stop button. The last 30 runs since the start are listed below.
 
-Codeville sends a notification of the system when an agent needs you, finished or stopped with a problem, as long as another
-window is in front. Choose which ones on the same page.
+The bell in the title bar keeps the last 40 notifications, also the ones you missed. On the Agents page, **Tell me when** sets how
+loud each moment is:
+
+| Moment | Not at all | In the app | On the desktop | Priority |
+|---|---|---|---|---|
+| An agent needs you | | | | the usual |
+| It stopped with a problem | | | the usual | |
+| It finished | | | the usual | |
+| The team hands the work to its next agent | | the usual | | |
+
+In the app is a short message and the bell. Desktop adds a notification of the system when another window is in front.
+Priority marks that one as urgent and asks the system to keep it until you close it, and the window's button flashes. A
+click opens the right project at the question. A message that needs an answer stays in the app until it has one. How long a
+notification stays is up to the system: macOS follows your own setting for Codeville. In VS Code and Cursor the extension uses their messages and the status bar.
 
 ## The team
 
@@ -426,7 +452,7 @@ designer, Developer, Code reviewer, Tester, Security reviewer and Deployment. A 
 What Codeville enforces, whatever the agents are told (`backend/visualizer/team.py`):
 
 - Each agent is its own run with its own tool list. The Lead, Product manager, Architect, designer, Code reviewer and
-  Security reviewer can only read. Nobody gets a shell.
+  Security reviewer can only read. Nobody gets a shell. Your own agents can start only the exact commands you allowed.
 - Before each agent works, Codeville takes a picture of the project, and afterwards puts back any file that agent may
   not change: the Tester only test files, Deployment only build and CI files and their docs, nobody `.env` files.
 - The Tester and Deployment can run only the project's own test and build commands, through the Codeville
@@ -446,14 +472,18 @@ is installed, and otherwise on your key; the Team page lets you choose.
 
 A skill is a short guide to one project that agents read when it fits the job. They are plain files,
 `.claude/skills/<name>/SKILL.md`, which Claude Code and the key agent both read, so commit them to share them. The
-**Skills** page (the bolt in the top bar) shows them. They come from four places (`backend/visualizer/skills.py`):
+**Skills** page (the bolt in the top bar) shows them. They come from five places (`backend/visualizer/skills.py`):
 
+- **By you**: describe the job and AI writes a first version, start from a ready one, or write it yourself. The form adds the
+  parts a good skill has and shows what is missing. **Try it** shows how the skill will work before you save it: whether an
+  agent would open it for your request, what it would do step by step in this project, and what the skill leaves open.
 - **From the project**: its commands, layout and tests, without any AI. The team does this on its first run in a project.
 - **Written by AI**: an agent that may only read studies the code and writes how things are done here.
 - **Learned by the team**: a check the team broke and then fixed becomes a lesson for the next run.
 - **From a repository**: copied from a git repository of skills. Read them before you use them: agents follow them.
 
-A skill you edit is never written over.
+A skill you edit is never written over. Agents open a skill when it fits the request. To be sure, start a message in the Chat
+with `/its-name`; this works with every AI, and typing `/` shows the list.
 
 ## Memory, and one conversation used in another
 

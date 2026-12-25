@@ -10,7 +10,8 @@ import { ThemePick } from './theme.js';
 import { TeamPage, teamModels } from './team.js';
 import { MemoryPage, useMemory, useMemorySync } from './memory.js';
 import { SkillsPage } from './skills.js';
-import { AgentsPage, Notifier } from './agents.js';
+import { AgentsPage } from './agents.js';
+import { Bell, Notifier } from './notices.js';
 import { CvProvider, useCv } from './state.js';
 import { AnalysisProgress } from './viz.js';
 import { ChatWidget } from './widgets.js';
@@ -101,6 +102,11 @@ function Shell(): JSX.Element {
     setMemory(false);
     setAgents(false);
   }, []);
+
+  useEffect(() => {
+    window.addEventListener('cv:open-chat', closePages);
+    return () => window.removeEventListener('cv:open-chat', closePages);
+  }, [closePages]);
 
   // The open files belong to the project. In VS Code the editor itself has them.
   const root = cv.analysis?.root ?? '';
@@ -302,6 +308,7 @@ function Shell(): JSX.Element {
           <button className="ico" aria-pressed={w.panel !== null} title={`Panel (${keys('Ctrl+J')})`} aria-label="Panel" onClick={() => work.put({ panel: w.panel ? null : 'terminal' })}><Ico name="sideBottom" /></button>
           <button className="ico" aria-pressed={w.chat || !w.tabs.length} disabled={!w.tabs.length} title={w.tabs.length ? 'Chat' : 'The Chat has the middle while no file is open'} aria-label="Chat" onClick={() => work.put({ chat: !w.chat })}><Ico name="sideRight" /></button>
         </div>
+        <Bell />
         <button className="btn hubbtn" aria-pressed={!!hub} onClick={() => { const open = !!hub; closePages(); setHub(open ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
           <Ico name="sparkle" size={15} />
           <span>AI Hub</span>

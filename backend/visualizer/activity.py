@@ -43,7 +43,7 @@ def _tell(hub, r: dict) -> None:
 
 
 def begin(hub, run_id: str, kind: str, title: str, engine: str, root: str) -> dict:
-    """kind: chat, team, skills or agents."""
+    """kind: chat, team, skills or agents (writing one, or trying one)."""
     r = {"id": run_id, "kind": kind, "title": " ".join(title.split())[:160], "engine": engine, "root": str(root), "state": "working", "who": "", "now": "",
          "need": "", "detail": "", "asks": False, "actions": 0, "files": [], "started": _now(), "ended": None, "outputId": run_id}
     with _lock:
@@ -134,8 +134,20 @@ def busy() -> bool:
 
 # ---------------------------------------------------------------------------------------------- notifications
 
-# needs, done, failed: which moments to tell. always: also when the window is in front. sound: let the system play one.
-DEFAULTS = {"needs": True, "done": True, "failed": True, "always": False, "sound": True}
+# How each moment is told. off: not at all. app: in the window only. desktop: also as a notification of the system, when
+# the window is not in front. priority: the same, marked as urgent, and it stays until the person closes it.
+# update: a team hands the work to its next agent. always: on the desktop also when the window is in front.
+LEVELS = ("off", "app", "desktop", "priority")
+DEFAULTS = {"needs": "priority", "failed": "desktop", "done": "desktop", "update": "app", "always": False, "sound": True}
+
+
+def _level(key: str, value):
+    """The saved or asked value when it is one this setting knows. Before there were levels, a moment was on or off."""
+    if isinstance(DEFAULTS[key], bool):
+        return value if isinstance(value, bool) else None
+    if isinstance(value, bool):
+        return DEFAULTS[key] if value else "off"
+    return value if value in LEVELS else None
 
 
 def _file() -> Path:
@@ -147,12 +159,13 @@ def notify_settings() -> dict:
         saved = json.loads(_file().read_text(encoding="utf8"))
     except (OSError, ValueError):
         saved = {}
-    return {k: saved[k] if isinstance(saved, dict) and isinstance(saved.get(k), bool) else v for k, v in DEFAULTS.items()}
+    saved = saved if isinstance(saved, dict) else {}
+    return {k: v if (mine := _level(k, saved.get(k))) is None else mine for k, v in DEFAULTS.items()}
 
 
 def save_notify(change: Optional[dict]) -> dict:
     now = notify_settings()
-    now.update({k: v for k, v in (change or {}).items() if k in DEFAULTS and isinstance(v, bool)})
+    now.update({k: _level(k, v) for k, v in (change or {}).items() if k in DEFAULTS and _level(k, v) is not None})
     path = _file()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="notify", suffix=".tmp")

@@ -385,7 +385,7 @@ def describe(root: Optional[str] = None) -> dict:
         roles.append({"id": r, "label": meta["label"], "color": meta["color"], "job": meta["job"], "may": meta["may"],
                       "instructions": INSTRUCTIONS[r], **s["roles"][r]})
     for a in myagents.list_agents(root):
-        meta = _own_role(a)
+        meta = own_role(a)
         roles.append({"id": a["id"], "label": meta["label"], "color": meta["color"], "job": meta["job"], "may": meta["may"], "instructions": a["body"],
                       "own": a, **settings_of(s, a["id"])})
     engine = pick_engine()
@@ -398,7 +398,7 @@ def engine_label(engine: str) -> str:
     return keyagent.label_of(engine) if keyagent.is_key_engine(engine) else "Claude Code"
 
 
-def _own_role(a: dict) -> dict:
+def own_role(a: dict) -> dict:
     return myagents.as_role(a, READ, EDIT, LOOK, DONE_LINE)
 
 
@@ -507,6 +507,15 @@ MAX_STAGES = 14
 
 def current() -> Optional[Run]:
     return _current["run"]
+
+
+def working_commands() -> tuple:
+    """(project folder, commands, whether it was stopped) of the person's own agent that works right now. The limits come
+    from the run, which read them when it started, so an agent cannot give itself a command."""
+    run = current()
+    stage = next((s for s in run.stages if s.status == "working"), None) if run else None
+    commands = run.meta(stage.role).get("commands") if stage else None
+    return (run.root, commands, lambda: bool(run.stop)) if commands else ("", [], lambda: False)
 
 
 def _busy() -> bool:
@@ -730,7 +739,7 @@ class Team:
             run.notes = f".codeville/team/{run.id}"
             run.engine = pick_engine()
             run.background = background
-            run.own = {a["id"]: _own_role(a) for a in myagents.list_agents(run.root)}
+            run.own = {a["id"]: own_role(a) for a in myagents.list_agents(run.root)}
             run.pick, run.request = _mentioned(request, run.own)
             _current["run"] = run
         threading.Thread(target=self._main, args=(run,), daemon=True).start()
@@ -806,6 +815,9 @@ class Team:
         known = skills.for_prompt(run.root)
         if known:
             parts.append(known)
+        asked = skills.called(run.root, run.request)
+        if asked:
+            parts.append(skills.use_line(asked))
         if stage.why:
             parts.append(f"Why you were called: {stage.why}")
         if extra:

@@ -18,7 +18,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from . import ai, checkpoints, sessions, vectors
+from . import ai, checkpoints, sessions, skills, vectors
 from .config import config_dir
 from .events import problem
 from .features import _load, _save
@@ -217,11 +217,16 @@ def for_agent(folder: str, prompt: str = "", attach: Optional[list] = None, sess
 
 def with_context(folder: str, prompt: str, attach: Optional[list] = None, session: Optional[str] = None) -> tuple:
     """(the prompt as the agent gets it, what to note as told once it has it)."""
-    command = prompt.startswith("/")  # a command of the agent has to stay the first thing it reads
+    skill = skills.called(folder, prompt)
+    command = prompt.startswith("/") and not skill  # a command of the agent has to stay the first thing it reads
     if command and not attach:
         return prompt, None
     text, mark = for_agent(folder, prompt, attach, session)
     text = "\n\n".join(x for x in (checkpoints.news(folder), text) if x)
+    if skill:
+        # The same for every AI: the block goes in front, so none of them takes the name for a command of its own.
+        line = skills.use_line(skill)
+        return f"{OPEN}\n{line + (f'{chr(10)}{chr(10)}Background, not a request.{chr(10)}{chr(10)}{text}' if text else '')}\n{CLOSE}\n\n{prompt}", mark
     if not text:
         return prompt, mark
     return beside(prompt, f"Background from Codeville, the app this conversation runs in. It is not a request.\n\n{text}"), mark

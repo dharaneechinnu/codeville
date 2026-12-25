@@ -106,6 +106,7 @@ function Tree({ typing, setTyping, collapse, at }: { typing: Typing | null; setT
   openRef.current = open;
 
   const load = useCallback(async (folders: string[]) => {
+    if (!root) return; // no project is open yet
     const got = await Promise.all(folders.map((f) => api<{ entries: Entry[] }>('/api/files/list', { path: root, folder: f }).then((r) => [f, r.entries] as const, (e: unknown) => { if (!f) setError(e instanceof Error ? e.message : 'Could not read the folder'); return [f, null] as const; })));
     if (work.get().root !== root) return;
     setLists((old) => {

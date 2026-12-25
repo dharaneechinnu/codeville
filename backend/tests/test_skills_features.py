@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from visualizer import features, skills, team
+from visualizer import features, memory, skills, team
 from visualizer.hub import hub
 from visualizer.parsers import parse_command_output
 
@@ -312,3 +312,71 @@ def test_a_folder_made_while_it_is_looked_up_is_still_inside():
     assert exe.inside(Made("C:/work/shop/.claude/skills"), base)
     assert not exe.inside(Made("C:/work/other/skills"), base)
     assert exe._unmarked("\\\\?\\UNC\\server\\share\\x") == "\\\\server\\share\\x"
+
+
+# ---------------------------------------------------------------- one skill, with help
+
+PAGE = {"name": "add-a-page", "description": "Adding a page. Use when a new screen is needed.", "body": "## Steps\n1. Copy src/cart.py."}
+
+
+def keep(auth, project, **more):
+    return auth.post("/api/skills/save", {"path": str(project), **PAGE, **more}, format="json")
+
+
+def test_a_person_writes_changes_and_renames_a_skill(auth, project):
+    r = keep(auth, project)
+    assert r.status_code == 200 and r.json()["saved"]["madeBy"] == "you", r.content
+    f = project / ".claude/skills/add-a-page/SKILL.md"
+    assert f.read_text() == '---\nname: add-a-page\ndescription: "Adding a page. Use when a new screen is needed."\n---\n\n## Steps\n1. Copy src/cart.py.\n'
+    assert keep(auth, project).status_code == 409  # a new one never replaces one
+    f.write_text("---\nname: add-a-page\ndescription: >-\n  Two\n  lines\nallowed-tools: Read\n---\nOld\n")
+    (f.parent / "example.txt").write_text("x")
+    r = keep(auth, project, name="new-page", replaces="add-a-page")
+    text = (project / ".claude/skills/new-page/SKILL.md").read_text()
+    assert r.status_code == 200 and "allowed-tools: Read" in text and "lines" not in text and "Old" not in text
+    assert (project / ".claude/skills/new-page/example.txt").is_file() and not f.parent.exists()
+
+
+def test_a_skill_from_facts_that_is_edited_in_the_form_counts_as_edited(auth, project):
+    skills.build(str(project))
+    r = keep(auth, project, name="write-tests", replaces="write-tests")
+    assert r.json()["saved"]["edited"] and "write-tests" in skills.build(str(project))["kept"]
+
+
+@pytest.mark.parametrize("bad", [{"name": "../evil"}, {"name": "Add Page"}, {"description": " "}, {"body": " "}, {"body": "x" * 20_001}, {"replaces": "gone"}])
+def test_a_bad_skill_is_refused_in_plain_words(auth, project, bad):
+    r = keep(auth, project, **bad)
+    assert r.status_code in (400, 404) and r.json()["problem"]["next"] and not (project / ".claude").exists()
+
+
+def test_ai_drafts_a_skill_and_shows_how_it_will_work(auth, project, monkeypatch):
+    skills.build(str(project))
+    asked, says = [], {"now": json.dumps({"name": "Add a Page!", "description": "Adding a page", "body": "## Steps\n1. x", "example": "Add an orders page"})}
+    monkeypatch.setattr(team, "read_only", lambda prompt, root, h: (asked.append(prompt), (says["now"], False))[1])
+    d = auth.post("/api/skills/draft", {"path": str(project), "idea": "making pages"}, format="json").json()["draft"]
+    assert d["name"] == "add-a-page" and d["example"] == "Add an orders page" and "making pages" in asked[0]
+    says["now"] = 'Sure: {"opens": ["add-a-page", "write-tests"], "why": "It is a new page.", "steps": ["Copy src/cart.py", ""], "unclear": ["Where is the menu?"]}'
+    ask = {"path": str(project), **PAGE, "task": "Add an orders page"}
+    t = auth.post("/api/skills/try", ask, format="json").json()["trial"]
+    assert t["opened"] is True and t["also"] == ["write-tests"] and t["steps"] == ["Copy src/cart.py"] and t["unclear"] == ["Where is the menu?"]
+    assert "- check-your-work: " in asked[1] and "Copy src/cart.py." in asked[1] and "Add an orders page" in asked[1]
+    says["now"] = '{"opens": [], "why": "No match", "steps": [], "unclear": []}'
+    assert auth.post("/api/skills/try", ask, format="json").json()["trial"]["opened"] is False
+    says["now"] = "I would copy the file."
+    assert auth.post("/api/skills/try", ask, format="json").json()["trial"]["text"] == "I would copy the file."
+    assert not (project / ".claude/skills/add-a-page").exists()
+    monkeypatch.setattr(team, "read_only", lambda prompt, root, h: ("", True))
+    assert auth.post("/api/skills/try", ask, format="json").status_code == 400
+
+
+def test_a_skill_can_be_called_by_name_in_the_chat_and_by_the_team(auth, project, team_home, monkeypatch, db):
+    keep(auth, project)
+    given, _ = memory.with_context(str(project), "/add-a-page for orders")
+    assert ".claude/skills/add-a-page/SKILL.md" in given and given.endswith("\n\n/add-a-page for orders") and memory.strip(given) == "/add-a-page for orders"
+    assert memory.with_context(str(project), "/compact")[0] == "/compact"  # a command of the agent itself stays as it is
+    assert skills.called(str(project), "/add-a-pages") == skills.called(str(project), "add-a-page") == skills.called(str(project), "/src/cart.py") == ""
+    prompts = []
+    play(monkeypatch, Script(lead=lambda r, p: (prompts.append(p), lead("developer")(r, p))[1]))
+    start(auth, project, "/add-a-page for orders")
+    wait("pick")
+    assert "called the project skill `add-a-page`" in prompts[0]

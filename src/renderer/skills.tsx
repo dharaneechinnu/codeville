@@ -3,8 +3,10 @@
  * some from a git repository. They live in the project's .claude/skills folder. */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { Trouble, keep, problemOf, useKept, type Problem } from './guide.js';
 import { Ico } from './icons.js';
 import { Md } from './md.js';
+import { SkillForm } from './skillform.js';
 import { useCv } from './state.js';
 
 interface Skill {
@@ -14,12 +16,6 @@ interface Skill {
   file: string;
   madeBy: 'facts' | 'ai' | 'lessons' | 'you';
   edited: boolean;
-}
-
-interface Problem {
-  what: string;
-  why?: string[];
-  next: string;
 }
 
 interface Offer {
@@ -46,7 +42,6 @@ export function openSkills(): void {
   window.dispatchEvent(new CustomEvent('cv:open-skills'));
 }
 
-const problemOf = (e: unknown): Problem => (e as { problem?: Problem }).problem ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' };
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
@@ -58,6 +53,10 @@ export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
   const [url, setUrl] = useState('');
   const [offer, setOffer] = useState<Offer[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  // The name of the skill in the form; empty for a new one.
+  const formKey = `skillpage:${root}`;
+  const form = useKept<string>(formKey);
+  const setForm = (name: string | undefined): void => keep(formKey, name);
   const [removing, setRemoving] = useState('');
 
   const call = useCallback(
@@ -130,15 +129,27 @@ export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
           A skill is a short guide to <b>this project</b> that every agent reads when it fits the job: the Chat and the whole team. They are
           files in <code>.claude/skills</code>, so commit them to share them. A skill you edit is never written over.
         </p>
-        {problem && (
-          <div className="cc err" role="alert">
-            <b>{problem.what}</b>
-            {problem.why && problem.why.length > 0 && <div><i>Why</i>{problem.why.join('. ')}</div>}
-            <div><i>Next</i>{problem.next}</div>
-          </div>
-        )}
+        <Trouble problem={problem} />
 
-        <div className="skmake">
+        {form !== undefined && info && (
+          <SkillForm
+            key={form}
+            skill={info.skills.find((x) => x.name === form) ?? null}
+            writer={info.engine}
+            onClose={() => setForm(undefined)}
+            onSaved={(name, r) => {
+              setForm(undefined);
+              setInfo(r as SkillsInfo);
+              setMsg(`${name} is ready. Agents open it when it fits, or type /${name} in the Chat.`);
+            }}
+          />
+        )}
+        <div className="skmake" hidden={form !== undefined}>
+          <section>
+            <b>Make one yourself</b>
+            <p>Say how a job is done here, with help on each part. Then see what an agent does with it before you save.</p>
+            <button className="big ib" disabled={!info} onClick={() => setForm('')}><Ico name="plus" size={14} /> New skill</button>
+          </section>
           <section>
             <b>From the project</b>
             <p>Its commands, layout and tests. Instant, no AI. The team does this by itself on its first run.</p>
@@ -147,7 +158,7 @@ export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
           <section>
             <b>Written by AI</b>
             <p>{info?.engine ?? 'Your AI'} reads the code and writes how things are done here. It changes no code. It uses your account or key.</p>
-            <button className="big ib" disabled={!!busy || working} onClick={() => void call('write', '/api/skills/write')}><Ico name="sparkle" size={14} /> {working ? 'Reading the code…' : 'Write skills'}</button>
+            <button className="btn ib" disabled={!!busy || working} onClick={() => void call('write', '/api/skills/write')}><Ico name="sparkle" size={14} /> {working ? 'Reading the code…' : 'Write skills'}</button>
           </section>
           <section>
             <b>From a repository</b>
@@ -192,7 +203,9 @@ export function SkillsPage({ onBack }: { onBack: () => void }): JSX.Element {
                 <div className="skbody"><Md text={s.body} /></div>
               </details>
               <div className="aiprovacts">
-                <button className="btn sm" onClick={() => { onBack(); openEditor(s.file); }}>Edit</button>
+                <button className="btn sm" onClick={() => { onBack(); window.dispatchEvent(new CustomEvent('cv:draft', { detail: `/${s.name} ` })); }} title={`Puts /${s.name} in the message box`}>Use in the Chat</button>
+                <button className="btn sm" onClick={() => setForm(s.name)}>Edit or try</button>
+                <button className="btn sm" onClick={() => { onBack(); openEditor(s.file); }}>Open the file</button>
                 {removing === s.name ? (
                   <>
                     <button className="btn sm" onClick={() => { setRemoving(''); void call('remove', '/api/skills/remove', { name: s.name }); }}>Delete the files</button>

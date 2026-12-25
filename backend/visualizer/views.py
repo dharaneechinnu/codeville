@@ -29,7 +29,7 @@ from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     BranchSerializer, CompleteSerializer, FileMakeSerializer, FileRenameSerializer, FolderListSerializer, ReplaceSerializer, SearchSerializer, TermOpenSerializer, TermSerializer, VersionsSerializer,
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CheckpointSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
-    AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
+    AgentAllowSerializer, AgentDraftSerializer, AgentFileSerializer, AgentTellSerializer, AgentTrySerializer, SkillDraftSerializer, SkillSaveSerializer, SkillTrySerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
 from .analyzer import analyze_project
 from .tools import ToolError, call_tool, list_tools
@@ -432,6 +432,8 @@ class _SkillsAction(APIView):
             return _skills_of(d["path"], **self.act(d))
         except skills.SkillProblem as err:
             return _skill_error(err)
+        except team.TeamProblem as err:
+            return _team_error(err)
 
     def act(self, d: dict) -> dict:
         return {}
@@ -462,6 +464,33 @@ class SkillRemoveView(_SkillsAction):
     def act(self, d: dict) -> dict:
         skills.remove(d["path"], d["name"])
         return {}
+
+
+class SkillSaveView(_SkillsAction):
+    """Adds a skill the person wrote, or changes the one called `replaces`."""
+
+    serializer = SkillSaveSerializer
+
+    def act(self, d: dict) -> dict:
+        return {"saved": skills.save(d["path"], d["name"], d["description"], d["body"], d["replaces"])}
+
+
+class SkillDraftView(_SkillsAction):
+    """AI writes one skill from a sentence. The answer fills the form; nothing is saved."""
+
+    serializer = SkillDraftSerializer
+
+    def act(self, d: dict) -> dict:
+        return {"draft": skills.draft(d["path"], d["idea"], hub)}
+
+
+class SkillTryView(_SkillsAction):
+    """Shows how a skill will work on one request, before it is saved."""
+
+    serializer = SkillTrySerializer
+
+    def act(self, d: dict) -> dict:
+        return {"trial": skills.try_out(d["path"], d["name"], d["description"], d["body"], d["task"], hub, d["replaces"])}
 
 
 class SkillsFromView(_SkillsAction):
@@ -708,7 +737,7 @@ class _AgentsAction(APIView):
             return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
         except team.TeamProblem as err:
             return _team_error(err)
-        return Response({"agents": myagents.list_agents(d["path"]), "starters": myagents.STARTERS, **more})
+        return Response({"agents": myagents.list_agents(d["path"]), "starters": myagents.STARTERS, "scripts": myagents.scripts(d["path"]), **more})
 
     def act(self, d: dict) -> dict:
         return {}
@@ -742,6 +771,34 @@ class AgentDraftView(_AgentsAction):
 
     def act(self, d: dict) -> dict:
         return {"draft": myagents.draft(d["path"], d["idea"], hub)}
+
+
+class AgentAllowView(_AgentsAction):
+    """The person allows the commands of an agent whose file they did not write here."""
+
+    serializer = AgentAllowSerializer
+
+    def act(self, d: dict) -> dict:
+        myagents.allow(d["path"], d["scope"], d["name"], d["commands"])
+        return {}
+
+
+class AgentTellView(_AgentsAction):
+    """What the agent will be told, word for word."""
+
+    serializer = AgentTellSerializer
+
+    def act(self, d: dict) -> dict:
+        return {"told": myagents.told(d["path"], d["agent"])}
+
+
+class AgentTryView(_AgentsAction):
+    """The agent shows how it works on one request. It can only read, and nothing is saved."""
+
+    serializer = AgentTrySerializer
+
+    def act(self, d: dict) -> dict:
+        return {"answer": myagents.try_out(d["path"], d["agent"], d["task"], hub)}
 
 
 class ActivityView(APIView):

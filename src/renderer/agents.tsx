@@ -1,9 +1,9 @@
 /** What every agent is doing now, how the last ones ended, and when to tell the person. */
-import { useEffect, useRef, useState } from 'react';
-import { Noticer } from '../shared/notice.js';
-import type { AgentRun, NotifySettings } from '../shared/types.js';
+import { useEffect, useState } from 'react';
+import type { AgentRun, NotifyLevel, NotifySettings } from '../shared/types.js';
 import { api, bridge } from './api.js';
 import { Ico } from './icons.js';
+import { showOnDesktop } from './notices.js';
 import { useCv } from './state.js';
 
 export function openAgents(): void {
@@ -18,32 +18,9 @@ export function lasted(ms: number): string {
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 }
 
-/** Tells the person about the moments they asked for, when they are not looking at this window. */
-export function Notifier(): null {
-  const { events, activity } = useCv();
-  const opened = useRef(Date.now());
-  const seen = useRef(new Set<string>());
-  const noticer = useRef(new Noticer());
-  const wants = activity?.notify;
-  useEffect(() => {
-    if (!wants || bridge().host === 'vscode') return; // VS Code's extension shows its own, also when this page is closed
-    for (const e of events) {
-      if (e.type !== 'agent.run' || seen.current.has(e.id)) continue;
-      seen.current.add(e.id);
-      const n = noticer.current.next(e.run, wants);
-      if (!n || e.ts < opened.current || (!wants.always && document.hasFocus())) continue;
-      const b = bridge();
-      if (b.notify) b.notify({ kind: n.kind, title: n.title, body: n.body, sound: wants.sound });
-      else if ('Notification' in window && Notification.permission === 'granted') new Notification(n.title, { body: n.body, silent: !wants.sound });
-    }
-    if (seen.current.size > 2000) seen.current = new Set([...seen.current].slice(-1000));
-  }, [events, wants]);
-  return null;
-}
-
 const STATE: Record<AgentRun['state'], string> = { working: 'Working', waiting: 'Needs you', done: 'Done', failed: 'Failed', stopped: 'Stopped' };
 const TONE: Record<AgentRun['state'], string> = { working: '', waiting: 'warn', done: 'ok', failed: 'bad', stopped: '' };
-const nameOf = (r: AgentRun): string => (r.kind === 'team' ? `Team${r.who ? ` · ${r.who}` : ''}` : r.kind === 'chat' ? r.engine : r.kind === 'skills' ? 'Skills writer' : 'Agent writer');
+const nameOf = (r: AgentRun): string => (r.kind === 'team' ? `Team${r.who ? ` · ${r.who}` : ''}` : r.kind === 'chat' ? r.engine : r.kind === 'skills' ? 'Skill helper' : 'Agent helper');
 
 function RunCard({ r, now, onBack }: { r: AgentRun; now: number; onBack: () => void }): JSX.Element {
   const { output, root, openProject } = useCv();
@@ -78,12 +55,18 @@ function RunCard({ r, now, onBack }: { r: AgentRun; now: number; onBack: () => v
   );
 }
 
-const WHEN: { id: keyof NotifySettings; name: string; about: string }[] = [
-  { id: 'needs', name: 'It needs you', about: 'It waits for an answer, or wants to run a command.' },
-  { id: 'done', name: 'It finished', about: '' },
+type Moment = 'needs' | 'failed' | 'done' | 'update';
+const WHEN: { id: Moment; name: string; about: string }[] = [
+  { id: 'needs', name: 'It needs you', about: 'It waits for an answer, or wants to run a command' },
   { id: 'failed', name: 'It stopped with a problem', about: '' },
-  { id: 'always', name: 'Also while I look at Codeville', about: 'Off: only when another window is in front.' },
-  { id: 'sound', name: 'With a sound', about: '' },
+  { id: 'done', name: 'It finished', about: '' },
+  { id: 'update', name: 'The team hands the work on', about: 'The next agent starts, or the checks run' },
+];
+const LEVEL: { id: NotifyLevel; name: string }[] = [
+  { id: 'off', name: 'Do not tell me' },
+  { id: 'app', name: 'In the app' },
+  { id: 'desktop', name: 'In the app and on the desktop' },
+  { id: 'priority', name: 'Priority: stays on the desktop' },
 ];
 
 /** The list of agents: what works now, what ended, and the notification settings. */
@@ -100,9 +83,10 @@ export function AgentsPage({ onBack }: { onBack: () => void }): JSX.Element {
     return () => window.clearInterval(t);
   }, [some]);
   const inBrowser = !bridge().notify && !bridge().host;
-  const set = async (id: keyof NotifySettings, on: boolean): Promise<void> => {
+  const [shown, setShown] = useState('');
+  const set = async (id: keyof NotifySettings, on: boolean | NotifyLevel): Promise<void> => {
     try {
-      if (on && inBrowser && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+      if ((on === true || on === 'desktop' || on === 'priority') && inBrowser && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
       await api('/api/notify', { [id]: on });
       setErr('');
       await reloadActivity();
@@ -136,13 +120,47 @@ export function AgentsPage({ onBack }: { onBack: () => void }): JSX.Element {
             </ul>
           </>
         )}
-        <h2>Tell me when</h2>
-        {activity && WHEN.map((w) => (
-          <label key={w.id} className="teamopt">
-            <input id={`notify-${w.id}`} type="checkbox" checked={activity.notify[w.id]} onChange={(e) => void set(w.id, e.target.checked)} />
-            <span><b>{w.name}</b>{w.about && ` ${w.about}`}</span>
-          </label>
-        ))}
+        <h2 id="tell-me">Tell me when</h2>
+        {activity && (
+          <div className="tellme">
+            {WHEN.map((w) => (
+              <label key={w.id}>
+                <span><b>{w.name}</b>{w.about && <small>{w.about}</small>}</span>
+                <select id={`notify-${w.id}`} value={activity.notify[w.id]} onChange={(e) => void set(w.id, e.target.value as NotifyLevel)}>
+                  {LEVEL.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
+        {activity && (
+          <>
+            <label className="teamopt">
+              <input id="notify-always" type="checkbox" checked={activity.notify.always} onChange={(e) => void set('always', e.target.checked)} />
+              <span><b>On the desktop also while I look at Codeville.</b> Off: only when another window is in front.</span>
+            </label>
+            <label className="teamopt">
+              <input id="notify-sound" type="checkbox" checked={activity.notify.sound} onChange={(e) => void set('sound', e.target.checked)} />
+              <span><b>With a sound</b></span>
+            </label>
+          </>
+        )}
+        {activity && !bridge().host && (
+          <p className="aiprovacts">
+            <button
+              className="btn sm ib"
+              onClick={() => void (async () => {
+                if (inBrowser && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+                const can = !inBrowser || ('Notification' in window && Notification.permission === 'granted');
+                if (can) showOnDesktop({ id: `test${Date.now()}`, kind: 'done', level: 'priority', title: 'This is a priority notification', body: 'An agent that needs you looks like this.' }, activity.notify.sound, () => undefined);
+                setShown(can ? 'Sent. If you do not see it, allow notifications for Codeville in the settings of your computer.' : 'This browser does not allow notifications. Allow them for this page first.');
+              })()}
+            >
+              <Ico name="bell" size={13} /> Show me one
+            </button>
+            {shown && <span className="mut small" role="status">{shown}</span>}
+          </p>
+        )}
         {err && <p className="small badmsg" role="alert">{err}</p>}
       </div>
     </div>

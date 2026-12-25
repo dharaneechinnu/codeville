@@ -1,24 +1,37 @@
-/** Making or changing one of the person's own agents. AI can fill the form from a sentence; the person always saves it. */
+/** Making or changing one of the person's own agents: what it does, which commands and skills it has, and a trial before
+ * it joins. AI can fill the form from a sentence; the person always saves it. */
 import { useEffect, useState } from 'react';
 import type { OwnAgent } from '../shared/types.js';
 import { api } from './api.js';
+import { AGENT_HINTS, AGENT_PARTS, Instructions, LiveLine, TryRow, Trouble, keep, keptAt, problemOf, useKept, type Problem } from './guide.js';
 import { Ico } from './icons.js';
+import { Md } from './md.js';
 import { useCv } from './state.js';
 
-type Draft = Pick<OwnAgent, 'label' | 'description' | 'body' | 'may' | 'turn' | 'checks' | 'sendsBack' | 'always' | 'color'>;
+type Draft = Pick<OwnAgent, 'label' | 'description' | 'body' | 'may' | 'turn' | 'checks' | 'sendsBack' | 'always' | 'color' | 'commands' | 'skills'>;
 interface Answer {
   agents: OwnAgent[];
+  /** Commands of the project that an agent could be given. */
+  scripts: string[];
   starters: (Partial<Draft> & { name: string; label: string })[];
   saved?: OwnAgent;
-  draft?: Partial<Draft>;
+  draft?: Partial<Draft> & { example?: string };
+  told?: { prompt: string; may: string };
+  answer?: string;
 }
-interface Problem {
-  what: string;
-  why?: string[];
-  next: string;
+/** What is in the form, kept while the person looks at something else. */
+interface Form {
+  d: Draft;
+  commands: string;
+  scope: OwnAgent['scope'];
+  idea: string;
+  task: string;
+  busy: string;
+  err: Problem | null;
+  answer: string;
 }
 
-const EMPTY: Draft = { label: '', description: '', body: '', may: 'read', turn: 'after', checks: false, sendsBack: false, always: false, color: '#4dd6c1' };
+const EMPTY: Draft = { label: '', description: '', body: '', may: 'read', turn: 'after', checks: false, sendsBack: false, always: false, color: '#4dd6c1', commands: [], skills: [] };
 const COLORS = ['#4dd6c1', '#f78fb3', '#c5a3ff', '#ffb86b', '#8fd16f', '#6fb7ff', '#ff8f70', '#e0d06b'];
 const MAY: { id: OwnAgent['may']; name: string; about: string }[] = [
   { id: 'read', name: 'Nothing', about: 'It reads and gives advice' },
@@ -29,40 +42,62 @@ const MAY: { id: OwnAgent['may']; name: string; about: string }[] = [
 
 export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; writer: string; onClose: (saved?: OwnAgent) => void }): JSX.Element {
   const { root } = useCv();
-  const [d, setD] = useState<Draft>(agent ?? EMPTY);
-  const [scope, setScope] = useState<OwnAgent['scope']>(agent?.scope ?? 'project');
-  const [idea, setIdea] = useState('');
+  const key = `agentform:${root}:${agent?.id ?? ''}`;
+  const [start] = useState<Form>(() => ({ d: agent ?? EMPTY, commands: (agent?.commands ?? []).join('\n'), scope: agent?.scope ?? 'project', idea: '', task: '', busy: '', err: null, answer: '' }));
+  const f = useKept<Form>(key) ?? start;
+  const { d, scope, idea, task, busy, err, answer } = f;
+  const set = (p: Partial<Form>): void => keep(key, { ...(keptAt<Form>(key) ?? start), ...p });
+  const put = (p: Partial<Draft>): void => set({ d: { ...(keptAt<Form>(key) ?? start).d, ...p } });
   const [starters, setStarters] = useState<Answer['starters']>([]);
-  const [busy, setBusy] = useState('');
-  const [err, setErr] = useState<Problem | null>(null);
-  const put = (p: Partial<Draft>): void => setD((now) => ({ ...now, ...p }));
+  const [skills, setSkills] = useState<{ name: string; description: string }[]>([]);
+  const [scripts, setScripts] = useState<string[]>([]);
+  const [told, setTold] = useState('');
 
   useEffect(() => {
-    if (!agent) void api<Answer>('/api/agents', { path: root }).then((r) => setStarters(r.starters)).catch(() => undefined);
+    void api<Answer>('/api/agents', { path: root }).then((r) => { if (!agent) setStarters(r.starters); setScripts(r.scripts); }).catch(() => undefined);
+    void api<{ skills: { name: string; description: string }[] }>('/api/skills', { path: root }).then((r) => setSkills(r.skills)).catch(() => undefined);
   }, [agent, root]);
 
+  useEffect(() => void document.querySelector('.agentform')?.scrollIntoView({ block: 'start' }), []);
+
+  const lines = f.commands.split('\n').map((x) => x.trim()).filter(Boolean);
+  const whole = { ...d, name: agent?.name ?? '', commands: lines };
   const ask = async (what: string, path: string, body: Record<string, unknown>): Promise<Answer | null> => {
-    setBusy(what);
-    setErr(null);
+    set({ busy: what, err: null });
     try {
-      return await api<Answer>(path, { path: root, ...body });
+      const r = await api<Answer>(path, { path: root, ...body });
+      if (keptAt(key)) set({ busy: '' });
+      return keptAt(key) ? r : null; // cancelled in the meantime
     } catch (e) {
-      setErr((e as { problem?: Problem }).problem ?? { what: e instanceof Error ? e.message : 'That did not work', next: 'Try again.' });
+      if (keptAt(key)) set({ busy: '', err: problemOf(e) });
       return null;
-    } finally {
-      setBusy('');
     }
   };
   const write = async (): Promise<void> => {
     const r = await ask('write', '/api/agents/draft', { idea });
-    if (r?.draft) setD({ ...EMPTY, ...r.draft, color: r.draft.color || d.color });
+    if (!r?.draft) return;
+    const { example, ...draft } = r.draft;
+    set({ d: { ...EMPTY, ...draft, color: draft.color || d.color }, commands: (draft.commands ?? []).join('\n'), task: example ?? '', answer: '' });
+  };
+  const tryIt = async (): Promise<void> => {
+    set({ answer: '' });
+    const r = await ask('try', '/api/agents/try', { agent: whole, task });
+    if (r?.answer) set({ answer: r.answer });
+  };
+  const show = async (): Promise<void> => {
+    const r = await ask('told', '/api/agents/preview', { agent: whole });
+    setTold(r?.told?.prompt ?? '');
+  };
+  const close = (saved?: OwnAgent): void => {
+    keep(key, undefined);
+    onClose(saved);
   };
   const save = async (): Promise<void> => {
     // The name in the file stays the same when the shown name changes, so @name keeps working.
-    const r = await ask('save', '/api/agents/save', { scope, name: agent?.name ?? '', agent: { ...d, name: agent?.name ?? '' } });
+    const r = await ask('save', '/api/agents/save', { scope, name: agent?.name ?? '', agent: whole });
     if (r?.saved) {
       window.dispatchEvent(new Event('cv:team-changed'));
-      onClose(r.saved);
+      close(r.saved);
     }
   };
 
@@ -75,7 +110,7 @@ export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; 
             <label htmlFor="agent-idea"><span>Describe who you need, and AI fills in the rest</span></label>
             <div className="idea">
               <input
-                id="agent-idea" type="text" value={idea} placeholder="Someone who makes sure every page works on a phone" onChange={(e) => setIdea(e.target.value)}
+                id="agent-idea" type="text" value={idea} placeholder="Someone who makes sure every page works on a phone" onChange={(e) => set({ idea: e.target.value })}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   e.preventDefault(); // Enter here asks AI; it does not save a half-filled form
@@ -90,7 +125,7 @@ export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; 
           <div>
             <small>Or start from one of these</small>
             <div className="chips">
-              {starters.map((s) => <button key={s.name} type="button" className="btn sm" onClick={() => { setErr(null); setD({ ...EMPTY, ...s, color: d.color }); }}>{s.label}</button>)}
+              {starters.map((s) => <button key={s.name} type="button" className="btn sm" onClick={() => set({ err: null, commands: '', answer: '', d: { ...EMPTY, ...s, color: d.color } })}>{s.label}</button>)}
             </div>
           </div>
         </>
@@ -108,10 +143,7 @@ export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; 
         <span>Call it when</span>
         <input id="agent-when" type="text" maxLength={500} required value={d.description} placeholder="A page or a form changes." onChange={(e) => put({ description: e.target.value })} />
       </label>
-      <label>
-        <span>What it should do</span>
-        <textarea id="agent-body" rows={8} required value={d.body} placeholder={'Check the changed pages at 360 px wide.\n- Nothing scrolls sideways.\n- Buttons are big enough to tap.'} onChange={(e) => put({ body: e.target.value })} />
-      </label>
+      <Instructions id="agent-body" label="What it should do" value={d.body} onChange={(v) => put({ body: v })} parts={AGENT_PARTS} hints={AGENT_HINTS} placeholder={'Check the changed pages at 360 px wide.\n- Nothing scrolls sideways.\n- Buttons are big enough to tap.'} />
       <fieldset>
         <legend>What it may change <small>Codeville puts back anything else.</small></legend>
         <div className="opts">
@@ -123,6 +155,26 @@ export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; 
           ))}
         </div>
       </fieldset>
+      <div>
+        <label htmlFor="agent-commands"><span>Commands it may run <small>One on each line. It can run exactly these and nothing else. Saving allows them on this computer.</small></span></label>
+        <textarea id="agent-commands" className="code" rows={Math.min(6, Math.max(2, lines.length + 1))} spellCheck={false} value={f.commands} placeholder="npm run check:phone" onChange={(e) => set({ commands: e.target.value })} />
+        {scripts.some((x) => !lines.includes(x)) && (
+          <div className="chips" role="group" aria-label="Commands of this project">
+            {scripts.filter((x) => !lines.includes(x)).map((x) => <button key={x} type="button" className="btn sm ib" onClick={() => set({ commands: [...lines, x].join('\n') })}><Ico name="plus" size={12} /> {x}</button>)}
+          </div>
+        )}
+      </div>
+      {skills.length > 0 && (
+        <fieldset>
+          <legend>Skills it always reads first <small>It can still open the others when they fit.</small></legend>
+          <div className="chips">
+            {skills.map((k) => {
+              const on = d.skills.includes(k.name);
+              return <button key={k.name} type="button" className="btn sm ib" aria-pressed={on} title={k.description} onClick={() => put({ skills: on ? d.skills.filter((x) => x !== k.name) : [...d.skills, k.name].slice(-10) })}>{on && <Ico name="check" size={12} />} {k.name}</button>;
+            })}
+          </div>
+        </fieldset>
+      )}
       <fieldset>
         <legend>How it works with the team</legend>
         <div className="opts">
@@ -152,21 +204,26 @@ export function AgentForm({ agent, writer, onClose }: { agent: OwnAgent | null; 
         <fieldset>
           <legend>Where to keep it</legend>
           <div className="opts">
-            <label className={`opt ${scope === 'project' ? 'on' : ''}`}><input id="agent-scope-project" type="radio" name="agent-scope" checked={scope === 'project'} onChange={() => setScope('project')} /><span>This project<small>In .claude/agents. Commit it to share it</small></span></label>
-            <label className={`opt ${scope === 'mine' ? 'on' : ''}`}><input id="agent-scope-mine" type="radio" name="agent-scope" checked={scope === 'mine'} onChange={() => setScope('mine')} /><span>All my projects<small>Only on this computer</small></span></label>
+            <label className={`opt ${scope === 'project' ? 'on' : ''}`}><input id="agent-scope-project" type="radio" name="agent-scope" checked={scope === 'project'} onChange={() => set({ scope: 'project' })} /><span>This project<small>In .claude/agents. Commit it to share it</small></span></label>
+            <label className={`opt ${scope === 'mine' ? 'on' : ''}`}><input id="agent-scope-mine" type="radio" name="agent-scope" checked={scope === 'mine'} onChange={() => set({ scope: 'mine' })} /><span>All my projects<small>Only on this computer</small></span></label>
           </div>
         </fieldset>
       )}
-      {err && (
-        <div className="cc err" role="alert">
-          <b>{err.what}</b>
-          {!!err.why?.length && <div><i>Why</i>{err.why.join('. ')}</div>}
-          <div><i>Next</i>{err.next}</div>
-        </div>
-      )}
+      <section className="trial" aria-label="See how it works">
+        <h4>See how it works before you save it</h4>
+        <p className="mut small">Give it a request. It answers the way it would on the team, but in a trial it only reads: no file changes and no command runs. It uses your {writer}.</p>
+        <TryRow id="agent-try" task={task} onTask={(v) => set({ task: v })} busy={busy === 'try'} disabled={!!busy || !d.body.trim() || !d.description.trim()} onTry={() => void tryIt()} placeholder="Check the sign-up page" />
+        {(busy === 'try' || busy === 'write') && <LiveLine kind="agents" />}
+        {answer && <div className="trialout"><Md text={answer} /></div>}
+        <details onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) void show(); }}>
+          <summary>What it is told, word for word</summary>
+          {told ? <pre className="told">{told}</pre> : <p className="mut small">Fill in what it does and when to call it first.</p>}
+        </details>
+      </section>
+      <Trouble problem={err} />
       <div className="mbtn">
         <button type="submit" className="big" disabled={!!busy}>{busy === 'save' ? 'Saving…' : agent ? 'Save' : 'Add to the team'}</button>
-        <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
+        <button type="button" className="btn" onClick={() => close()}>Cancel</button>
       </div>
     </form>
   );

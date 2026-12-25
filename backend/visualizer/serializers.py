@@ -201,8 +201,37 @@ class AgentDraftSerializer(FolderSerializer):
     idea = serializers.CharField(max_length=2000, error_messages={"required": "Describe the agent you want", "blank": "Describe the agent you want"})
 
 
+class AgentAllowSerializer(AgentFileSerializer):
+    # What the person was shown. Another list than the one in the file is refused.
+    commands = serializers.ListField(child=serializers.CharField(max_length=300), max_length=10)
+
+
+class AgentTellSerializer(FolderSerializer):
+    agent = serializers.DictField()
+
+
+class AgentTrySerializer(AgentTellSerializer):
+    task = serializers.CharField(max_length=4000, error_messages={"required": "Write a request to try it with", "blank": "Write a request to try it with"})
+
+
 class SkillSerializer(FolderSerializer):
     name = serializers.CharField(max_length=64, error_messages={"required": "Pick a skill", "blank": "Pick a skill"})
+
+
+class SkillSaveSerializer(FolderSerializer):
+    name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    body = serializers.CharField(max_length=60_000, required=False, allow_blank=True, default="", trim_whitespace=False)
+    # The skill that is being edited. Without it, an existing skill is never written over.
+    replaces = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+
+
+class SkillDraftSerializer(FolderSerializer):
+    idea = serializers.CharField(max_length=2000, error_messages={"required": "Describe the job", "blank": "Describe the job"})
+
+
+class SkillTrySerializer(SkillSaveSerializer):
+    task = serializers.CharField(max_length=4000, error_messages={"required": "Write a request to try it with", "blank": "Write a request to try it with"})
 
 
 class SkillsFromSerializer(FolderSerializer):

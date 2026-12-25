@@ -195,6 +195,12 @@ export interface OwnAgent {
   checks: boolean;
   sendsBack: boolean;
   always: boolean;
+  /** Command lines it may start, exactly as they are. */
+  commands: string[];
+  /** The person at this computer allowed them. Until then the agent works without them. */
+  commandsOk: boolean;
+  /** Project skills it reads before it starts. */
+  skills: string[];
   file: string;
 }
 
@@ -222,11 +228,15 @@ export interface AgentRun {
   outputId: string;
 }
 
-/** Which moments make a notification. `always`: also while the window is in front. */
+/** How loud a moment is told. app: in the window. desktop: also by the system. priority: urgent, and it stays until it is closed. */
+export type NotifyLevel = 'off' | 'app' | 'desktop' | 'priority';
+
+/** `update`: the team hands the work on. `always`: on the desktop also while the window is in front. */
 export interface NotifySettings {
-  needs: boolean;
-  done: boolean;
-  failed: boolean;
+  needs: NotifyLevel;
+  done: NotifyLevel;
+  failed: NotifyLevel;
+  update: NotifyLevel;
   always: boolean;
   sound: boolean;
 }

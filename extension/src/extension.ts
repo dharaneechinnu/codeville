@@ -241,6 +241,10 @@ class Watcher {
     const wants: NotifySettings | undefined = (await this.activity())?.notify;
     const n = wants && this.noticer.next(e.run, wants);
     if (!n || (!wants.always && this.panel.visible && vscode.window.state.focused)) return;
+    if (n.kind === 'update') {
+      vscode.window.setStatusBarMessage(`$(comment-discussion) ${n.title}`, 8000);
+      return;
+    }
     const text = `${n.title}. ${n.body}`;
     const show = n.kind === 'needs' ? vscode.window.showWarningMessage : n.kind === 'failed' ? vscode.window.showErrorMessage : vscode.window.showInformationMessage;
     if ((await show(text, 'Open Codeville')) === 'Open Codeville') await this.panel.open();

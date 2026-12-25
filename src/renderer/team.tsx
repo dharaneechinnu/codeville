@@ -6,6 +6,7 @@ import type { OwnAgent, TeamRun, TeamStage } from '../shared/types.js';
 import { AgentForm } from './agentform.js';
 import { api } from './api.js';
 import { useAgentLink } from './agentlink.js';
+import { keep, useKept } from './guide.js';
 import { Ico, type IconName } from './icons.js';
 import { openSkills } from './skills.js';
 import { useCv } from './state.js';
@@ -302,7 +303,9 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   const { info, run, save } = useTeam();
   const { root, openEditor } = useCv();
   // The agent being made or changed: null when the form is closed, 'new' for a new one.
-  const [form, setForm] = useState<OwnAgent | 'new' | null>(null);
+  const formKey = `teampage:${root}`;
+  const form = useKept<OwnAgent | 'new'>(formKey) ?? null;
+  const setForm = (v: OwnAgent | 'new' | null): void => keep(formKey, v ?? undefined);
   const [removing, setRemoving] = useState('');
   const link = useAgentLink();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -381,8 +384,14 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
             )}
             <div className="teamgrid">
               {info.roles.filter((r) => r.own).map((r) => (
-                <RoleCard key={r.id} r={r} engines={info.engines} onSave={act}>
-                  <button className="btn sm" onClick={() => setForm(r.own!)}>Edit</button>
+                <RoleCard
+                  key={r.id} r={r} engines={info.engines} onSave={act}
+                  onAllow={() => void api('/api/agents/allow', { path: root, name: r.own!.name, scope: r.own!.scope, commands: r.own!.commands })
+                    .then(() => setMsg({ ok: true, text: `${r.label} can run its commands.` }))
+                    .catch((e: unknown) => setMsg({ ok: false, text: problemOf(e).what }))
+                    .finally(() => window.dispatchEvent(new Event('cv:team-changed')))}
+                >
+                  <button className="btn sm" onClick={() => setForm(r.own!)}>Edit or try</button>
                   {r.own!.scope === 'project' && <button className="btn sm" onClick={() => { onBack(); openEditor(r.own!.file); }}>Open the file</button>}
                   {removing === r.id ? (
                     <>
@@ -416,7 +425,7 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
             <ul className="pagenotes">
               <li>Each agent is started with its own tool list. The Lead, Product manager, Architect, UI and UX designer, Code reviewer and Security reviewer cannot change files at all.</li>
               <li>Before each agent works, Codeville takes a picture of the project. Afterwards it puts back any file that agent may not change: the Tester only test files, Deployment only build and CI files, your own agents only what you allowed, nobody .env files or the files that say who the agents are.</li>
-              <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands.</li>
+              <li>No agent can run a shell. The Tester and Deployment can only run the project's own test and build commands, and your own agents only the exact commands you gave them. Commands in a file that came with the project wait until you allow them.</li>
               <li>Security always reviews changes that touch sign-in, payments, user input, uploaded files, secrets or packages, even when it is switched off here.</li>
               <li>Broken checks, failed tests and a Code reviewer's findings send the Developer back, up to the number of fix rounds above. Deployment commits the team's files only when the checks pass; you push.</li>
             </ul>
@@ -433,7 +442,7 @@ export function TeamPage({ onBack }: { onBack: () => void }): JSX.Element {
   );
 }
 
-function RoleCard({ r, engines, onSave, children }: { r: TeamRole; engines: TeamInfo['engines']; children?: ReactNode; onSave: (b: Record<string, unknown>, text: string) => Promise<void> }): JSX.Element {
+function RoleCard({ r, engines, onSave, onAllow, children }: { r: TeamRole; engines: TeamInfo['engines']; children?: ReactNode; onAllow?: () => void; onSave: (b: Record<string, unknown>, text: string) => Promise<void> }): JSX.Element {
   const [model, setModel] = useState(r.model);
   const [extra, setExtra] = useState(r.extra);
   const [engine, setEngine] = useState(r.engine);
@@ -465,6 +474,16 @@ function RoleCard({ r, engines, onSave, children }: { r: TeamRole; engines: Team
         </p>
       )}
       {r.own?.undecided && <p className="small badmsg">Its file does not say what it may change, so it may only read. Press Edit to decide.</p>}
+      {!!r.own?.commands.length && !r.own.commandsOk && (
+        <div className="cc warn">
+          <b>It wants to run {r.own.commands.length === 1 ? 'a command' : 'commands'} on this computer</b>
+          <pre className="asked">{r.own.commands.join('\n')}</pre>
+          <div>They come from its file, and you have not allowed them here. Until you do, it works without them.</div>
+          <div className="mbtn"><button type="button" onClick={onAllow}>Allow {r.own.commands.length === 1 ? 'this command' : 'these commands'}</button></div>
+        </div>
+      )}
+      {!!r.own?.commands.length && r.own.commandsOk && <p className="mut small"><b>Runs:</b> {r.own.commands.map((c, i) => <span key={c}>{i > 0 && ', '}<code>{c}</code></span>)}</p>}
+      {!!r.own?.skills.length && <p className="mut small"><b>Reads first:</b> {r.own.skills.join(', ')}</p>}
       {children && <div className="aiprovacts">{children}</div>}
       <details>
         <summary>Instructions and model</summary>

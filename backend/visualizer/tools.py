@@ -5,6 +5,7 @@ through the plugin's MCP server, to Claude Code. Each tool has a name, a plain d
 from __future__ import annotations
 
 import json
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
@@ -267,6 +268,28 @@ def run_check(args: dict, hub: EventHub) -> dict:
     }
 
 
+def run_my_command(args: dict, hub: EventHub) -> dict:
+    """One of the commands the person gave to the agent of the team that works now. Which agent that is, and what it may
+    run, comes from the run itself, never from the caller."""
+    from . import team  # it uses this module's neighbours, so it is loaded when it is needed
+
+    root, commands, stopped = team.working_commands()
+    if not commands:
+        raise ToolError("You have no commands of your own. Only an agent the person gave commands to can use this.")
+    asked = str(args.get("command") or "").strip()
+    if asked not in commands:
+        raise ToolError("Only these commands can run, exactly as they are: " + ", ".join(f"`{c}`" for c in commands))
+    timeout = max(5, min(600, int(args.get("timeout") or 180)))
+    lines: list = []
+    handle = run_command(asked, root, hub, on_output=lambda line, stream, rid: lines.append(line), timeout=timeout, source="terminal", root=root)
+    ends = time.time() + timeout + 15
+    while not handle.wait(0.25):
+        if stopped() or time.time() > ends:
+            handle.kill()
+            raise ToolError("It was stopped by the person." if stopped() else f"It took longer than {timeout} seconds and was stopped.")
+    return {"command": asked, "status": "pass" if handle.exit_code == 0 else "fail", "exitCode": handle.exit_code, "output": "\n".join(lines)[-8000:]}
+
+
 def git_status_tool(args: dict, hub: EventHub) -> dict:
     root = _project_root(args)
     try:
@@ -392,6 +415,14 @@ TOOLS: dict = {
                 "path": {"type": "string", "description": "Project folder. Defaults to the one open in the app."},
                 "timeout": {"type": "integer", "description": "Seconds to wait, 5 to 600. Default 180."}}},
             run_check,
+        ),
+        Tool(
+            "run_my_command",
+            "For an agent the person added to the team and gave commands of its own: runs one of them, waits, and returns what it printed.",
+            {"type": "object", "required": ["command"], "properties": {
+                "command": {"type": "string", "description": "One of your commands, exactly as your instructions list it."},
+                "timeout": {"type": "integer", "description": "Seconds to wait, 5 to 600. Default 180."}}},
+            run_my_command,
         ),
         Tool(
             "git_status",

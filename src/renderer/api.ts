@@ -13,7 +13,11 @@ export interface CvBridge {
   pickFolder?: () => Promise<string | null>;
   openFile?: (root: string, rel: string) => Promise<boolean>;
   /** Shows a notification of the system. The desktop app has one; VS Code shows its own. */
-  notify?: (n: Pick<Notice, 'kind' | 'title' | 'body'> & { sound: boolean }) => void;
+  notify?: (n: Pick<Notice, 'id' | 'kind' | 'title' | 'body'> & { sound: boolean; urgent: boolean }) => void;
+  /** A click on one of those. Returns how to stop listening. */
+  onNotice?: (on: (id: string) => void) => () => void;
+  /** How many agents wait for the person, for the icon in the dock or the taskbar. */
+  badge?: (n: number) => void;
   /** Tells the desktop app which theme its own parts use. */
   theme?: (t: 'system' | 'light' | 'dark') => void;
   /** Set when the window lives inside another program. VS Code's extension talks to the server for the page, so the

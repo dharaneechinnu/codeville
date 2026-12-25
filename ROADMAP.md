@@ -10,7 +10,8 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 - [x] **Tests on every push** — `.github/workflows/test.yml` (backend on Ubuntu and Windows, type check, gestures).
 - [x] **The coding agent on any key** — Chat and Team run on a pasted key or a local model through the bundled OpenCode.
 - [x] **A team that corrects itself, project skills, feature flags with an admin portal.**
-- [x] **Your own agents on the team, a live list of runs, and notifications.**
+- [x] **Your own agents on the team, with their own commands and skills, a live list of runs, and priority notifications.**
+- [x] **A guided skill builder** — shows how a skill will work before it is saved; `/its-name` calls it in the Chat.
 - [x] **A standard dark and light interface** — see `DESIGN.md`.
 - [x] **A full code editor in the window** — tabs, Explorer, search and replace, source control with side-by-side changes,
       terminals, problems, a command box and AI suggestions while typing.
@@ -37,6 +38,7 @@ documentation in December 2026; the other rows are general knowledge and worth c
 | Memory across conversations | yes | yes | yes | yes, shared by all AIs |
 | One conversation used in another | resume or fork the same one | not confirmed | not confirmed | yes, also across AIs |
 | Specialists and own agents | yes | yes | yes | yes, with limits Codeville enforces |
+| Try an agent or a skill before saving it | not confirmed | not confirmed | not confirmed | yes, nothing is changed |
 | Runs the project's checks and corrects itself | when asked | when asked | when asked | built into the team |
 | Undo what an agent did (checkpoints) | yes | yes | yes | yes, also what a command changed |
 | Plan first, then build | yes | yes | yes | yes, and you can edit the plan |

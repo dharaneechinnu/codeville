@@ -1,6 +1,7 @@
 """The person's own agents, the list of what is running, and the notification settings."""
 import json
 import os
+import sys
 import time
 
 import pytest
@@ -137,7 +138,7 @@ def test_no_agent_can_change_who_the_agents_are(auth, project, monkeypatch):
 
 def test_what_an_agent_may_do_becomes_its_tools(auth, project):
     save(auth, project, label="Reader", may="read", checks=True)
-    role = team._own_role(myagents.list_agents(str(project))[0])
+    role = team.own_role(myagents.list_agents(str(project))[0])
     assert role["tools"] == team.READ and "run_check" in role["mcp"]
     rules = keyagent.role_permission(role["tools"], role["mcp"])
     assert rules["*"] == "deny" and "edit" not in rules and rules["codeville_run_check"] == "allow"
@@ -224,7 +225,85 @@ def test_a_run_that_was_cut_off_does_not_come_back_as_working():
     assert _as_ended(e)["run"]["state"] == "stopped" and [s["status"] for s in _as_ended(e)["run"]["stages"]] == ["done", "stopped"]
 
 
-def test_notification_settings(auth):
+def test_notification_settings(auth, tmp_path):
     assert auth.get("/api/activity").json()["notify"] == activity.DEFAULTS
-    r = auth.post("/api/notify", {"done": False, "sound": "yes", "other": True}, format="json")
-    assert r.json()["notify"] == {**activity.DEFAULTS, "done": False} == activity.notify_settings()
+    r = auth.post("/api/notify", {"done": "priority", "failed": "loud", "update": "off", "sound": "yes", "always": "app", "other": True}, format="json")
+    assert r.json()["notify"] == {**activity.DEFAULTS, "done": "priority", "update": "off"} == activity.notify_settings()
+    # What was saved before there were levels: on is the usual level, off stays off.
+    (tmp_path / "home" / "notify.json").write_text('{"needs": true, "done": false, "always": true}')
+    assert activity.notify_settings() == {**activity.DEFAULTS, "done": "off", "always": True}
+
+
+# ---------------------------------------------------------------------------------------------- its own commands
+
+SAY = f'"{sys.executable}" -c "print(6*7)"'
+
+
+def by_hand(project, **header):
+    f = project / ".claude" / "agents" / "checker.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("---\nname: checker\ndescription: Checks\ncodeville-may: read\n" + "".join(f"codeville-{k}: {json.dumps(v)}\n" for k, v in header.items()) + "---\nCheck it.\n")
+
+
+def test_an_agent_runs_its_own_commands_and_no_others(auth, project, monkeypatch):
+    call = lambda c: auth.post("/api/tools/run_my_command", {"command": c}, format="json")  # noqa: E731
+    assert save(auth, project, label="Checker", may="read", commands=[SAY, SAY, " "], skills=["project-guide", "../x"]).status_code == 200
+    a = myagents.list_agents(str(project))[0]
+    assert a["commands"] == [SAY] and a["commandsOk"] and a["skills"] == ["project-guide"]
+    assert call(SAY).status_code == 400  # nobody works
+    seen = {}
+
+    def work(r, p):
+        seen["prompt"], seen["ok"], seen["other"] = p, call(SAY), call("whoami")
+        return done()
+    play(monkeypatch, Script(**{"own-checker": work}))
+    start(auth, project, "@checker look")
+    run = wait("done")
+    assert SAY in seen["prompt"] and ".claude/skills/project-guide/SKILL.md" in seen["prompt"]
+    assert seen["ok"].json()["status"] == "pass" and seen["ok"].json()["output"].strip() == "42"
+    assert seen["other"].status_code == 400 and "Only these commands" in seen["other"].json()["error"]
+    assert "run_my_command" in run.own["own-checker"]["mcp"] and "Can run 1 command of its own." in run.own["own-checker"]["may"]
+    assert call(SAY).status_code == 400
+
+
+def test_a_command_from_a_file_waits_for_the_person(auth, project):
+    by_hand(project, commands=["make evil"])
+    a = myagents.list_agents(str(project))[0]
+    assert a["commands"] == ["make evil"] and not a["commandsOk"]
+    role = team.own_role(a)
+    assert role["commands"] == [] and "run_my_command" not in role["mcp"] and "make evil" not in role["instructions"]
+    allow = lambda *c: auth.post("/api/agents/allow", {"path": str(project), "name": "checker", "commands": list(c)}, format="json")  # noqa: E731
+    assert allow("make good").status_code == 409  # not what the file says
+    assert allow("make evil").json()["agents"][0]["commandsOk"]
+    by_hand(project, commands=["make evil", "make worse"])
+    assert not myagents.list_agents(str(project))[0]["commandsOk"]  # a new command asks again
+    auth.post("/api/agents/remove", {"path": str(project), "name": "checker"}, format="json")
+    by_hand(project, commands=["make evil"])
+    assert not myagents.list_agents(str(project))[0]["commandsOk"]  # removed means forgotten
+
+
+@pytest.mark.parametrize("bad", [["a\nb"], ["x" * 301], [f"c{i}" for i in range(11)]])
+def test_commands_that_cannot_be_used(auth, project, bad):
+    r = save(auth, project, commands=bad)
+    assert r.status_code == 400 and "commands" in r.json()["problem"]["what"]
+
+
+def test_the_person_sees_what_an_agent_is_told_and_can_try_it(auth, project, monkeypatch):
+    me = {**COPY, "commands": ["make words"]}
+    told = auth.post("/api/agents/preview", {"path": str(project), "agent": me}, format="json").json()["told"]
+    assert "Make the words short and warm." in told["prompt"] and "make words" in told["prompt"]
+    asked = []
+    monkeypatch.setattr(team, "read_only", lambda prompt, root, h: (asked.append(prompt), ("I would change the title.", False))[1])
+    r = auth.post("/api/agents/try", {"path": str(project), "agent": me, "task": "Check the sign-up page"}, format="json")
+    assert r.json()["answer"] == "I would change the title." and "Check the sign-up page" in asked[0] and "change nothing and run nothing" in asked[0]
+    assert not (project / ".claude").exists() and activity.show()["recent"][0]["kind"] == "agents"
+    monkeypatch.setattr(team, "read_only", lambda prompt, root, h: ("No credit", True))
+    r = auth.post("/api/agents/try", {"path": str(project), "agent": me, "task": "x"}, format="json")
+    assert r.status_code == 400 and r.json()["problem"]["why"] == ["No credit"]
+
+
+def test_the_form_offers_the_commands_of_the_project(auth, project):
+    (project / "package.json").write_text('{"scripts": {"a11y": "x", "deploy": "x", "dev": "x", "a; b": "x"}}')
+    assert auth.post("/api/agents", {"path": str(project)}, format="json").json()["scripts"] == ["npm run a11y"]
+    (project / "package.json").write_text('{"scripts": 5}')
+    assert auth.post("/api/agents", {"path": str(project)}, format="json").json()["scripts"] == []

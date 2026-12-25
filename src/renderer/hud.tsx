@@ -4,7 +4,7 @@ import type { CvEvent } from '../shared/events.js';
 import { Ico, type IconName } from './icons.js';
 import { useCv } from './state.js';
 import { openAgents } from './agents.js';
-import { noticeOf } from '../shared/notice.js';
+import { useGoTo, type Kept } from './notices.js';
 
 export function Res({ icon, value, tip, tone = '', onClick }: { icon?: IconName; value: React.ReactNode; tip: string; tone?: string; onClick?: () => void }): JSX.Element {
   const body = (
@@ -38,6 +38,8 @@ interface Toast {
   icon: IconName;
   title: string;
   sub?: string;
+  /** News of an agent: it opens what it is about. One that waits for an answer stays until it has it. */
+  notice?: Kept;
 }
 
 function toastOf(e: CvEvent): Toast | null {
@@ -55,19 +57,15 @@ function toastOf(e: CvEvent): Toast | null {
       return { id: e.id, tone: 'info', icon: 'push', title: `Pushed ${e.commits} commit${e.commits === 1 ? '' : 's'}`, sub: e.branch };
     case 'turn.end':
       return e.failed ? { id: e.id, tone: 'bad', icon: 'bot', title: 'The agent stopped with an error' } : { id: e.id, tone: 'go', icon: 'bot', title: 'The agent finished' };
-    case 'agent.run': {
-      // A chat turn has its own line above, unless it ended because it needs an OK. A drafted agent shows in its form.
-      const n = (e.run.kind !== 'chat' || e.run.asks) && e.run.kind !== 'agents' ? noticeOf(e.run) : null;
-      return n && { id: `${e.run.id}${e.run.state}${e.run.need}`, tone: n.kind === 'done' ? 'go' : n.kind === 'failed' ? 'bad' : 'info', icon: 'bot', title: n.title, sub: n.body };
-    }
     default:
       return null;
   }
 }
 
-/** The conversation is on the screen and says it already. */
-const chatShows = (e: CvEvent): boolean =>
-  (e.type === 'turn.end' || (e.type === 'agent.run' && (e.run.kind === 'chat' || e.run.kind === 'team'))) && !!document.querySelector<HTMLElement>('.chat')?.offsetParent;
+/** The conversation is on the screen and says it already, or the turn came from the Chat and its run tells how it ended. */
+const toldElsewhere = (e: CvEvent, all: CvEvent[]): boolean =>
+  e.type === 'turn.end' && (!!document.querySelector<HTMLElement>('.chat')?.offsetParent
+    || all.some((x) => x.type === 'agent.run' && x.run.kind === 'chat' && x.run.started <= e.ts && (x.run.ended ?? e.ts) >= e.ts - 5000));
 
 /** Toasts for what just happened. Only events that arrive after the window opened make one. */
 export function Toasts(): JSX.Element {
@@ -83,11 +81,28 @@ export function Toasts(): JSX.Element {
     if (!fresh.length) return;
     for (const e of fresh) seen.current.add(e.id);
     if (seen.current.size > 2000) seen.current = new Set([...seen.current].slice(-1000));
-    const made = fresh.filter((e) => e.ts >= opened.current && !chatShows(e)).map(toastOf).filter((t): t is Toast => !!t);
+    const made = fresh.filter((e) => e.ts >= opened.current && !toldElsewhere(e, events)).map(toastOf).filter((t): t is Toast => !!t);
     if (!made.length) return;
     setList((l) => [...l.filter((x) => !made.some((m) => m.id === x.id)), ...made].slice(-3));
     for (const t of made) window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), t.tone === 'bad' ? 9000 : 5000);
   }, [events]);
+  const go = useGoTo();
+  useEffect(() => {
+    const on = (e: Event): void => {
+      const n = (e as CustomEvent<Kept>).detail;
+      const t: Toast = { id: n.id, tone: n.kind === 'done' ? 'go' : n.kind === 'failed' ? 'bad' : 'info', icon: 'bot', title: n.title, sub: n.body, notice: n };
+      setList((l) => [...l.filter((x) => x.id !== t.id && !(x.notice?.run.id === n.run.id && x.notice.kind === 'update')), t].slice(-3));
+      if (n.kind !== 'needs' && n.level !== 'priority') window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), n.kind === 'failed' ? 9000 : 5000);
+    };
+    const answered = (e: Event): void => setList((l) => l.filter((x) => !(x.notice?.kind === 'needs' && x.notice.run.id === (e as CustomEvent<string>).detail)));
+    window.addEventListener('cv:notice', on);
+    window.addEventListener('cv:answered', answered);
+    return () => {
+      window.removeEventListener('cv:notice', on);
+      window.removeEventListener('cv:answered', answered);
+    };
+  }, []);
+  const close = (t: Toast): void => setList((l) => l.filter((x) => x.id !== t.id));
   return (
     <div className="toasts" aria-live="polite">
       {list.map((t) => (
@@ -95,9 +110,10 @@ export function Toasts(): JSX.Element {
           <span className="tico"><Ico name={t.icon} size={16} /></span>
           <div>
             <b>{t.title}</b>
-            {t.sub && <span>{t.sub}</span>}
+            {t.sub && <span title={t.sub}>{t.sub}</span>}
+            {t.notice && t.notice.kind !== 'update' && <button className="lnk" onClick={() => { close(t); go(t.notice!); }}>{t.notice.kind === 'needs' ? 'Answer it' : 'Show it'}</button>}
           </div>
-          <button className="tx" aria-label="Dismiss" onClick={() => setList((l) => l.filter((x) => x.id !== t.id))}>
+          <button className="tx" aria-label="Dismiss" onClick={() => close(t)}>
             <Ico name="close" size={13} />
           </button>
         </div>

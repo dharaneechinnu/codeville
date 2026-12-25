@@ -304,16 +304,17 @@ ipcMain.handle('pick-folder', async () => {
   return r.canceled ? null : (r.filePaths[0] ?? null);
 });
 
-/** An agent finished, failed or needs the person. A click on the notification brings the window back. */
 const shownNotices = new Set<Notification>(); // kept until it is closed, or its click would be lost
 // The title bar and the menus of the window follow the theme picked inside it.
 ipcMain.on('theme', (_e, t: unknown) => {
   if (t === 'system' || t === 'light' || t === 'dark') nativeTheme.themeSource = t;
 });
+/** An agent finished, failed or needs the person. An urgent one stays on the screen until it is closed. A click brings the
+ * window back and opens what it is about. */
 ipcMain.on('notify', (_e, raw: unknown) => {
-  const n = raw as { kind?: unknown; title?: unknown; body?: unknown; sound?: unknown } | null;
+  const n = raw as { id?: unknown; urgent?: unknown; kind?: unknown; title?: unknown; body?: unknown; sound?: unknown } | null;
   if (!win || typeof n?.title !== 'string' || typeof n.body !== 'string' || !Notification.isSupported()) return;
-  const note = new Notification({ title: n.title.slice(0, 120), body: n.body.slice(0, 300), silent: n.sound !== true });
+  const note = new Notification({ title: n.title.slice(0, 120), body: n.body.slice(0, 300), silent: n.sound !== true, urgency: n.urgent === true ? 'critical' : 'normal', timeoutType: n.urgent === true ? 'never' : 'default' });
   shownNotices.add(note);
   note.on('close', () => shownNotices.delete(note));
   note.on('click', () => {
@@ -322,9 +323,13 @@ ipcMain.on('notify', (_e, raw: unknown) => {
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
+    if (typeof n.id === 'string') win.webContents.send('notice-open', n.id);
   });
   note.show();
-  if (n.kind === 'needs' && !win.isFocused()) win.flashFrame(true);
+  if ((n.urgent === true || n.kind === 'needs') && !win.isFocused()) win.flashFrame(true);
+});
+ipcMain.on('badge', (_e, n: unknown) => {
+  if (typeof n === 'number' && n >= 0) app.setBadgeCount(Math.min(99, Math.floor(n))); // macOS and Linux; Windows flashes its button
 });
 
 /** Opens a file of the project in the default editor. Refuses paths outside the project folder. */

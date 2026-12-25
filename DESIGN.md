@@ -36,7 +36,7 @@ rounded panes that lie on a darker frame, with a gap between them that is also t
 
 ## Layout
 
-Title bar (project, one box for files and commands, switches for the panes, AI Hub) · activity bar (Explorer, Search,
+Title bar (project, one box for files and commands, switches for the panes, the bell, AI Hub) · activity bar (Explorer, Search,
 Source control; Agents, Team, Skills, Memory; Extensions, Settings) · side bar, code, panel, Chat · status bar (branch,
 changes, problems, last test run, agents; line and column, suggestions, connections). `src/renderer/shell.tsx` holds it.
 
@@ -46,6 +46,8 @@ changes, problems, last test run, agents; line and column, suggestions, connecti
 - A single click in a list shows a file and leaves the keyboard in the list; a double click or Enter goes into the file.
 - Whatever can be undone is done at once, with **Undo** in the message. A question comes only before something bigger:
   a folder, many files, or text that would be lost.
+- A form that waits for an AI keeps what was typed while the person looks at something else, and shows what the AI reads.
+- News from an agent is told once, as loud as the person chose. What they are looking at is only added to the bell.
 - A page such as Team is one wide pane over the others and leaves the bars usable. Escape goes back.
 - `.cell` and `.codepane` get no `transform`, `contain` or `container-type`: hand control inside them covers the whole
   window with `position: fixed`.

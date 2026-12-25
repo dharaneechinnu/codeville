@@ -8,10 +8,15 @@ An agent is one Markdown file, in the format Claude Code uses for its subagents:
 The header says what the agent may change. That is a limit Codeville enforces when the agent runs, never a wish: an
 agent that may only read is started without any tool that writes, and what it changes anyway is put back. A file that
 does not say (made by another tool, or by hand) may only read until the person decides.
+
+An agent can also have commands of its own, such as `npm run a11y`. It never gets a shell: it can start exactly those
+lines, through a Codeville tool. A project's files can come from anybody, so a command runs only after the person at
+this computer allowed it, by saving the agent here or by pressing Allow. That is kept outside the project.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -30,6 +35,8 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 COLORS = ["#4dd6c1", "#f78fb3", "#c5a3ff", "#ffb86b", "#8fd16f", "#6fb7ff", "#ff8f70", "#e0d06b"]
 MAX_AGENTS = 30
 MAX_BODY = 12_000
+MAX_COMMANDS, MAX_COMMAND = 10, 300
+MAX_SKILLS = 10
 MAY = {
     "read": "Read the project. Never edits files.",
     "tests": "Read the project and edit test files only.",
@@ -39,7 +46,7 @@ MAY = {
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?(.*)\Z", re.S)
 # The header lines Codeville writes itself. Any other line (a model, a hook, a colour name) belongs to someone else's tool.
 _OURS = {"name", "description", "codeville-label", "codeville-color", "codeville-may", "codeville-turn", "codeville-checks",
-         "codeville-sends-back", "codeville-always"}
+         "codeville-sends-back", "codeville-always", "codeville-commands", "codeville-skills"}
 
 # Agents to start from. The person can change every word before saving.
 STARTERS = [
@@ -111,6 +118,69 @@ def _fields(lines: list) -> dict:
     return out
 
 
+def _lines(value, most: int) -> list:
+    """A list of short lines, from the header of a file or from the form. Anything else in it is left out."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return []
+    out: list = []
+    for v in value if isinstance(value, list) else []:
+        line = v.strip() if isinstance(v, str) else ""
+        if line and len(line) <= MAX_COMMAND and line.isprintable() and line not in out:
+            out.append(line)
+    return out[:most]
+
+
+# ---------------------------------------------------------------------------------------------- its commands
+
+def _allow_file() -> Path:
+    return Path(config_dir()) / "agent-commands.json"
+
+
+def _allow_all() -> dict:
+    try:
+        d = json.loads(_allow_file().read_text(encoding="utf8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _key(file: Path) -> str:
+    return hashlib.sha256(os.path.normcase(str(file.resolve())).encode()).hexdigest()[:24]
+
+
+def _allowed(file: Path, commands: list) -> bool:
+    """Whether the person allowed exactly these commands for this agent on this computer."""
+    known = _allow_all().get(_key(file)) if commands else []
+    return isinstance(known, list) and all(c in known for c in commands)
+
+
+def _set_allowed(file: Path, commands: list) -> None:
+    now = _allow_all()
+    now.pop(_key(file), None)
+    if commands:
+        now[_key(file)] = commands
+    path = _allow_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="allow", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf8") as f:
+        json.dump(now, f, indent=2)
+    os.replace(tmp, path)
+
+
+def allow(root: str, scope: str, name: str, commands: list) -> None:
+    """The person allows the commands they were shown. When the file says something else by now, nothing is allowed."""
+    file = _file(root, scope, name)
+    a = _read(file, scope, 0)
+    if not a:
+        raise AgentFileProblem(problem("That agent is not here any more", [name], "Refresh the list."), 404)
+    if a["commands"] != commands:
+        raise AgentFileProblem(problem("The commands of this agent changed", ["Its file is not what you were shown"], "Look at the commands again, then allow them."), 409)
+    _set_allowed(file, commands)
+
+
 def _read(file: Path, scope: str, at: int) -> Optional[dict]:
     name = file.stem
     if file.is_symlink() or not NAME.fullmatch(name) or len(name) > 40:
@@ -129,8 +199,20 @@ def _read(file: Path, scope: str, at: int) -> Optional[dict]:
         "color": color if COLOR.fullmatch(color) else COLORS[at % len(COLORS)], "description": f.get("description", "")[:500], "body": body.strip()[:MAX_BODY],
         "may": may if may in MAY else "read", "undecided": may not in MAY, "turn": "before" if f.get("codeville-turn") == "before" else "after",
         "checks": f.get("codeville-checks") == "true", "sendsBack": f.get("codeville-sends-back") == "true", "always": f.get("codeville-always") == "true",
+        "commands": (commands := _lines(f.get("codeville-commands", ""), MAX_COMMANDS)), "commandsOk": _allowed(file, commands),
+        "skills": [s for s in _lines(f.get("codeville-skills", ""), MAX_SKILLS) if NAME.fullmatch(s)],
         "file": f"{FOLDER}/{file.name}" if scope == "project" else str(file),
     }
+
+
+def scripts(root: str) -> list:
+    """Commands of the project an agent could be given. The ones that send something out or never end are not offered."""
+    try:
+        d = json.loads((Path(root) / "package.json").read_text(encoding="utf8"))
+        names = [str(k) for k in d["scripts"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [f"npm run {n}" for n in names if re.fullmatch(r"[\w:.-]{1,60}", n) and not re.search(r"deploy|publish|release|push|install|prepare|start|dev|serve|watch", n, re.I)][:8]
 
 
 def list_agents(root: Optional[str]) -> list:
@@ -162,6 +244,12 @@ def check(d: dict) -> dict:
            "turn": "before" if d.get("turn") == "before" else "after"}
     for k in ("checks", "sendsBack", "always"):
         out[k] = d.get(k) is True
+    asked = d.get("commands") if isinstance(d.get("commands"), list) else []
+    bad = [c for c in asked if isinstance(c, str) and c.strip() and (len(c.strip()) > MAX_COMMAND or not c.strip().isprintable())]
+    if bad or len(_lines(asked, 99)) > MAX_COMMANDS:
+        raise AgentFileProblem(problem("Those commands cannot be used", [f"Up to {MAX_COMMANDS} commands of one line, {MAX_COMMAND} characters each"], "Put a longer job in a script and name the script."))
+    out["commands"] = _lines(asked, MAX_COMMANDS)
+    out["skills"] = [x for x in _lines(d.get("skills") if isinstance(d.get("skills"), list) else [], MAX_SKILLS) if NAME.fullmatch(x)]
     if out["may"] != "read":
         out["sendsBack"] = False  # it can fix things itself
     if not out["body"]:
@@ -197,6 +285,7 @@ def save(root: str, scope: str, data: dict, replaces: Optional[str] = None) -> d
     lines = [f"name: {a['name']}", f"description: {json.dumps(a['description'], ensure_ascii=False)}", *kept,
              f"codeville-label: {json.dumps(a['label'], ensure_ascii=False)}", f"codeville-may: {a['may']}", f"codeville-turn: {a['turn']}",
              f"codeville-checks: {flag(a['checks'])}", f"codeville-sends-back: {flag(a['sendsBack'])}", f"codeville-always: {flag(a['always'])}"]
+    lines += [f"codeville-{k}: {json.dumps(a[k], ensure_ascii=False)}" for k in ("commands", "skills") if a[k]]
     if a["color"]:
         lines.append(f"codeville-color: \"{a['color']}\"")
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -207,6 +296,8 @@ def save(root: str, scope: str, data: dict, replaces: Optional[str] = None) -> d
     os.replace(tmp, file)
     if source and source != file:
         source.unlink(missing_ok=True)
+        _set_allowed(source, [])
+    _set_allowed(file, a["commands"])  # the person at this computer just wrote them
     return _read(file, scope, 0) or {}
 
 
@@ -215,6 +306,7 @@ def remove(root: str, scope: str, name: str) -> None:
     if not f.is_file():
         raise AgentFileProblem(problem("That agent is not here any more", [name], "Refresh the list."), 404)
     f.unlink()
+    _set_allowed(f, [])
 
 
 # ---------------------------------------------------------------------------------------------- written by AI
@@ -231,9 +323,11 @@ Fields:
 - may: "read" (gives advice only), "tests" (edits test files), "build" (edits docs, build and CI files) or "code" (edits any project file). Choose the smallest that lets it do the job.
 - turn: "before" the code is written (it plans or advises) or "after" (it checks or polishes)
 - sendsBack: true only for a "read" agent whose findings the Developer must fix
+- commands: exact command lines the agent needs to do its job, only ones you saw in this project (package.json scripts, a Makefile, a scripts folder). Usually none. The project's own tests, lint and build do not belong here. Never one that installs, deploys, pushes or deletes.
+- example: one short request the person can try the agent with, about this project
 
 Reply with ONLY one JSON object, no other text:
-{"label": "...", "description": "...", "body": "...", "may": "read", "turn": "after", "sendsBack": false}"""
+{"label": "...", "description": "...", "body": "...", "may": "read", "turn": "after", "sendsBack": false, "commands": [], "example": "..."}"""
 
 
 def draft(root: str, idea: str, hub) -> dict:
@@ -246,10 +340,41 @@ def draft(root: str, idea: str, hub) -> dict:
         try:
             if not isinstance(data, dict):
                 raise AgentFileProblem(problem("AI could not write the agent", [text.strip()[:300] or "No answer"], "Check your account or key in the AI Hub, or write it yourself."))
-            return check(data)
+            return {**check(data), "example": str(data.get("example") or "")[:500]}
         except AgentFileProblem as err:
             run["problem"] = err.problem["what"]
             raise
+
+
+# ---------------------------------------------------------------------------------------------- before it joins
+
+TRIAL = """This is a trial, so the person can see how you work before you join the team. You can only read now: change nothing and run nothing. Do your job on the request below as far as reading goes. Where you would change a file or run a command, say exactly which one and what you would do. Keep it under 40 lines of Markdown. End with one line that starts with "To work better I need:" and names what your instructions leave open, or says nothing.
+
+The request:
+<<TASK>>"""
+
+
+def told(root: str, data: dict) -> dict:
+    """What the agent will be told, word for word, and what it can use."""
+    from . import team
+
+    a = check(data)
+    role = team.own_role({**a, "commandsOk": True, "scope": "project"})
+    return {"prompt": role["instructions"], "may": role["may"], "commands": a["commands"]}
+
+
+def try_out(root: str, data: dict, task: str, hub) -> str:
+    """The agent does its job on one request, but it can only read. Nothing is saved."""
+    from . import activity, team
+
+    a = check(data)
+    with activity.track(hub, "agents", f"Try {a['label']}: {task}", team.engine_label(team.pick_engine()), root) as run:
+        instructions = team.own_role({**a, "commandsOk": True, "scope": "project"})["instructions"].replace(team.DONE_LINE, "").strip()
+        text, failed = team.read_only(f"{instructions}\n\n{TRIAL.replace('<<TASK>>', task.strip()[:4000])}", root, hub)
+        if failed or not text.strip():
+            run["problem"] = "The trial did not work"
+            raise AgentFileProblem(problem("The trial did not work", [text.strip()[:300] or "No answer"], "Check your account or key in the AI Hub, then try again."))
+        return text.strip()[:20_000]
 
 
 # ---------------------------------------------------------------------------------------------- on the team
@@ -257,12 +382,19 @@ def draft(root: str, idea: str, hub) -> dict:
 def as_role(a: dict, read: list, edit: list, look: list, done_line: str) -> dict:
     """The agent as the team runs it: its tools come from what it may do, never from its file."""
     job = a["body"]
-    limits = f"What you may do: {MAY[a['may']]} You cannot run commands" + (", except the project's own checks with the Codeville run_check tool." if a["checks"] else ".")
+    commands = a["commands"] if a["commandsOk"] else []
+    can = (["the project's own checks, with the Codeville run_check tool"] if a["checks"] else []) + (["your own commands, with the Codeville run_my_command tool"] if commands else [])
+    limits = f"What you may do: {MAY[a['may']]} You cannot run commands" + (f", except {' and '.join(can)}." if can else ".")
+    if commands:
+        limits += "\nYour own commands. Give the tool one of these lines exactly as it is:\n" + "\n".join(f"- {c}" for c in commands)
+    if a["skills"]:
+        job += "\n\nBefore you start, read these project skills and work the way they say: " + ", ".join(f".claude/skills/{s}/SKILL.md" for s in a["skills"]) + "."
     fails = ' Use "status": "fail" only when something must be fixed, so the Developer is called back.' if a["sendsBack"] else ""
     return {
         "label": a["label"], "color": a["color"], "job": a["description"] or "Added by you.", "writes": {"read": "none"}.get(a["may"], a["may"]),
-        "tools": read + (edit if a["may"] != "read" else []), "mcp": look + (["run_check"] if a["checks"] else []),
-        "may": MAY[a["may"]] + (" Can run the project's own checks." if a["checks"] else ""), "own": a["scope"], "turn": a["turn"],
+        "tools": read + (edit if a["may"] != "read" else []), "mcp": look + (["run_check"] if a["checks"] else []) + (["run_my_command"] if commands else []), "commands": commands,
+        "may": MAY[a["may"]] + (" Can run the project's own checks." if a["checks"] else "")
+        + (f" Can run {len(commands)} {'command' if len(commands) == 1 else 'commands'} of its own." if commands else ""), "own": a["scope"], "turn": a["turn"],
         "sendsBack": a["sendsBack"], "always": a["always"],
         "instructions": f"You are {a['label']}, an agent the person added to this software team. Your job:\n\n{job}\n\n{limits}\nFinish with a short handoff note: what you found or changed, file by file.{fails}\n{done_line}",
     }

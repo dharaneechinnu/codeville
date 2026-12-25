@@ -159,6 +159,19 @@ export function ChatWidget(): JSX.Element {
   const callable = (teamInfo?.roles ?? []).filter((r) => r.id !== 'lead' && r.enabled).sort((a, b) => Number(!!b.own) - Number(!!a.own)); // the person's own first
   const typing = /^@([a-z0-9-]*)$/i.exec(text);
   const offered = typing ? callable.filter((r) => handleOf(r).startsWith(typing[1]!.toLowerCase()) || r.label.toLowerCase().startsWith(typing[1]!.toLowerCase())) : [];
+  // "/name" uses one of the project's skills. The list is read again each time a / is typed, so a new skill is there.
+  const slash = /^\/([a-z0-9-]*)$/i.exec(text)?.[1]?.toLowerCase();
+  const slashing = slash !== undefined;
+  const [skillList, setSkillList] = useState<{ name: string; description: string }[]>([]);
+  useEffect(() => {
+    if (slashing && root) void api<{ skills: { name: string; description: string }[] }>('/api/skills', { path: root }).then((x) => setSkillList(x.skills)).catch(() => undefined);
+  }, [slashing, root]);
+  const options = [
+    ...offered.map((r) => ({ id: r.id, put: `@${handleOf(r)} `, about: r.job, color: r.color as string | undefined })),
+    ...(slashing ? [...skillList.map((k) => ({ id: k.name, put: `/${k.name} `, about: k.description, color: undefined })), { id: 'remember', put: '/remember ', about: 'Tells every agent something from now on.', color: undefined }].filter((o) => o.id.includes(slash)) : []),
+  ];
+  const [at, setAt] = useState(0);
+  useEffect(() => setAt(0), [text]);
   const called = callable.find((r) => handleOf(r) === /^@([a-z0-9-]+)[\s,:]+\S/i.exec(text)?.[1]?.toLowerCase());
   const byTeam = teamOn || !!called;
   const [confirm, setConfirm] = useState(false);
@@ -461,19 +474,15 @@ export function ChatWidget(): JSX.Element {
           </div>
         )}
         <div className="pbox">
-          {offered.length > 0 && (
-            <div className="menu mentions" role="listbox" aria-label="Give it to">
-              {offered.map((r) => (
+          {options.length > 0 && (
+            <div className="menu mentions" id="chat-options" role="listbox" aria-label={slashing ? 'Skills' : 'Give it to'}>
+              {options.map((o, i) => (
                 <button
-                  key={r.id}
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => {
-                    setText(`@${handleOf(r)} `);
-                    box.current?.focus();
-                  }}
+                  key={o.id} id={`chat-option-${i}`} role="option" tabIndex={-1} aria-selected={i === at} ref={i === at ? (el) => void el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                  onMouseDown={(e) => e.preventDefault()} // the box keeps the keyboard
+                  onClick={() => { setText(o.put); box.current?.focus(); }}
                 >
-                  <span><b style={{ ['--c' as string]: r.color }}>@{handleOf(r)}</b> {r.job}</span>
+                  <span><b style={{ ['--c' as string]: o.color }}>{o.put.trim()}</b> {o.about}</span>
                 </button>
               ))}
             </div>
@@ -484,6 +493,8 @@ export function ChatWidget(): JSX.Element {
             rows={2}
             value={text}
             aria-label="Prompt"
+            aria-controls={options.length ? 'chat-options' : undefined}
+            aria-activedescendant={options.length ? `chat-option-${at}` : undefined}
             placeholder={!root ? 'Open a project first' : teamOn ? 'Describe a feature or a fix for the team' : planOn ? 'Describe what to plan. Nothing is changed yet' : 'Describe what to build or fix'}
             disabled={!root}
             onChange={(e) => {
@@ -491,9 +502,12 @@ export function ChatWidget(): JSX.Element {
               grow();
             }}
             onKeyDown={(e) => {
-              if ((e.key === 'Tab' || e.key === 'Enter') && offered.length && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if ((e.key === 'Tab' || e.key === 'Enter') && options.length && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                setText(`@${handleOf(offered[0]!)} `);
+                setText((options[at] ?? options[0]!).put);
+              } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length) {
+                e.preventDefault();
+                setAt((n) => (n + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
               } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void go();
