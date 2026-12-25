@@ -347,7 +347,7 @@ class KeyTurn(agent.Turn):
             p = problem(f"Could not reach {label}", [detail], "Check your connection, or start the local model, then try again.")
         else:
             p = problem(f"{label} stopped with an error", [detail] if detail else [], "Try again, or pick another model in the AI Hub.")
-        return " ".join(x for x in (p["what"] + ".", ". ".join(p["why"]).rstrip(".") + "." if p["why"] else "", p["next"]) if x)
+        return " ".join(x for x in (p["what"] + ".", re.sub(r"(?<![.!?])$", ".", ". ".join(p["why"])) if p["why"] else "", p["next"]) if x)
 
     def end(self, code: int, stopped: bool = False) -> None:
         """The process is over. OpenCode has no closing event, so the turn's end is made here."""
