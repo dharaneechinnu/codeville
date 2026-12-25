@@ -135,6 +135,7 @@ class StageSerializer(FolderSerializer):
 
 
 class CommitSerializer(FolderSerializer):
+    simple = serializers.BooleanField(default=False)
     message = serializers.CharField(allow_blank=True, default="")
 
 
@@ -265,7 +266,7 @@ class SessionIdSerializer(FolderSerializer):
 # ---------- running, code, phones, handoffs and how it works ----------
 
 class SetupSerializer(FolderSerializer):
-    kind = serializers.ChoiceField(choices=["java", "maven", "gradle", "node"], required=False)
+    kind = serializers.ChoiceField(choices=["git", "java", "maven", "gradle", "node"], required=False)
     helps = serializers.BooleanField(default=False)
     # The id of the setup that is asked, and the answer to what it asks.
     id = serializers.CharField(required=False, max_length=80)

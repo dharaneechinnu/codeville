@@ -80,7 +80,7 @@ def test_doctor_reports_each_tool_with_a_next_step_when_missing(auth, monkeypatc
     checks = {c["id"]: c for c in auth.get("/api/doctor").json()["checks"]}
     assert checks["git"]["ok"] and checks["git"]["version"] == "git version 2.0"
     assert not checks["claude"]["ok"] and checks["claude"]["next"]
-    assert checks["git"]["required"] and not checks["claude"]["required"]
+    assert not checks["git"]["required"] and not checks["claude"]["required"]
 
 
 class _Done:

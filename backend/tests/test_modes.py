@@ -464,4 +464,4 @@ def test_the_settings_show_which_tools_are_here(auth, monkeypatch):
     monkeypatch.setattr(toolbox, "java_home", lambda at_least=0: None)
     monkeypatch.setattr(toolbox, "run", lambda args, *a, **k: (0, "v22.11.0"))
     tools = {t["kind"]: t["version"] for t in auth.get("/api/run/tools").json()["tools"]}
-    assert tools == {"java": "", "maven": "", "gradle": "", "node": "22.11.0"}
+    assert tools == {"git": "", "java": "", "maven": "", "gradle": "", "node": "22.11.0"}

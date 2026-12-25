@@ -80,7 +80,10 @@ def create(parent: str, name: str, template: str) -> str:
         f = target / rel
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(body.format(name=name), encoding="utf-8", newline="\n")
-    _git(str(target), "init", timeout=30)
+    try:
+        _git(str(target), "init", timeout=30)
+    except GitProblem:  # no git here: the project works without it, and "Save my work" offers to set it up
+        pass
     return str(target)
 
 

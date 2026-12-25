@@ -194,6 +194,8 @@ function Versions(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const last = [...events].reverse().find((e) => e.type === 'checkpoint' || e.type === 'checkpoint.back')?.id;
   const undo = may('checkpoints');
+  const [noGit, setNoGit] = useState(false);
+  const job = useSetup();
   useEffect(() => { if (undo) void api<{ checkpoints: Point[] }>('/api/checkpoints', { path: root }).then((r) => setList(r.checkpoints)).catch(() => setList([])); }, [root, last, undo]);
   const n = git?.files.length ?? 0;
   const save = async (): Promise<void> => {
@@ -206,11 +208,16 @@ function Versions(): JSX.Element {
       }
       if (!files.length) return say('Everything is saved already');
       await api('/api/git/stage', { path: root, files, stage: true });
-      await api('/api/git/commit', { path: root, message: text.trim() || `Saved on ${new Date().toLocaleString([], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` });
+      await api('/api/git/commit', { path: root, simple: true, message: text.trim() || `Saved on ${new Date().toLocaleString([], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` });
       setText('');
       say('Saved. You can always come back to this');
-    } catch (e) { sayError(e); } finally { setBusy(false); await refreshGit(); }
+      setNoGit(false);
+    } catch (e) {
+      if ((e as { problem?: { what: string } }).problem?.what === 'Git is not installed') setNoGit(true);
+      else sayError(e);
+    } finally { setBusy(false); await refreshGit(); }
   };
+  const getGit = (): void => void setUp(root, 'git', false);
   return (
     <div className="versions">
       {may('sourceControl') && (
@@ -221,6 +228,13 @@ function Versions(): JSX.Element {
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="What is new? Can stay empty" aria-label="What is new" />
             <button className="big" disabled={busy || (!!git && !n)}>{busy ? 'Saving…' : 'Save'}</button>
           </form>
+          {job?.kind === 'git' ? <SetupCard onRetry={getGit} /> : noGit && (
+            <div className="cc info" role="alert">
+              <b>Saving needs Git</b>
+              <div>Git is a small free program that keeps every version of your work. Codeville can get it for you. After that, press Save again.</div>
+              <div className="mbtn"><button className="big" onClick={getGit}>Set up Git</button></div>
+            </div>
+          )}
         </>
       )}
       {undo && (
