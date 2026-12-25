@@ -50,6 +50,9 @@ def write(rel, text="x\n"):
 def clean(tmp_path, monkeypatch):
     team._current["run"] = None
     monkeypatch.setattr(team, "settings_path", lambda: tmp_path / "team.json")
+    # No real commands and no files the tests did not ask for; the tests about them switch them back on.
+    monkeypatch.setattr(team, "run_project_checks", lambda *a: [])
+    monkeypatch.setattr(team.skills, "build", lambda root: None)
     yield
     run = team.current()
     if run and run.state not in ("done", "stopped", "failed"):
@@ -71,11 +74,17 @@ def play(monkeypatch, script):
     return script
 
 
+def told(run):
+    """The state in the last news that went out about this run."""
+    return next((e["run"]["state"] for e in reversed(hub.recent(2000)) if e["type"] == "team.run" and e["run"]["id"] == run.id), None)
+
+
 def wait(state, timeout=10):
+    """Until the run is in this state and the windows have been told: a run writes its summary between the two."""
     end = time.time() + timeout
     while time.time() < end:
         run = team.current()
-        if run and run.state == state:
+        if run and run.state == state and told(run) == state:
             return run
         time.sleep(0.02)
     raise AssertionError(f"the run never reached {state}; it is {team.current() and team.current().state}")
@@ -354,7 +363,7 @@ def test_a_lead_that_picks_nobody_says_what_to_do(auth, project, monkeypatch):
 
 def test_settings_and_roles(auth):
     body = auth.get("/api/team").json()
-    assert [r["id"] for r in body["roles"]] == ["lead", "architect", "ux", "developer", "tester", "security", "deployment"]
+    assert [r["id"] for r in body["roles"]] == ["lead", "product", "architect", "ux", "developer", "reviewer", "tester", "security", "deployment"]
     assert body["approveDesign"] is True and body["run"] is None
     r = auth.post("/api/team/settings", {"approveDesign": False, "roles": {"ux": {"enabled": False, "model": "sonnet", "extra": "Use our design system."}, "lead": {"enabled": False}}}, format="json").json()
     ux = next(x for x in r["roles"] if x["id"] == "ux")

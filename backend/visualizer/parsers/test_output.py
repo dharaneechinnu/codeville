@@ -15,6 +15,7 @@ TAP_OK = re.compile(r"^\s*ok\s+\d+\s*-?\s*(.*?)(?:\s+#\s*(SKIP|skip).*)?$")
 TAP_NOT_OK = re.compile(r"^\s*not ok\s+\d+\s*-?\s*(.*)$")
 PYTEST = re.compile(r"^(\S+\.py)::(\S+)\s+(PASSED|FAILED|SKIPPED|ERROR)")
 PYTEST_FAILED_LINE = re.compile(r"^FAILED\s+(\S+\.py)::(\S+)(?:\s+-\s+(.*))?$")
+PYTEST_TOTAL = re.compile(r"\b(\d+) passed\b.* in [\d.]+s\b")
 ERROR_LINE = re.compile(r"(?:\b\w*Error\b|\berror:|\bexpected\b|expect\()", re.I)
 BOOKKEEPING = re.compile(r"^\s*(?:name|code|operator|generatedMessage|actual|expected|stack|location|failureType|duration_ms|type)\s*:", re.I)
 SUITE_FAIL = re.compile(r"^\s*FAIL\b.*\bsuite\b", re.I)
@@ -96,6 +97,15 @@ def parse_test_output(raw: str, exit_code: Optional[int] = None) -> ParsedRun:
             existing = next((s for s in steps if not s.ok and s.name == pyf.group(2)), None)
             if existing and existing.problem and pyf.group(3):
                 existing.problem["why"] = [pyf.group(3)]
+            if not existing:
+                # Without -v pytest names a failed test only here, at the end. Its line number was printed further up.
+                step = ParsedStep(name=pyf.group(2), path=pyf.group(1), ok=False)
+                step.problem = _base_problem(step)
+                step.problem["why"] = [pyf.group(3)] if pyf.group(3) else []
+                at = next((m.group(1) for m in (re.match(re.escape(pyf.group(1)) + r":(\d+): ", l.replace("\\", "/")) for l in lines) if m), None)
+                if at:
+                    step.problem["line"], step.problem["next"] = int(at), f"Fix {pyf.group(1)}:{at}, then run the test again."
+                steps.append(step)
             continue
         tap_not = TAP_NOT_OK.match(line)
         if tap_not:
@@ -143,6 +153,9 @@ def parse_test_output(raw: str, exit_code: Optional[int] = None) -> ParsedRun:
 
     failed = sum(1 for s in steps if not s.ok)
     passed = len(steps) - failed
+    if not passed:  # a quiet pytest run says only how many passed
+        total = next((m.group(1) for m in map(PYTEST_TOTAL.search, reversed(lines)) if m), None)
+        passed = int(total or 0)
     first_fail = next((s for s in steps if not s.ok), None)
     prob = first_fail.problem if first_fail and first_fail.problem else None
     if prob is None and exit_code and len(steps) == 0:

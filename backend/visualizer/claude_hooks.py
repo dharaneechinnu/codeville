@@ -6,6 +6,7 @@ import threading
 import time
 from typing import Any, Optional
 
+from .memory import strip
 from .parsers import classify_command, normalize_path, parse_command_output, relativize_run
 from .run_events import run_finish, run_start
 
@@ -53,7 +54,7 @@ def from_claude_hook(p: dict) -> list:
     if name == "SessionEnd":
         return [{**base, "type": "session.end"}]
     if name == "UserPromptSubmit":
-        return [{**base, "type": "prompt", "text": p["prompt"][:8000]}] if p.get("prompt") else []
+        return [{**base, "type": "prompt", "text": strip(p["prompt"])[:8000]}] if p.get("prompt") else []
     if name == "Stop":
         return [{**base, "type": "turn.end", "message": (p.get("last_assistant_message") or "")[:20000] or None}]
     if name == "SubagentStart":

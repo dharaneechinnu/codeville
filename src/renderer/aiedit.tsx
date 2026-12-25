@@ -19,7 +19,7 @@ const problemOf = (e: unknown): Problem => {
 const SUGGESTIONS = ['Add input validation', 'Add error handling', 'Explain with comments', 'Write tests for this', 'Make it faster'];
 
 /** The prompt bar: type an instruction, Enter sends it to the model in use. */
-export function AIBar({ root, file, focusKey, onProposal }: { root: string; file: string; focusKey: number; onProposal: (e: AIEdit) => void }): JSX.Element {
+export function AIBar({ root, file, focusKey, onProposal, lines, content }: { root: string; file: string; focusKey: number; onProposal: (e: AIEdit) => void; lines?: [number, number] | null; content?: () => string }): JSX.Element {
   const { settings } = useAISettings();
   const input = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
@@ -56,7 +56,7 @@ export function AIBar({ root, file, focusKey, onProposal }: { root: string; file
     setSecs(0);
     setErr(null);
     try {
-      const res = await api<AIEdit>('/api/ai/edit', { path: root, file, instruction });
+      const res = await api<AIEdit>('/api/ai/edit', { path: root, file, instruction, ...(lines ? { lines } : {}), ...(content ? { content: content() } : {}) });
       if (id !== run.current) return;
       if (!res.changed) setErr({ what: 'The model made no changes', why: [res.summary || 'The file came back the same'], next: 'Try a more specific instruction.' });
       else onProposal(res);

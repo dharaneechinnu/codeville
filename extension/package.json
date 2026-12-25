@@ -1,0 +1,64 @@
+{
+  "name": "codeville",
+  "displayName": "Codeville: your own AI coding team",
+  "description": "A coding agent and a whole engineering team on your own AI key, a local model or Claude Code. It checks and corrects its own work, and every AI shares one memory of your project.",
+  "version": "0.2.0",
+  "publisher": "codeville",
+  "private": true,
+  "license": "SEE LICENSE IN README.md",
+  "repository": { "type": "git", "url": "https://github.com/dharaneechinnu/codeville.git", "directory": "extension" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["AI", "Chat", "Programming Languages", "Testing"],
+  "keywords": ["ai", "agent", "coding agent", "team", "byok"],
+  "icon": "resources/icon.png",
+  "main": "./dist/extension.cjs",
+  "extensionKind": ["workspace"],
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Agents edit files and run commands in this folder, so it has to be trusted first." },
+    "virtualWorkspaces": { "supported": false, "description": "Agents need the folder on a disk." }
+  },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "codeville", "title": "Codeville", "icon": "resources/rail.svg" }] },
+    "views": { "codeville": [{ "type": "webview", "id": "codeville.chat", "name": "Codeville", "contextualTitle": "Codeville" }] },
+    "commands": [
+      { "command": "codeville.open", "title": "Open Chat", "category": "Codeville" },
+      { "command": "codeville.addSelection", "title": "Add to Codeville Chat", "category": "Codeville", "icon": "$(comment-add)" },
+      { "command": "codeville.addFile", "title": "Add File to Codeville Chat", "category": "Codeville" },
+      { "command": "codeville.agents", "title": "Show Agents at Work", "category": "Codeville" },
+      { "command": "codeville.team", "title": "Open Team", "category": "Codeville" },
+      { "command": "codeville.skills", "title": "Open Skills", "category": "Codeville" },
+      { "command": "codeville.memory", "title": "Open Memory", "category": "Codeville" },
+      { "command": "codeville.how", "title": "Show How This Project Works", "category": "Codeville" },
+      { "command": "codeville.settings", "title": "Open Settings", "category": "Codeville" },
+      { "command": "codeville.aiHub", "title": "Add a Key or an Account", "category": "Codeville" },
+      { "command": "codeville.chooseFolder", "title": "Choose the Folder to Work In", "category": "Codeville" },
+      { "command": "codeville.serverPage", "title": "Open the Server Page", "category": "Codeville" },
+      { "command": "codeville.showLog", "title": "Show Log", "category": "Codeville" }
+    ],
+    "keybindings": [
+      { "command": "codeville.addSelection", "key": "ctrl+alt+l", "mac": "cmd+alt+l", "when": "editorTextFocus" }
+    ],
+    "menus": {
+      "editor/context": [{ "command": "codeville.addSelection", "group": "1_codeville", "when": "resourceScheme == file" }],
+      "explorer/context": [{ "command": "codeville.addFile", "group": "7_codeville", "when": "resourceScheme == file" }],
+      "view/title": [
+        { "command": "codeville.chooseFolder", "when": "view == codeville.chat && workspaceFolderCount > 1", "group": "1" },
+        { "command": "codeville.serverPage", "when": "view == codeville.chat", "group": "2" },
+        { "command": "codeville.showLog", "when": "view == codeville.chat", "group": "2" }
+      ],
+      "commandPalette": [{ "command": "codeville.addFile", "when": "false" }]
+    },
+    "configuration": {
+      "title": "Codeville",
+      "properties": {
+        "codeville.python": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path to Python 3.10 or newer, which runs Codeville Server. Empty: Codeville looks for it."
+        }
+      }
+    }
+  }
+}

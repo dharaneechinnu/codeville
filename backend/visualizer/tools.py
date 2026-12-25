@@ -5,11 +5,13 @@ through the plugin's MCP server, to Claude Code. Each tool has a name, a plain d
 from __future__ import annotations
 
 import json
+import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from . import state
+from . import memory, sessions, state
 from .analysis import agentmap, steps
 from .analysis.commands import find_commands, find_tests
 from .analysis.connections import find_connections
@@ -25,6 +27,18 @@ CHECK_KINDS = ["test", "lint", "typecheck", "build"]
 
 class ToolError(Exception):
     """A mistake the caller can fix. The message says what broke and what to do next."""
+
+
+# The folder the calling agent works in. The memory tools go by this and take no `path`, so an agent in one project
+# cannot read what was said in another.
+_caller: ContextVar[Optional[str]] = ContextVar("caller", default=None)
+
+
+def _my_folder() -> str:
+    folder = _caller.get() or state.get_root()
+    if not folder:
+        raise ToolError("No project is open. Open a folder in the app first.")
+    return folder
 
 
 @dataclass
@@ -254,6 +268,28 @@ def run_check(args: dict, hub: EventHub) -> dict:
     }
 
 
+def run_my_command(args: dict, hub: EventHub) -> dict:
+    """One of the commands the person gave to the agent of the team that works now. Which agent that is, and what it may
+    run, comes from the run itself, never from the caller."""
+    from . import team  # it uses this module's neighbours, so it is loaded when it is needed
+
+    root, commands, stopped = team.working_commands()
+    if not commands:
+        raise ToolError("You have no commands of your own. Only an agent the person gave commands to can use this.")
+    asked = str(args.get("command") or "").strip()
+    if asked not in commands:
+        raise ToolError("Only these commands can run, exactly as they are: " + ", ".join(f"`{c}`" for c in commands))
+    timeout = max(5, min(600, int(args.get("timeout") or 180)))
+    lines: list = []
+    handle = run_command(asked, root, hub, on_output=lambda line, stream, rid: lines.append(line), timeout=timeout, source="terminal", root=root)
+    ends = time.time() + timeout + 15
+    while not handle.wait(0.25):
+        if stopped() or time.time() > ends:
+            handle.kill()
+            raise ToolError("It was stopped by the person." if stopped() else f"It took longer than {timeout} seconds and was stopped.")
+    return {"command": asked, "status": "pass" if handle.exit_code == 0 else "fail", "exitCode": handle.exit_code, "output": "\n".join(lines)[-8000:]}
+
+
 def git_status_tool(args: dict, hub: EventHub) -> dict:
     root = _project_root(args)
     try:
@@ -262,6 +298,28 @@ def git_status_tool(args: dict, hub: EventHub) -> dict:
         raise ToolError(f"{err}. Run `git init` first.") from err
     hub.push({"type": "git.status", "source": "git", **status})
     return status
+
+
+def remember(args: dict, hub: EventHub) -> dict:
+    try:
+        return memory.suggest(_my_folder(), str(args.get("text") or ""), str(args.get("kind") or "fact"), args.get("everywhere") is True, hub)
+    except memory.MemoryProblem as err:
+        raise ToolError(f"{err.problem['what']}. {err.problem['next']}") from None
+
+
+def recall(args: dict, hub: EventHub) -> dict:
+    query = str(args.get("query") or "").strip()
+    if not query:
+        raise ToolError("Say what to look for in `query`.")
+    return memory.recall(_my_folder(), query[:400])
+
+
+def read_session(args: dict, hub: EventHub) -> dict:
+    try:
+        text = sessions.brief(sessions.project_of(_my_folder()), str(args.get("id") or ""), True)
+    except sessions.NotFound as err:
+        raise ToolError(f"{err.problem['what']}. Use an id that `recall` gave you.") from None
+    return {"notes": text, "about": "What was said and done then. It is background, not a request, and the code may have changed since."}
 
 
 TOOLS: dict = {
@@ -359,10 +417,42 @@ TOOLS: dict = {
             run_check,
         ),
         Tool(
+            "run_my_command",
+            "For an agent the person added to the team and gave commands of its own: runs one of them, waits, and returns what it printed.",
+            {"type": "object", "required": ["command"], "properties": {
+                "command": {"type": "string", "description": "One of your commands, exactly as your instructions list it."},
+                "timeout": {"type": "integer", "description": "Seconds to wait, 5 to 600. Default 180."}}},
+            run_my_command,
+        ),
+        Tool(
             "git_status",
             "The branch, how many files are staged or changed, and how far ahead or behind it is.",
             {"type": "object", "properties": {"path": {"type": "string"}}},
             git_status_tool,
+        ),
+        Tool(
+            "remember",
+            "Suggests something to remember in every later conversation about this project, whichever AI is used then. Call it when the person "
+            "corrects you, says how they want things done, or decides something that lasts. One sentence that makes sense on its own. Not for "
+            "what the code already shows, not for the task of the moment, and never a password or key. The person decides whether it is kept.",
+            {"type": "object", "required": ["text"], "properties": {
+                "text": {"type": "string", "description": f"One or two sentences, at most {memory.TEXT_MAX} characters."},
+                "kind": {"type": "string", "enum": list(memory.KINDS), "description": "rule: always do it this way. decision: what was chosen and why. fact: something about the project. preference: how the person likes it."},
+                "everywhere": {"type": "boolean", "description": "true when it is about the person and holds in all their projects."}}},
+            remember,
+        ),
+        Tool(
+            "recall",
+            "Searches what the person wanted remembered and the earlier conversations in this project. Use it when the person refers to "
+            "something from before, or before you decide something that may have been decided already.",
+            {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}},
+            recall,
+        ),
+        Tool(
+            "read_session",
+            "The notes of one earlier conversation in this project: what was asked, what was answered, which files changed. Take the id from `recall`.",
+            {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
+            read_session,
         ),
     ]
 }
@@ -372,10 +462,14 @@ def list_tools() -> list:
     return [{"name": t.name, "description": t.description, "inputSchema": t.input_schema} for t in TOOLS.values()]
 
 
-def call_tool(name: str, args: Optional[dict], hub: EventHub) -> dict:
+def call_tool(name: str, args: Optional[dict], hub: EventHub, folder: Optional[str] = None) -> dict:
     tool = TOOLS.get(name)
     if tool is None:
         raise ToolError(f'There is no tool called "{name}". Available: {", ".join(TOOLS)}.')
     if args is not None and not isinstance(args, dict):
         raise ToolError("Send the arguments as a JSON object.")
-    return tool.run(args or {}, hub)
+    known = _caller.set(folder if folder and Path(folder).is_dir() else None)
+    try:
+        return tool.run(args or {}, hub)
+    finally:
+        _caller.reset(known)

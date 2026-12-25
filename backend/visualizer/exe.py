@@ -27,9 +27,24 @@ def _extra_dirs() -> list:
 def find_exe(name: str) -> Optional[str]:
     names = [name + ext for ext in (".exe", ".cmd", ".bat")] if os.name == "nt" else []
     names.append(name)
-    for path in (None, os.pathsep.join(_extra_dirs())):
+    from . import toolbox
+
+    for path in (None, os.pathsep.join([*_extra_dirs(), *toolbox.paths()])):
         for n in names:
             found = shutil.which(n, path=path)
             if found:
                 return found
     return None
+
+
+def inside(path: Path, base: Path) -> bool:
+    """Whether `path`, with its links followed, is in the folder `base`. On Windows a folder that is made at the very moment
+    it is looked up comes back as `\\\\?\\C:\\...`; that is the same place, so the mark is taken off before comparing."""
+    real = [type(base)(_unmarked(str(p.resolve()))) for p in (path, base)]
+    return real[0].is_relative_to(real[1])
+
+
+def _unmarked(path: str) -> str:
+    if path.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + path[8:]
+    return path[4:] if path.startswith("\\\\?\\") else path

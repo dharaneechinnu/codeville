@@ -10,6 +10,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Optional
 
 from .knowledge import IGNORE_DIRS
 
@@ -23,6 +24,7 @@ SCRIPT_NAMES = {
 }
 
 PY_TEST = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)", re.M)
+JAVA_TEST = re.compile(r"@(?:Test|ParameterizedTest|RepeatedTest)\b[^{;]*?\b(?:void|fun)\s+(`[^`]+`|\w+)\s*\(", re.S)
 JS_TEST = re.compile(r"""(?:^|[^\w.])(?:it|test)(?:\.(?:only|skip|concurrent))?\s*\(\s*(['"`])(.+?)\1""", re.M)
 
 
@@ -69,6 +71,19 @@ def _has_py_tests(folder: Path) -> bool:
     return False
 
 
+def java_tool(folder: Path) -> Optional[tuple]:
+    """("Maven" or "Gradle", how to call it): the project's own wrapper when there is one, because it brings the right version."""
+    win = os.name == "nt"
+    for name, marks, wrapper, plain in (("Maven", ("pom.xml",), "mvnw", "mvn"), ("Gradle", ("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"), "gradlew", "gradle")):
+        if any((folder / m).is_file() for m in marks):
+            own = folder / (wrapper + (".cmd" if name == "Maven" else ".bat") if win else wrapper)
+            if own.is_file():
+                # Git on Windows loses the mark that makes a script a program, so it is started through sh.
+                return name, (f".\\{own.name}" if win else f"./{wrapper}" if os.access(own, os.X_OK) else f"sh ./{wrapper}")
+            return name, plain
+    return None
+
+
 def find_commands(root: Path) -> list:
     """[{id, kind, label, command, cwd}] with cwd relative to the project folder ('' for the folder itself)."""
     found: list = []
@@ -105,6 +120,13 @@ def find_commands(root: Path) -> list:
             add("lint", f"{py} -m ruff check .", folder, "ruff")
         if (folder / "mypy.ini").is_file() or "[tool.mypy" in text:
             add("typecheck", f"{py} -m mypy .", folder, "mypy")
+        tool = java_tool(folder)
+        if tool:
+            name, exe = tool
+            add("test", f"{exe} {'-B ' if name == 'Maven' else ''}test", folder, f"{name} test")
+            add("build", f"{exe} {'-B -DskipTests package' if name == 'Maven' else 'assemble'}", folder, f"{name} build")
+        if (folder / "pubspec.yaml").is_file():
+            add("test", "flutter test", folder, "flutter test")
         if (folder / "go.mod").is_file():
             add("test", "go test ./...", folder, "go test")
             add("build", "go build ./...", folder, "go build")
@@ -129,6 +151,8 @@ def find_tests(root: Path, files: list, commands: list) -> list:
             hits = [(m.start(1), m.group(1)) for m in PY_TEST.finditer(text)]
         elif f["ext"] in ("ts", "tsx", "js", "jsx", "mjs", "cjs"):
             hits = [(m.start(2), m.group(2)) for m in JS_TEST.finditer(text)]
+        elif f["ext"] in ("java", "kt"):
+            hits = [(m.start(1), m.group(1).strip("`")) for m in JAVA_TEST.finditer(text)]
         else:
             continue
         cwd = next((c for c in test_cwds if c == "" or f["path"].startswith(c + "/")), "")

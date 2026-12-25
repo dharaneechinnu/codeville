@@ -97,6 +97,16 @@ def test_edit_returns_the_proposed_file_without_saving_it(auth, model_url, proje
     assert "use the quantity" in sent["body"]["messages"][1]["content"] and ORIGINAL in sent["body"]["messages"][1]["content"]
 
 
+def test_edit_works_on_text_that_is_not_saved_and_on_chosen_lines(auth, model_url, project):
+    configure(auth, model_url)
+    typed = ORIGINAL + "\nTAX = 2\n"
+    r = auth.post("/api/ai/edit", {"path": str(project), "file": "store/pricing.py", "instruction": "use the quantity", "content": typed, "lines": [1, 2]}, format="json")
+    assert r.status_code == 200 and r.json()["original"] == typed, r.content
+    asked = FakeModel.seen[0]["body"]["messages"][1]["content"]
+    assert typed in asked and "lines 1 to 2" in asked
+    assert (project / "store" / "pricing.py").read_text() == ORIGINAL
+
+
 def test_accepting_an_edit_saves_it_and_lights_the_town(auth, project):
     r = auth.post("/api/file/write", {"path": str(project), "file": "store/pricing.py", "content": UPDATED, "base": ORIGINAL}, format="json")
     assert r.status_code == 200, r.content

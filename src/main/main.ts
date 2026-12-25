@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, session, shell } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -132,9 +132,10 @@ function pluginDir(): string {
   return app.isPackaged ? join(process.resourcesPath, 'plugin') : resolve(__dirname, '../../plugin');
 }
 
-async function healthy(port: number): Promise<boolean> {
+/** This person's server answers: someone else on the same computer can have one too, which does not know this token. */
+async function healthy({ port, token }: Config): Promise<boolean> {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/features`, { headers: { 'x-cv-token': token }, signal: AbortSignal.timeout(1000) });
     return r.ok;
   } catch {
     return false;
@@ -146,7 +147,7 @@ async function startBackend(): Promise<Config> {
   const { python, script, cwd } = backendLaunch();
   const existing = readConfig();
   // A backend from an earlier run may still be there. Use it instead of starting a second one.
-  if (existing && (await healthy(existing.port))) return existing;
+  if (existing && (await healthy(existing))) return existing;
 
   let output = '';
   backend = spawn(python, [script], { cwd, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
@@ -159,7 +160,7 @@ async function startBackend(): Promise<Config> {
   const ready = (async (): Promise<Config> => {
     for (let i = 0; i < 80; i++) {
       const cfg = readConfig();
-      if (cfg && (await healthy(cfg.port))) return cfg;
+      if (cfg && (await healthy(cfg))) return cfg;
       await new Promise((r) => setTimeout(r, 250));
     }
     throw new Error(`The backend did not answer in 20 seconds.\n${output.slice(-600)}`);
@@ -216,6 +217,10 @@ async function pickServer(): Promise<{ base: string; token: string; mode: 'local
 }
 
 async function start(): Promise<void> {
+  // The standard menu closes the window on Ctrl+W and reloads it on Ctrl+R. Here those keys belong to tabs and the shell.
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] }]));
+  }
   pinRemoteCertificate();
   const server = await pickServer();
   limitPermissions();
@@ -224,7 +229,7 @@ async function start(): Promise<void> {
     height: 920,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#0D1226',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#131519' : '#e9ecf1',
     title: 'Codeville',
     autoHideMenuBar: true,
     webPreferences: {
@@ -238,7 +243,8 @@ async function start(): Promise<void> {
   // The window may only show the app itself. Links go to the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
     // https links, and the settings page of the Codeville Server this window uses (its own address, nothing else).
-    if (/^https:\/\//.test(url) || url === `${server.base}/` || url === server.base) void shell.openExternal(url);
+    // Also the person's own app while they work on it: a port of this computer.
+    if (/^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/|$)/.test(url) || url === `${server.base}/` || url === server.base || url.startsWith(`${server.base}/admin#key=`)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -299,6 +305,34 @@ ipcMain.handle('pick-folder', async () => {
   return r.canceled ? null : (r.filePaths[0] ?? null);
 });
 
+const shownNotices = new Set<Notification>(); // kept until it is closed, or its click would be lost
+// The title bar and the menus of the window follow the theme picked inside it.
+ipcMain.on('theme', (_e, t: unknown) => {
+  if (t === 'system' || t === 'light' || t === 'dark') nativeTheme.themeSource = t;
+});
+/** An agent finished, failed or needs the person. An urgent one stays on the screen until it is closed. A click brings the
+ * window back and opens what it is about. */
+ipcMain.on('notify', (_e, raw: unknown) => {
+  const n = raw as { id?: unknown; urgent?: unknown; kind?: unknown; title?: unknown; body?: unknown; sound?: unknown } | null;
+  if (!win || typeof n?.title !== 'string' || typeof n.body !== 'string' || !Notification.isSupported()) return;
+  const note = new Notification({ title: n.title.slice(0, 120), body: n.body.slice(0, 300), silent: n.sound !== true, urgency: n.urgent === true ? 'critical' : 'normal', timeoutType: n.urgent === true ? 'never' : 'default' });
+  shownNotices.add(note);
+  note.on('close', () => shownNotices.delete(note));
+  note.on('click', () => {
+    shownNotices.delete(note);
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    if (typeof n.id === 'string') win.webContents.send('notice-open', n.id);
+  });
+  note.show();
+  if ((n.urgent === true || n.kind === 'needs') && !win.isFocused()) win.flashFrame(true);
+});
+ipcMain.on('badge', (_e, n: unknown) => {
+  if (typeof n === 'number' && n >= 0) app.setBadgeCount(Math.min(99, Math.floor(n))); // macOS and Linux; Windows flashes its button
+});
+
 /** Opens a file of the project in the default editor. Refuses paths outside the project folder. */
 ipcMain.handle('open-file', async (_e, root: unknown, rel: unknown) => {
   if (typeof root !== 'string' || typeof rel !== 'string') return false;
@@ -317,6 +351,7 @@ if (!app.requestSingleInstanceLock()) {
       win.focus();
     }
   });
+  app.setAppUserModelId('com.codevisualizer.app'); // Windows shows notifications only for a named app
   app
     .whenReady()
     .then(start)

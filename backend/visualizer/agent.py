@@ -13,6 +13,7 @@ the chat and the town work either way."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -22,7 +23,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import engines
+from django.db import DatabaseError
+
+from . import activity, engines, memory
 from .claude_hooks import FILE_TOOLS
 from .config import config_dir
 from .events import new_id, problem
@@ -30,14 +33,24 @@ from .exe import find_exe
 from .hub import EventHub
 from .parsers import normalize_path
 
+log = logging.getLogger(__name__)
 MCP_NAME = "codeville"
 # The Codeville tools Claude Code may call without asking: the ones that only read the project, and saving the project
 # map. `run_check` is left out on purpose: it runs a shell command, so it goes through Claude Code's own permissions.
 SAFE_TOOLS = (
     "project_map", "analyze_project", "detect_stack", "find_connections", "project_map_request", "save_project_map",
     "find_commands", "find_tests", "find_features", "recent_events", "current_problems", "git_status",
+    "remember", "recall", "read_session",
 )
 ALLOWED_TOOLS = [f"mcp__{server}__{tool}" for server in (MCP_NAME, f"plugin_code-visualizer_{MCP_NAME}") for tool in SAFE_TOOLS]
+# Plan first: the agent gets no tool that changes a file or runs a command, so it cannot start early.
+PLAN_TOOLS = ("Read", "Grep", "Glob", "WebFetch", "WebSearch", "TodoWrite")
+PLAN = (
+    "Plan only, for this one message. Do not change any file and do not run commands: you have no tools for that now. Read what you need, "
+    "then answer with the plan in Markdown, for a person who will change it and may not be a programmer: one sentence on what they get, the "
+    "steps in order with the files each one touches, how to check that it works, and the questions you need answered, if any. Keep it "
+    "short. The person starts the work themselves."
+)
 NOT_SIGNED_IN = re.compile(r"(invalid api key|please run /login|not logged in|authentication_error|oauth token has expired)", re.I)
 NO_SESSION = re.compile(r"no conversation found", re.I)
 # How much of a prompt and of an answer is kept in the conversation. Long answers are common: a plan, a review, a file.
@@ -56,6 +69,7 @@ class AgentProblem(Exception):
 class AgentRun:
     run_id: str
     proc: subprocess.Popen
+    stopped: bool = False  # the person pressed Stop
 
 
 _runs: dict = {}
@@ -137,21 +151,24 @@ def mcp_config() -> Optional[str]:
 
 
 def build_args(exe: str, model: Optional[str], accept_edits: bool, resume: Optional[str], hooked: bool,
-               also_allow: Optional[list] = None) -> list:
+               also_allow: Optional[list] = None, plan: bool = False) -> list:
     """The prompt itself goes in on standard input, so long prompts with new lines survive every shell."""
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
     if resume:
         args += ["--resume", resume]
     if model:
         args += ["--model", model]
-    if accept_edits:
+    if plan:
+        args += ["--tools", ",".join(PLAN_TOOLS)]
+    elif accept_edits:
         args += ["--permission-mode", "acceptEdits"]
     if not hooked:
         cfg = mcp_config()
         if cfg:
             args += ["--mcp-config", cfg]
     # What the user allowed for this one prompt goes in as its own values, so a comma in a command stays in it.
-    args += ["--allowedTools", ",".join(ALLOWED_TOOLS), *(also_allow or [])]
+    allowed = [t for t in ALLOWED_TOOLS if not (plan and t.endswith("save_project_map"))]
+    args += ["--allowedTools", ",".join(allowed), *(also_allow or [])]
     return args
 
 
@@ -179,6 +196,8 @@ class Turn:
         # How full the conversation's memory is after this turn, and what the turn cost. Shown as a ring in the chat.
         self.context = 0
         self.usage: Optional[dict] = None
+        self.refused: list = []  # what the agent wanted to do and was not allowed to
+        self.trouble = ""  # the error the turn ended with
 
     def _push(self, event: dict) -> None:
         self.hub.push({**event, **({"sessionId": self.session} if self.session else {})})
@@ -272,12 +291,14 @@ class Turn:
             # Kept so the user can allow exactly these and let Claude Code go on.
             with _lock:
                 _denied[_key(self.cwd)] = {"session": self.session, "items": refused}
+            self.refused = refused
             self.finish(text, bool(d.get("is_error")))
 
     def finish(self, text: str, failed: bool = False) -> None:
         if self.done:
             return
         self.done = True
+        self.trouble = text if failed else ""
         if failed and text:
             self.emit(text, "err")
         # The whole answer, also with the plugin: its Stop hook reports the last words too, and the chat shows one of them.
@@ -285,14 +306,42 @@ class Turn:
                     **({"usage": self.usage} if self.usage else {})})
 
 
+def _with_context(cwd: str, prompt: str, attach: Optional[list], session: Optional[str], plan: bool = False) -> tuple:
+    if plan:
+        given, mark = _with_context(cwd, prompt, attach, session)
+        return memory.beside(given, PLAN), mark
+    try:
+        return memory.with_context(cwd, prompt, attach, session)
+    except memory.MemoryProblem as err:
+        raise AgentProblem(err.problem) from None
+    except DatabaseError:  # a locked or full database must not stop the person from working
+        log.exception("the prompt goes out without its background")
+        return prompt, None
+
+
 def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = None,
                 on_output: Optional[Callable[[str, str, str], None]] = None, accept_edits: bool = True,
                 session_id: Optional[str] = None, fresh: bool = False, engine: str = "claude",
-                allow_denied: bool = False) -> str:
+                allow_denied: bool = False, attach: Optional[list] = None, plan: bool = False) -> str:
     """Sends one prompt. With Claude Code it continues the project's conversation unless `fresh` asks for a new one or
-    `session_id` names another one to continue. Any other engine gets the prompt on its own."""
+    `session_id` names another one to continue. Any other engine gets the prompt on its own. What the person wants
+    remembered goes in front of it, and the notes of the earlier conversations in `attach`. With `plan` the agent can
+    only read, and answers with a plan."""
+    show = on_output
+
+    def on_output(line: str, stream: str, run_id: str) -> None:  # noqa: F811 - the same callback, and the run is noted
+        activity.note(run_id, line)
+        if show:
+            show(line, stream, run_id)
+
+    if engine.startswith("key:"):
+        from . import keyagent  # it builds on this module, so it is loaded when it is needed
+
+        return keyagent.send(engine, prompt, cwd, hub, on_output, accept_edits, session_id, fresh, allow_denied, attach, plan)
+    if session_id and session_id.startswith("ses_"):
+        session_id = None  # a conversation of a key engine; Claude Code cannot continue it
     if engine != "claude":
-        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits)
+        return _send_plain(engine, prompt, cwd, hub, model, on_output, accept_edits, attach, plan)
     exe = claude_path()
     if not exe:
         raise AgentProblem(problem(
@@ -313,20 +362,23 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             "There is nothing to allow any more", ["Codeville was restarted, or another prompt or conversation came in between"],
             "Send your request again. If Claude Code is stopped again, allow it then.",
         ))
+    given, mark = _with_context(cwd, prompt, attach, resume, plan)
     hooked = plugin_installed()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     proc = subprocess.Popen(
-        build_args(exe, model, accept_edits, resume, hooked, also_allow), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        build_args(exe, model, accept_edits, resume, hooked, also_allow, plan), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         stdin=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=flags,
     )
     try:
-        proc.stdin.write(prompt)
+        proc.stdin.write(given)
         proc.stdin.close()
     except OSError:
         pass
     run_id = new_id("agent")
+    run = AgentRun(run_id, proc)
     with _lock:
-        _runs[run_id] = AgentRun(run_id, proc)
+        _runs[run_id] = run
+    activity.begin(hub, run_id, "chat", prompt, "Claude Code", cwd)
     turn = Turn(prompt, cwd, hub, lambda line, stream: on_output(line, stream, run_id) if on_output else None, hooked, bool(resume), live=True)
     turn.session = resume
 
@@ -344,21 +396,24 @@ def send_prompt(prompt: str, cwd: str, hub: EventHub, model: Optional[str] = Non
             t.join(timeout=2)
         with _lock:
             _runs.pop(run_id, None)
+        memory.told(turn.session, mark if turn.done else None)
         # A turn that never reported its own end: it was stopped, or the command failed before it could start.
         turn.finish(turn.failed or ("Stopped." if proc.returncode else ""), failed=bool(turn.failed))
+        end_activity(hub, run, turn.trouble or turn.failed or ("Claude Code stopped with an error" if proc.returncode else ""), turn.refused)
 
     threading.Thread(target=watch, daemon=True).start()
     return run_id
 
 
 def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Optional[str],
-                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool) -> str:
+                on_output: Optional[Callable[[str, str, str], None]], accept_edits: bool, attach: Optional[list] = None, plan: bool = False) -> str:
     """An engine without Claude Code's stream: the prompt goes in on standard input and its lines are shown as they come."""
     try:
         label = engines.spec(engine)["label"]
-        args = engines.agent_command(engine, model, accept_edits)
+        args = engines.plan_command(engine, model) if plan else engines.agent_command(engine, model, accept_edits)
     except engines.EngineProblem as err:
         raise AgentProblem(err.problem) from None
+    given, _ = _with_context(cwd, prompt, attach, None, plan)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         proc = subprocess.Popen(
@@ -370,15 +425,17 @@ def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Option
 
     def feed() -> None:
         try:
-            proc.stdin.write(prompt)
+            proc.stdin.write(given)
             proc.stdin.close()
         except (OSError, ValueError):
             pass  # it exited before reading; its own output says why
 
     threading.Thread(target=feed, daemon=True).start()
     run_id = new_id("agent")
+    run = AgentRun(run_id, proc)
     with _lock:
-        _runs[run_id] = AgentRun(run_id, proc)
+        _runs[run_id] = run
+    activity.begin(hub, run_id, "chat", prompt, label, cwd)
     hub.push({"type": "prompt", "source": "app", "text": prompt[:PROMPT_KEPT]})
     said: dict = {"out": [], "err": []}  # the last lines it printed, to explain a failure
     answer: list = []  # what it wrote on standard output: that is its reply
@@ -418,9 +475,21 @@ def _send_plain(engine: str, prompt: str, cwd: str, hub: EventHub, model: Option
         # Like Claude Code's last words, the reply becomes a message in the conversation.
         text = "\n".join(answer)[-ANSWER_KEPT:] or ("Stopped." if proc.returncode else f"{label} finished and printed nothing.")
         hub.push({"type": "turn.end", "source": "app", "message": text, **({"failed": True} if (proc.returncode or 0) > 0 else {})})
+        end_activity(hub, run, answer[-1] if (proc.returncode or 0) > 0 else "", [])
 
     threading.Thread(target=watch, daemon=True).start()
     return run_id
+
+
+def end_activity(hub: EventHub, run: AgentRun, trouble: str, refused: list) -> None:
+    """How a chat turn ended, for the list of runs and the notifications."""
+    if run.stopped:
+        activity.update(hub, run.run_id, "stopped")
+    elif trouble:
+        activity.update(hub, run.run_id, "failed", detail=trouble[:300])
+    else:
+        wanted = "; ".join(_target(r["input"]) or r["tool"] for r in refused)
+        activity.update(hub, run.run_id, "done", **({"detail": f"It needs your OK: {wanted}"[:300], "asks": True} if refused else {}))
 
 
 def stop(run_id: str) -> bool:
@@ -429,5 +498,6 @@ def stop(run_id: str) -> bool:
     if not run:
         return False
     if run.proc.poll() is None:
+        run.stopped = True
         run.proc.kill()
     return True

@@ -4,7 +4,7 @@
 import os
 from pathlib import Path
 
-from visualizer.config import config_dir
+from visualizer import database
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -25,18 +25,7 @@ MIDDLEWARE = ["visualizer.security.GuardMiddleware"]
 ROOT_URLCONF = "cv_backend.urls"
 WSGI_APPLICATION = "cv_backend.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("CV_DB", str(Path(config_dir()) / "visualizer.sqlite3")),
-        # Several requests write at once (events, projects). Write-ahead mode and a longer wait stop "database is locked".
-        "OPTIONS": {
-            "timeout": 20,
-            "transaction_mode": "IMMEDIATE",
-            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
-        },
-    }
-}
+DATABASES = {"default": database.config()}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True

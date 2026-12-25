@@ -1,4 +1,5 @@
 import subprocess
+import threading
 
 import pytest
 
@@ -107,3 +108,25 @@ def test_sending_a_prompt_says_so_when_claude_code_is_missing(auth, repo, monkey
 
 def test_stopping_something_unknown_is_harmless(auth):
     assert post(auth, "/api/stop", {"runId": "nope"}).json() == {"stopped": False}
+
+
+def test_git_waits_while_another_program_uses_it(auth, repo):
+    (repo / "README.md").write_text("changed\n")
+    lock = repo / ".git" / "index.lock"
+    lock.write_text("")
+    timer = threading.Timer(0.5, lock.unlink)
+    timer.start()
+    try:
+        r = post(auth, "/api/git/stage", {"path": str(repo), "files": ["README.md"], "stage": True})
+    finally:
+        timer.join()
+    assert r.status_code == 200, r.content
+    assert [f["staged"] for f in r.json()["files"] if f["path"] == "README.md"] == [True]
+
+
+def test_a_git_lock_that_stays_is_explained(auth, repo, monkeypatch):
+    monkeypatch.setattr("visualizer.gitops.time.sleep", lambda _: None)
+    (repo / "README.md").write_text("changed\n")
+    (repo / ".git" / "index.lock").write_text("")
+    r = post(auth, "/api/git/stage", {"path": str(repo), "files": ["README.md"], "stage": True})
+    assert r.status_code >= 400 and r.json()["problem"]["what"] == "Another git command is busy in this project"

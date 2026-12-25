@@ -4,7 +4,7 @@
  * One event is one small JSON object with a `type`.
  */
 
-import type { TeamRun } from './types.js';
+import type { AgentRun, Features, TeamRun } from './types.js';
 
 export type EventSource = 'agent' | 'terminal' | 'git' | 'app';
 
@@ -37,7 +37,7 @@ export type CvEvent = Base &
     | { type: 'agent.start'; agentId: string; agentType?: string }
     | { type: 'agent.stop'; agentId: string; agentType?: string }
     | { type: 'tool'; tool: string; phase: 'start' | 'end' | 'fail'; target?: string; agentId?: string }
-    | { type: 'file.change'; path: string; op: 'edit' | 'write' | 'create' | 'delete'; agentId?: string }
+    | { type: 'file.change'; path: string; op: 'edit' | 'write' | 'create' | 'delete'; agentId?: string; /** Not an agent's work: the person put this file back. */ quiet?: boolean }
     | { type: 'run.start'; runId: string; kind: RunKind; command: string }
     | { type: 'step.start'; runId: string; stepId: string; name: string; path?: string }
     | { type: 'step.pass'; runId: string; stepId: string; name: string; path?: string; ms?: number }
@@ -58,6 +58,12 @@ export type CvEvent = Base &
     | { type: 'git.push'; branch: string; commits: number }
     | { type: 'analysis.step'; step: string; label: string; status: 'running' | 'done'; detail?: string }
     | { type: 'team.run'; run: TeamRun }
+    | { type: 'agent.run'; run: AgentRun }
+    | { type: 'features'; features: Features }
+    | { type: 'checkpoint'; /** Empty when none could be made; `why` says what stopped it. */ checkpoint: string; title: string; why?: string; /** The message only asks for a plan. */ plan?: boolean }
+    | { type: 'checkpoint.back'; title: string; files: number; undo: string }
+    | { type: 'handoff'; /** The conversation that was saved for the next one. */ session: string }
+    | { type: 'memory'; /** Suggestions of agents that nobody has looked at yet. */ waiting: number }
   );
 
 export type CvEventType = CvEvent['type'];

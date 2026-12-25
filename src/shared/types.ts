@@ -135,7 +135,7 @@ export interface TeamStage {
   file: string;
   changed: string[];
   putBack: string[];
-  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[] };
+  result: { status?: 'done' | 'fail'; needs?: string[]; severity?: 'none' | 'low' | 'medium' | 'high'; didNotRun?: string[]; checks?: string[] };
   outputId: string;
   added: string;
 }
@@ -159,4 +159,156 @@ export interface TeamRun {
   started: number;
   /** The tests could not be run at all, so the work is done but not checked. */
   untested?: boolean;
+  /** Who did the work: Claude Code, or the provider of the person's own key. */
+  engine?: string;
+  /** Codeville is running the project's own checks right now. */
+  checking?: boolean;
+  checks?: { kind: string; command: string; cwd: string; when: string; status: 'pass' | 'fail' | 'blocked'; what: string }[];
+  /** Checks the change broke and the team could not fix. */
+  unfixed?: string[];
+  /** Lessons this run added to the project's skills. */
+  learned?: string[];
+  /** How the project was before the team changed anything; empty when that could not be kept. */
+  checkpoint?: string;
+}
+
+/** Which parts of the app the admin has switched on. */
+export interface Features {
+  visualizer: boolean;
+  testVisualizer: boolean;
+  /** The other parts by name. One that is missing is on: an older server does not know it. */
+  [part: string]: boolean | undefined;
+}
+
+/** What the server says about the person in front of the window. */
+export interface Me {
+  features: Features;
+  /** False while the admin has paused Codeville; `message` says why. */
+  open: boolean;
+  message: string;
+  by: '' | 'everybody' | 'you' | 'joined';
+  name: string;
+  how: 'owner' | 'key' | 'shared';
+  mode: string;
+  server: string;
+  joined: { server: string; name: string; url: string; at: number; trouble: string } | null;
+}
+
+/** One way to run a project. */
+export interface Target {
+  id: string;
+  kind: 'app' | 'phone' | 'program' | 'script' | 'test' | 'build';
+  name: string;
+  about: string;
+  command: string;
+  cwd: string;
+}
+
+/** Something that Codeville installs, step by step. */
+export interface SetupJob {
+  id: string;
+  kind: string;
+  title: string;
+  state: 'working' | 'asking' | 'done' | 'failed' | 'stopped';
+  steps: { id: string; title: string; state: 'wait' | 'run' | 'ok' | 'fail'; note: string; part: number | null }[];
+  problem: { what: string; why: string[]; next: string } | null;
+  ask: { kind: 'command' | 'person'; what: string; why: string; command: string; link?: string } | null;
+  /** The AI that helps when a step fails, or nothing. */
+  engine: string;
+  helps: boolean;
+  log: string[];
+}
+
+/** What a finished conversation left for the next one. */
+export interface Kit {
+  session: string;
+  title: string;
+  agent: string;
+  last: number;
+  made: number;
+  by: string;
+  working: boolean;
+  stale: boolean;
+  goal: string;
+  changed: string[];
+  checks: { command: string; ok: boolean; what: string }[];
+  branch: string;
+  summary: string;
+  done: string[];
+  next: string[];
+  open: string[];
+  decisions: string[];
+  files: { path: string; why: string }[];
+  memories: { text: string; kind: string }[];
+  skill: { name: string; description: string; body: string; kept: boolean } | null;
+  left: number;
+}
+
+/** An agent the person added to the team: one Markdown file, in the project or in their own folder. */
+export interface OwnAgent {
+  id: string;
+  name: string;
+  scope: 'project' | 'mine';
+  label: string;
+  color: string;
+  /** When the Lead should call it. */
+  description: string;
+  body: string;
+  may: 'read' | 'tests' | 'build' | 'code';
+  /** The file did not say what it may do, so it may only read. */
+  undecided: boolean;
+  turn: 'before' | 'after';
+  checks: boolean;
+  sendsBack: boolean;
+  always: boolean;
+  /** Command lines it may start, exactly as they are. */
+  commands: string[];
+  /** The person at this computer allowed them. Until then the agent works without them. */
+  commandsOk: boolean;
+  /** Project skills it reads before it starts. */
+  skills: string[];
+  file: string;
+}
+
+/** One thing an agent is doing, or did: a chat turn, a team run, or a job such as writing skills. */
+export interface AgentRun {
+  id: string;
+  kind: 'chat' | 'team' | 'skills' | 'agents';
+  title: string;
+  engine: string;
+  root: string;
+  state: 'working' | 'waiting' | 'done' | 'failed' | 'stopped';
+  /** Which agent of the team works now. */
+  who: string;
+  /** The last thing it did. */
+  now: string;
+  /** What it waits for the person to decide. */
+  need: string;
+  detail: string;
+  /** It ended because it wants to do something it needs an OK for. */
+  asks: boolean;
+  actions: number;
+  files: string[];
+  started: number;
+  ended: number | null;
+  outputId: string;
+}
+
+/** How loud a moment is told. app: in the window. desktop: also by the system. priority: urgent, and it stays until it is closed. */
+export type NotifyLevel = 'off' | 'app' | 'desktop' | 'priority';
+
+/** `update`: the team hands the work on. `always`: on the desktop also while the window is in front. */
+export interface NotifySettings {
+  needs: NotifyLevel;
+  done: NotifyLevel;
+  failed: NotifyLevel;
+  update: NotifyLevel;
+  always: boolean;
+  sound: boolean;
+}
+
+export interface Activity {
+  running: AgentRun[];
+  recent: AgentRun[];
+  notify: NotifySettings;
 }

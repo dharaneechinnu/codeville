@@ -14,7 +14,7 @@ def git_status(cwd: str) -> dict:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         out = subprocess.run(
-            ["git", "status", "--porcelain=v1", "-b"], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+            ["git", "--no-optional-locks", "status", "--porcelain=v1", "-b"], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=20, creationflags=flags,
         )
     except (OSError, subprocess.TimeoutExpired) as err:

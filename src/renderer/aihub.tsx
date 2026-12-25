@@ -51,9 +51,9 @@ export function AIHub({ onBack, tab, setTab }: { onBack: () => void; tab: HubTab
   };
 
   return (
-    <div className="page hub" role="dialog" aria-modal="true" aria-label="AI Hub">
+    <div className="page hub" role="region" aria-label="AI Hub">
       <header className="pagehead">
-        <button className="btn ib" onClick={onBack} title="Back to the town (Esc)" aria-label="Back to the town">
+        <button className="btn ib" onClick={onBack} title="Back to the project (Esc)" aria-label="Back to the project">
           <Ico name="back" size={15} />
         </button>
         <h1>AI Hub</h1>
@@ -66,7 +66,7 @@ export function AIHub({ onBack, tab, setTab }: { onBack: () => void; tab: HubTab
       <nav className="hubtabs" role="tablist" aria-label="Kinds of AI">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} title={t.tip} onClick={() => setTab(t.id)}>
-            <Ico name={t.icon} size={22} />
+            <Ico name={t.icon} size={16} />
             <span>{t.label}</span>
             {t.id !== 'server' && <b className={count[t.id] ? 'on' : ''}>{count[t.id]}</b>}
           </button>
@@ -102,7 +102,7 @@ function Providers({ tiers, lead }: { tiers: AIProvider['tier'][]; lead: string 
   const list = settings.providers.filter((p) => tiers.includes(p.tier) && !p.cli);
   return (
     <>
-      <p className="hublead">{lead} Keys stay on the server and are never shown again.</p>
+      <p className="hublead">{lead} A saved key runs the Chat, the team and editor prompts. Keys stay on the server and are never shown again.</p>
       <div className="enggrid">
         {list.map((p) => (
           <ProviderRow key={p.id} p={p} active={p.id === settings.active} open={!shut.includes(p.id)} onToggle={() => setShut((l) => (l.includes(p.id) ? l.filter((x) => x !== p.id) : [...l, p.id]))} save={save} />
@@ -283,7 +283,7 @@ function ServerTab(): JSX.Element {
         <i className={`lamp ${info ? 'up' : 'down'}`} aria-hidden="true" />
         <div>
           <b>{info?.name ?? 'Not answering'}</b>
-          <code>{b.baseUrl}</code>
+          <code>{b.baseUrl || (info ? `http://127.0.0.1:${info.listening.port}` : '')}</code>
         </div>
         {info && (
           <dl>
@@ -292,11 +292,12 @@ function ServerTab(): JSX.Element {
             <div><dt>Remote</dt><dd>{info.listening.host !== '127.0.0.1' ? 'On' : 'Off'}</dd></div>
           </dl>
         )}
-        <button className="btn ib" onClick={() => window.open(`${b.baseUrl}/`, '_blank')} title="Port, token, name and remote access">
+        <button className="btn ib" onClick={() => (b.openServerPage ? b.openServerPage() : window.open(`${b.baseUrl}/`, '_blank'))} title="Port, token, name and remote access">
           <Ico name="external" size={14} /> Server settings
         </button>
       </div>
 
+      {b.host ? <p className="mut">The editor uses the server on the computer that holds this folder, and starts it when needed. It stops by itself when no window needs it.</p> : <>
       <h2>Connect to</h2>
       <div className="srvpick" role="radiogroup" aria-label="Which server">
         <button role="radio" aria-checked={mode === 'local'} onClick={() => setMode('local')}>
@@ -350,6 +351,7 @@ function ServerTab(): JSX.Element {
         </div>
         {msg && <p className={`small ${msg.ok ? 'okmsg' : 'badmsg'}`} role="status">{msg.text}</p>}
       </form>
+      </>}
     </>
   );
 }

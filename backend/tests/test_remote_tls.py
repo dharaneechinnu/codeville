@@ -1,4 +1,6 @@
 """Remote access over https: the self-signed certificate and the gateway in front of waitress."""
+import urllib.request
+import time
 import http.client
 import os
 import re
@@ -127,3 +129,37 @@ def test_server_info_shows_the_fingerprint_once_a_certificate_exists(auth):
     assert auth.get("/api/server").json()["tlsFingerprint"] is None
     ensure_certificate(config_dir(), "Test")
     assert auth.get("/api/server").json()["tlsFingerprint"] == current_fingerprint(config_dir())
+
+
+def test_the_real_server_answers_here_and_over_https(tmp_path):
+    """The server as people start it with remote access on: started as its own program, with its own web server behind."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"port": port, "token": "t" * 48, "host": "127.0.0.1", "allowRemote": True, "name": "team"}), encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "serve.py"], cwd=Path(__file__).parents[1], env={**os.environ, "CV_HOME": str(tmp_path)}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        any_certificate = ssl.create_default_context()
+        any_certificate.check_hostname = False
+        any_certificate.verify_mode = ssl.CERT_NONE
+        got: dict = {}
+        end = time.time() + 40
+        while time.time() < end and len(got) < 2 and p.poll() is None:
+            for scheme in ("http", "https"):
+                try:
+                    at = json.loads(config.read_text(encoding="utf-8"))["port"]  # another free one when this one was taken meanwhile
+                    with urllib.request.urlopen(f"{scheme}://127.0.0.1:{at}/health", timeout=5, context=any_certificate if scheme == "https" else None) as r:
+                        got[scheme] = json.loads(r.read())["app"]
+                except (OSError, ValueError):
+                    time.sleep(0.2)
+        assert got == {"http": "codeville-server", "https": "codeville-server"}
+    finally:
+        p.terminate()
+        p.wait(timeout=20)

@@ -194,7 +194,7 @@ export function AnalysisProgress(): JSX.Element | null {
     <ul className="progress" aria-live="polite" aria-label="Analyzing the project">
       {steps.map((st) => (
         <li key={st.label} className={st.status}>
-          <b>{st.status === 'done' ? '✓' : '…'}</b>
+          <b>{st.status === 'done' ? <Ico name="check" size={12} /> : '…'}</b>
           <span>{st.label}{st.detail ? <em> {st.detail}</em> : null}</span>
         </li>
       ))}
@@ -203,8 +203,10 @@ export function AnalysisProgress(): JSX.Element | null {
 }
 
 export function VizWidget(): JSX.Element {
-  const { events } = useCv();
-  const [tab, setTab] = useState<Tab>('build');
+  const { events, features } = useCv();
+  const [want, setTab] = useState<Tab>('build');
+  // Each half is its own feature: only the tabs that are switched on exist.
+  const tab: Tab = !features.visualizer ? 'test' : !features.testVisualizer && want === 'test' ? 'build' : want;
   const [auto, setAuto] = useState(true);
   const [dot, setDot] = useState<'ok' | 'bad' | null>(null);
 
@@ -220,13 +222,13 @@ export function VizWidget(): JSX.Element {
   return (
     <div className="viz">
       <div className="vtabs" role="tablist" aria-label="Visualizer view">
-        <button role="tab" aria-selected={tab === 'build'} onClick={() => setTab('build')}>
+        {features.visualizer && <button role="tab" aria-selected={tab === 'build'} onClick={() => setTab('build')}>
           Build
-        </button>
-        <button role="tab" aria-selected={tab === 'flow'} onClick={() => setTab('flow')} title="How a user moves through this app, step by step, and the files behind each step">
+        </button>}
+        {features.visualizer && <button role="tab" aria-selected={tab === 'flow'} onClick={() => setTab('flow')} title="How a user moves through this app, step by step, and the files behind each step">
           Flow
-        </button>
-        <button
+        </button>}
+        {features.testVisualizer && <button
           role="tab"
           aria-selected={tab === 'test'}
           onClick={() => {
@@ -235,10 +237,10 @@ export function VizWidget(): JSX.Element {
           }}
         >
           Test{dot && <i className={`vdot ${dot}`} />}
-        </button>
-        <label className="auto" title="Switch view by itself when a test starts or a file changes">
+        </button>}
+        {features.visualizer && features.testVisualizer && <label className="auto" title="Switch view by itself when a test starts or a file changes">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto
-        </label>
+        </label>}
       </div>
       {tab === 'build' ? <BuildView /> : tab === 'flow' ? <FlowView onShowInTown={() => setTab('build')} /> : <TestView />}
     </div>
@@ -423,10 +425,10 @@ function BuildView(): JSX.Element {
       {shown && (
         <div className="filecard">
           <span>{shown}</span>
-          <button className="ico" title="Open in editor" aria-label="Open in editor" onClick={() => openEditor(shown)}>
+          <button className="ico" title="Open in editor" aria-label="Open in editor" onClick={() => openEditor(shown, { dock: hands || undefined })}>
             {OPEN_ICON}
           </button>
-          <button className="aibtn" title="Change this file with AI" onClick={() => openEditor(shown, { ai: true })}>
+          <button className="aibtn" title="Change this file with AI" onClick={() => openEditor(shown, { ai: true, dock: hands || undefined })}>
             <span aria-hidden="true">✦</span> Edit with AI
           </button>
         </div>

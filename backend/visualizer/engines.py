@@ -96,7 +96,7 @@ ENGINES: dict = {
         "install": "npm install -g @sourcegraph/amp", "url": "https://ampcode.com",
         "login": ["login"], "status": None, "tokens": ["AMP_API_KEY"], "creds": [],
         "ask": ["-x", "--no-color"],
-        "agent": ["-x", "--no-color"], "edits": [], "noedits": [],
+        "agent": ["-x", "--no-color"], "edits": [], "noedits": [], "noplan": True,
         "model": None, "models": [],
     },
 }
@@ -162,9 +162,21 @@ def agent_command(engine: str, model: Optional[str] = None, accept_edits: bool =
     return [need(engine, exe), *s["agent"], *_model_args(engine, model), *(s["edits"] if accept_edits else s["noedits"])]
 
 
+def plan_command(engine: str, model: Optional[str] = None, exe: Optional[str] = None) -> list:
+    """Only for a tool that can be kept from changing files."""
+    s = spec(engine)
+    if s.get("noplan"):
+        raise EngineProblem(problem(f"{s['label']} cannot be kept from changing files, so it cannot plan first", ["It has no read-only mode"], "Pick another AI for the plan, or send this without Plan."))
+    return agent_command(engine, model, False, exe)
+
+
 def child_env(quiet: bool = False) -> dict:
-    env = dict(os.environ)
+    from . import toolbox
+
+    env = toolbox.env()
     env["NO_COLOR"] = "1"
+    for name in ("PWD", "OLDPWD"):
+        env.pop(name, None)  # the server's folder, not the child's: OpenCode would work there instead of in the project
     if quiet:
         env["CODEVILLE_QUIET"] = "1"  # the Codeville plugin stays silent: a one-off question is not a coding session
     return env

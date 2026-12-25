@@ -56,13 +56,19 @@ jobs:
       - name: Build the installer
         run: npm run dist
 
+      - name: Build the extension for VS Code and Cursor
+        shell: bash
+        run: |
+          (cd extension && npm pkg set version="$(node -p "require('../package.json').version")")
+          npm run extension -- --keep
+
       - name: Name the files
         id: files
         shell: bash
         run: |
           version=$(node -p "require('./package.json').version")
           cp "release/Codeville-Setup-$version.exe" release/Codeville-Setup.exe
-          (cd release && sha256sum "Codeville-Setup-$version.exe" Codeville-Setup.exe > SHA256SUMS.txt)
+          (cd release && cp "codeville-$version.vsix" codeville-vscode.vsix && sha256sum "Codeville-Setup-$version.exe" Codeville-Setup.exe codeville-vscode.vsix > SHA256SUMS.txt)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls -l release
 
@@ -72,6 +78,7 @@ jobs:
           name: Codeville-Setup-${{ steps.files.outputs.version }}
           path: |
             release/Codeville-Setup-*.exe
+            release/codeville-vscode.vsix
             release/SHA256SUMS.txt
           retention-days: 14
 
@@ -87,8 +94,12 @@ jobs:
             2. Run it. The installer is not code signed yet, so Windows SmartScreen may warn: choose **More info**, then **Run anyway**.
             3. On first run, the welcome screen checks Git, Claude Code and Node.js and connects the Claude Code plugin.
 
-            Python is bundled; nothing else to install. `SHA256SUMS.txt` lists the checksums.
+            ## Inside VS Code or Cursor
+            Download **codeville-vscode.vsix**. In the editor open Extensions, the `…` menu, **Install from VSIX**.
+
+            Python is bundled with the Windows app; nothing else to install there. `SHA256SUMS.txt` lists the checksums.
           files: |
             release/Codeville-Setup-${{ steps.files.outputs.version }}.exe
             release/Codeville-Setup.exe
+            release/codeville-vscode.vsix
             release/SHA256SUMS.txt

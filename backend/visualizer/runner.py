@@ -10,8 +10,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from . import toolbox
 from .events import new_id
 from .hub import EventHub
+from .parsers.java import java_reports, java_tests
 from .parsers import classify_command, parse_command_output, parse_test_output, relativize_run
 from .run_events import run_finish, run_start, step_events
 
@@ -25,6 +27,16 @@ def stop_run(run_id: str) -> bool:
         return False
     h.kill()
     return True
+
+
+def _read(command: str, text: str, code: int, cwd: str, started: float):
+    """The run as it ended. Java's test tools write a report of every test, which says more than what they print."""
+    said = parse_command_output(command, text, code)
+    if java_tests(command) and not any(s.path and s.problem and not s.ok for s in said.steps):  # those are compile errors
+        found = java_reports(cwd, started)
+        if found and (found.failed or not code):
+            return found
+    return said
 
 
 @dataclass
@@ -66,7 +78,7 @@ def run_command(
     try:
         proc = subprocess.Popen(
             command, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", errors="replace", creationflags=flags,
+            text=True, encoding="utf-8", errors="replace", creationflags=flags, env=toolbox.env(),
         )
     except OSError as err:
         parsed = relativize_run(parse_command_output(command, str(err), 127), base)
@@ -98,7 +110,7 @@ def run_command(
             if time.time() - started > timeout:
                 proc.kill()
                 break
-            if kind == "test":
+            if kind == "test" and not java_tests(command):
                 with lock:
                     text = "".join(chunks)
                 parsed = relativize_run(parse_test_output(text), base)
@@ -112,7 +124,7 @@ def run_command(
             t.join(timeout=2)
         with lock:
             text = "".join(chunks)
-        parsed = relativize_run(parse_command_output(command, text, code), base)
+        parsed = relativize_run(_read(command, text, code, cwd, started), base)
         hub.push_many(run_finish(run_id, command, parsed, sent["steps"], int((time.time() - started) * 1000), source))
         handle.exit_code = code
         handle.done.set()
