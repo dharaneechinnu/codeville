@@ -1,5 +1,5 @@
 /** Vibe coder mode: say it on the left, see it on the right. The app itself, a phone, the versions, and how it works. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Target } from '../shared/types.js';
 import { api } from './api.js';
 import { GoBack } from './checkpoint.js';
@@ -77,7 +77,7 @@ export function VibeDeck({ how }: { how: { kind: 'feature' | 'folder'; id: strin
 const GOES: Target['kind'][] = ['app', 'program', 'phone', 'script'];
 
 function AppView(): JSX.Element {
-  const { root, may } = useCv();
+  const { root, may, events } = useCv();
   const s = useRun();
   const job = useSetup();
   const [narrow, setNarrow] = useState(false);
@@ -103,6 +103,23 @@ function AppView(): JSX.Element {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [app?.state]);
+  // The page is loaded again when an agent is done changing files, or when they were put back. A question alone keeps it.
+  const change = useMemo(() => {
+    let last = '';
+    let touched = false;
+    for (const e of events) {
+      if (e.type === 'checkpoint.back') { last = e.id; touched = false; }
+      else if (e.type === 'file.change' || (e.type === 'tool' && /bash|shell|powershell/i.test(e.tool))) touched = true;
+      else if (e.type === 'turn.end' && touched) { last = e.id; touched = false; }
+    }
+    return last;
+  }, [events]);
+  const seen = useRef(change);
+  useEffect(() => {
+    if (seen.current === change) return;
+    seen.current = change;
+    setTurn((n) => n + 1);
+  }, [change]);
   const lines = (app?.tail ?? '').split('\n').map((l) => l.trimEnd()).filter(Boolean);
   // The first line is the command as the shell shows it.
   const said = lines.slice(-14).join('\n');
