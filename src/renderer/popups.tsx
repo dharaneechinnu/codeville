@@ -197,11 +197,11 @@ interface Template {
 
 /** Start a project: a new folder from a template, or a copy of a repository. */
 export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Element {
-  const { openProject } = useCv();
+  const { openProject, mode: way } = useCv();
   const b = bridge();
   const [mode, setMode] = useState<'new' | 'clone'>('new');
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [template, setTemplate] = useState('node');
+  const [template, setTemplate] = useState(way === 'vibe' ? 'empty' : 'node');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [parent, setParent] = useState('');
@@ -209,8 +209,11 @@ export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Eleme
   const [err, setErr] = useState<{ what: string; next: string } | null>(null);
 
   useEffect(() => {
-    api<{ templates: Template[] }>('/api/project/templates')
-      .then((d) => setTemplates(d.templates))
+    api<{ templates: Template[]; parent: string }>('/api/project/templates')
+      .then((d) => {
+        setTemplates(d.templates);
+        setParent((p) => p || localStorage.getItem('cv.app.newIn') || d.parent);
+      })
       .catch(() => setTemplates([]));
   }, []);
 
@@ -227,6 +230,7 @@ export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Eleme
         mode === 'new'
           ? await api<{ root: string }>('/api/project/new', { parent, name, template })
           : await api<{ root: string }>('/api/project/clone', { parent, url });
+      localStorage.setItem('cv.app.newIn', parent);
       await openProject(res.root);
       onClose();
     } catch (e) {
@@ -237,7 +241,7 @@ export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Eleme
     }
   };
 
-  const ready = !!parent && (mode === 'new' ? !!name : !!url);
+  const ready = !!parent && (mode === 'new' ? !!name.trim() : !!url);
   return (
     <Popup title="Start a project" onClose={onClose} className="newp" initial={{ top: 90, left: 140 }}>
       <form
@@ -255,7 +259,7 @@ export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Eleme
         {mode === 'new' && (
           <>
             <label className="fl" htmlFor="np-name">Name</label>
-            <input id="np-name" type="text" value={name} placeholder="my-shop" onChange={(e) => setName(e.target.value)} autoFocus />
+            <input id="np-name" type="text" value={name} placeholder="My tea shop" maxLength={120} onChange={(e) => setName(e.target.value)} autoFocus />
             <div className="fl">Template</div>
             <div className="tpls">
               {templates.map((t) => (
@@ -283,6 +287,7 @@ export function NewProjectPopup({ onClose }: { onClose: () => void }): JSX.Eleme
             </button>
           )}
         </div>
+        {mode === 'new' && <p className="mut small">The project gets its own folder in there.</p>}
 
         {err && (
           <div className="cc err" role="alert">

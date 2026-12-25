@@ -704,7 +704,7 @@ class GitCommitView(APIView):
         s = CommitSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         try:
-            result = gitops.commit(s.validated_data["path"], s.validated_data["message"])
+            result = gitops.commit(s.validated_data["path"], s.validated_data["message"], s.validated_data["simple"])
         except gitops.GitProblem as err:
             return _problem_response(err.problem)
         hub.push({"type": "git.commit", "source": "git", **result})
@@ -788,7 +788,7 @@ def _open_project(path: str) -> Response:
 
 class TemplatesView(APIView):
     def get(self, request):
-        return Response({"templates": projects.list_templates()})
+        return Response({"templates": projects.list_templates(), "parent": projects.usual_place()})
 
 
 class NewProjectView(APIView):

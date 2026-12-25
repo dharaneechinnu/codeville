@@ -7,7 +7,7 @@ import { Ico } from './icons.js';
 import { useCv } from './state.js';
 import { sayError } from './work.js';
 
-export type SetupKind = 'java' | 'maven' | 'gradle' | 'node' | 'android' | 'ios';
+export type SetupKind = 'git' | 'java' | 'maven' | 'gradle' | 'node' | 'android' | 'ios';
 let now: SetupJob | null = null;
 const subs = new Set<() => void>();
 const put = (j: SetupJob | null): void => { now = j; subs.forEach((f) => f()); };

@@ -553,7 +553,28 @@ def _node(job: Job) -> str:
     return f"Node.js {newest}"
 
 
+def _git(job: Job) -> str:
+    if which("git"):
+        return "Git is here"
+    if not WINDOWS:
+        how = "Open a terminal, run `xcode-select --install`" if OS == "mac" else "Install the package `git` with your system's package manager"
+        raise ToolProblem(problem("Git comes with your system here", ["Codeville can only fetch it on Windows"], f"{how}, then try again."), sure=True)
+    newest = json.loads(read_url("https://api.github.com/repos/git-for-windows/git/releases/latest"))
+    name = re.compile(rf"MinGit-[\d.]+-{'arm64' if ARM else '64-bit'}\.zip")
+    asset = next((a for a in newest.get("assets", []) if name.fullmatch(a.get("name", ""))), None)
+    if not asset:
+        raise ToolProblem(problem("There is no Git for this computer", ["The newest release has no small package for it"], "Install Git from git-scm.com, then try again."), sure=True)
+    kind, _, digest = str(asset.get("digest") or "").partition(":")
+    into = unpack(job, download(job, asset["browser_download_url"], digest if kind == "sha256" else ""), home() / "git")
+    remember([into / "cmd"])
+    code, out = run([str(into / "cmd" / "git.exe"), "--version"], 30)
+    if code:
+        raise ToolProblem(problem("Git was installed but does not start", [out[:200]], "Try again."))
+    return out.replace("git version", "Git").strip()
+
+
 KINDS = {
+    "git": ("Set up Git", [("room", "Look for room on the disk", room(0.3)), ("git", "Git from Git for Windows" if WINDOWS else "Git", _git)]),
     "java": ("Set up Java", [("room", "Look for room on the disk", room(1)), ("java", f"Java {JAVA} from Adoptium", java())]),
     "maven": ("Set up Maven", [("java", "Java", java(17)), ("maven", "Maven from Apache", _maven)]),
     "gradle": ("Set up Gradle", [("java", "Java", java(17)), ("gradle", "Gradle", _gradle)]),
@@ -561,7 +582,8 @@ KINDS = {
 }
 
 
-ABOUT = {"java": ("Java (JDK)", "For Java, Kotlin and Android projects"), "maven": ("Maven", "For projects with a pom.xml"),
+ABOUT = {"git": ("Git", "Keeps versions of your work"),
+         "java": ("Java (JDK)", "For Java, Kotlin and Android projects"), "maven": ("Maven", "For projects with a pom.xml"),
          "gradle": ("Gradle", "For projects with a build.gradle"), "node": ("Node.js", "For websites and JavaScript")}
 
 

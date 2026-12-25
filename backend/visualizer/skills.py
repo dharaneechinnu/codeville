@@ -32,7 +32,7 @@ from typing import Optional
 from .analysis import steps
 from .analysis.commands import find_commands
 from .events import new_id, problem
-from .exe import inside
+from .exe import git, inside
 
 FOLDER = ".claude/skills"
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -470,7 +470,7 @@ def _clone(url: str, into: str) -> Path:
     target = Path(into) / "repo"
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     try:
-        r = subprocess.run(["git", "clone", "--depth", "1", "--no-tags", "--", url, str(target)], capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run([git(), "clone", "--depth", "1", "--no-tags", "--", url, str(target)], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=120, env=env, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
     except subprocess.TimeoutExpired:
         raise SkillProblem(problem("That repository took too long to copy", ["No answer within 2 minutes"], "Try a smaller repository.")) from None

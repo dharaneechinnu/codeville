@@ -1,5 +1,5 @@
 /** Vibe coder mode: say it on the left, see it on the right. The app itself, a phone, the versions, and how it works. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Target } from '../shared/types.js';
 import { api } from './api.js';
 import { GoBack } from './checkpoint.js';
@@ -77,7 +77,7 @@ export function VibeDeck({ how }: { how: { kind: 'feature' | 'folder'; id: strin
 const GOES: Target['kind'][] = ['app', 'program', 'phone', 'script'];
 
 function AppView(): JSX.Element {
-  const { root, may } = useCv();
+  const { root, may, events } = useCv();
   const s = useRun();
   const job = useSetup();
   const [narrow, setNarrow] = useState(false);
@@ -103,6 +103,23 @@ function AppView(): JSX.Element {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [app?.state]);
+  // The page is loaded again when an agent is done changing files, or when they were put back. A question alone keeps it.
+  const change = useMemo(() => {
+    let last = '';
+    let touched = false;
+    for (const e of events) {
+      if (e.type === 'checkpoint.back') { last = e.id; touched = false; }
+      else if (e.type === 'file.change' || (e.type === 'tool' && /bash|shell|powershell/i.test(e.tool))) touched = true;
+      else if ((e.type === 'turn.end' || (e.type === 'agent.run' && ['done', 'failed', 'stopped'].includes(e.run.state))) && touched) { last = e.id; touched = false; }
+    }
+    return last;
+  }, [events]);
+  const seen = useRef(change);
+  useEffect(() => {
+    if (seen.current === change) return;
+    seen.current = change;
+    setTurn((n) => n + 1);
+  }, [change]);
   const lines = (app?.tail ?? '').split('\n').map((l) => l.trimEnd()).filter(Boolean);
   // The first line is the command as the shell shows it.
   const said = lines.slice(-14).join('\n');
@@ -177,6 +194,8 @@ function Versions(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const last = [...events].reverse().find((e) => e.type === 'checkpoint' || e.type === 'checkpoint.back')?.id;
   const undo = may('checkpoints');
+  const [noGit, setNoGit] = useState(false);
+  const job = useSetup();
   useEffect(() => { if (undo) void api<{ checkpoints: Point[] }>('/api/checkpoints', { path: root }).then((r) => setList(r.checkpoints)).catch(() => setList([])); }, [root, last, undo]);
   const n = git?.files.length ?? 0;
   const save = async (): Promise<void> => {
@@ -189,11 +208,16 @@ function Versions(): JSX.Element {
       }
       if (!files.length) return say('Everything is saved already');
       await api('/api/git/stage', { path: root, files, stage: true });
-      await api('/api/git/commit', { path: root, message: text.trim() || `Saved on ${new Date().toLocaleString([], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` });
+      await api('/api/git/commit', { path: root, simple: true, message: text.trim() || `Saved on ${new Date().toLocaleString([], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` });
       setText('');
       say('Saved. You can always come back to this');
-    } catch (e) { sayError(e); } finally { setBusy(false); await refreshGit(); }
+      setNoGit(false);
+    } catch (e) {
+      if ((e as { problem?: { what: string } }).problem?.what === 'Git is not installed') setNoGit(true);
+      else sayError(e);
+    } finally { setBusy(false); await refreshGit(); }
   };
+  const getGit = (): void => void setUp(root, 'git', false);
   return (
     <div className="versions">
       {may('sourceControl') && (
@@ -204,6 +228,13 @@ function Versions(): JSX.Element {
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="What is new? Can stay empty" aria-label="What is new" />
             <button className="big" disabled={busy || (!!git && !n)}>{busy ? 'Saving…' : 'Save'}</button>
           </form>
+          {job?.kind === 'git' ? <SetupCard onRetry={getGit} /> : noGit && (
+            <div className="cc info" role="alert">
+              <b>Saving needs Git</b>
+              <div>Git is a small free program that keeps every version of your work. Codeville can get it for you. After that, press Save again.</div>
+              <div className="mbtn"><button className="big" onClick={getGit}>Set up Git</button></div>
+            </div>
+          )}
         </>
       )}
       {undo && (

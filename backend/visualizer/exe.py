@@ -37,6 +37,11 @@ def find_exe(name: str) -> Optional[str]:
     return None
 
 
+def git() -> str:
+    """The git to start: the person's own, else the one Codeville has set up. Just the name when there is none."""
+    return find_exe("git") or "git"
+
+
 def inside(path: Path, base: Path) -> bool:
     """Whether `path`, with its links followed, is in the folder `base`. On Windows a folder that is made at the very moment
     it is looked up comes back as `\\\\?\\C:\\...`; that is the same place, so the mark is taken off before comparing."""

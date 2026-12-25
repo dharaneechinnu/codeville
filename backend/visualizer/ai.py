@@ -150,14 +150,14 @@ def _resolve(provider: Optional[str]) -> tuple:
     pid = provider or s.get("active")
     if not pid:
         raise AIProblem(problem("No AI model is set up yet", ["Codeville needs a model to edit files"],
-                                "Open the AI engines page and use a signed-in engine, or pick a provider under Extensions, AI models and paste its key."))
+                                "Open the AI Hub. Paste a key there, or use an account you are signed in to."))
     if pid not in PROVIDERS:
-        raise AIProblem(problem("That provider is not supported", [f"Got {pid!r}"], "Pick one from the list in Extensions."))
+        raise AIProblem(problem("That provider is not supported", [f"Got {pid!r}"], "Pick one from the list in the AI Hub."))
     p, mine = PROVIDERS[pid], s["providers"].get(pid, {})
     key = mine.get("key") or ""
     if not key and not p.get("noKey") and not p.get("optionalKey"):
         raise AIProblem(problem(f"{p['label']} has no API key", ["The key has not been added yet"],
-                                f"Get a key at {p['keyUrl']}, then paste it in Extensions, AI models."))
+                                f"Get a key at {p['keyUrl']}, then paste it in the AI Hub."))
     model = mine.get("model") or (p["models"][0] if p["models"] else "default" if p["api"] == "cli" else "")
     base = mine.get("baseUrl") or p["base"]
     if not model and pid in LOCAL:
@@ -167,9 +167,9 @@ def _resolve(provider: Optional[str]) -> tuple:
         except Exception:  # noqa: BLE001 - the message below says what to do
             raise AIProblem(problem(f"{p['label']} is not answering", [base], f"Start {p['label']} on this computer, then try again."), 502) from None
     if not model:
-        raise AIProblem(problem("No model is chosen", [f"{p['label']} needs a model name"], "Type the model name in Extensions, AI models."))
+        raise AIProblem(problem("No model is chosen", [f"{p['label']} needs a model name"], "Type the model name in the AI Hub."))
     if not base and p["api"] != "cli":
-        raise AIProblem(problem("No address is set", ["A custom provider needs its API address"], "Add the address in Extensions, AI models."))
+        raise AIProblem(problem("No address is set", ["A custom provider needs its API address"], "Add the address in the AI Hub."))
     return pid, p, key, model, base
 
 
@@ -248,16 +248,26 @@ def _error_text(e: urllib.error.HTTPError) -> str:
         return ""
 
 
+_NO_CREDIT = re.compile(r"insufficient|quota|credit|billing|balance|payment", re.I)
+_LATER = re.compile(r"(?:retry|try again|reset)[^.]{0,20}\b(?:in|after)\b|per[ -](?:minute|second)|\b[RT]PM\b", re.I)
+
+
+def no_credit(detail: str) -> bool:
+    """The account has nothing left, so waiting does not help. Free plans use the same words when a minute is full, but
+    then they say when to come back."""
+    return bool(_NO_CREDIT.search(detail)) and not _LATER.search(detail)
+
+
 def _http_problem(code: int, label: str, model: str, detail: str) -> dict:
     why = [detail] if detail else []
     if code in (401, 403):
-        return problem(f"{label} did not accept the API key", why or ["The key is wrong, expired or has no access"], "Paste a new key in Extensions, AI models.")
+        return problem(f"{label} did not accept the API key", why or ["The key is wrong, expired or has no access"], "Paste a new key in the AI Hub.")
     if code == 404:
-        return problem(f"{label} does not know the model {model}", why, "Pick another model in Extensions, AI models.")
+        return problem(f"{label} does not know the model {model}", why, "Pick another model in the AI Hub.")
+    if code == 402 or (code == 429 and no_credit(detail)):
+        return problem(f"Your {label} account has no credit left", why, "Add credit on the provider's site, or pick another AI in the AI Hub.")
     if code == 429:
-        return problem(f"{label} says slow down", why or ["Too many requests, or the free quota is used up"], "Wait a minute and try again, or switch to another provider.")
-    if code == 402:
-        return problem(f"{label} needs credit on the account", why, "Add credit on the provider's site, or switch to a free provider.")
+        return problem(f"{label} gets too many requests at the moment", why or ["The limit for this minute or this day is reached"], "Wait a minute and try again, or pick another AI in the AI Hub.")
     return problem(f"{label} answered with an error ({code})", why, "Try again in a moment.")
 
 

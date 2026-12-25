@@ -128,6 +128,8 @@ On the left are the Explorer, search and source control, then how it works, phon
 bottom shows the branch and what changed, problems, the last test run, whether an agent works, and whether Claude Code and Codeville
 Server are connected; click one to go there. A toast says when a test or build ends, a commit lands or an agent finishes.
 
+You need no Git and no Python to start: a web page is shown with Codeville's own Python, and "Save my work" offers to set up Git on Windows.
+
 First run: the welcome screen shows three cards: it checks Git, Claude Code and Node.js, helps you connect an AI (Claude
 Code in one click, or Codex, a free key, a paid key or a local model through the AI Hub), and lets you open a folder, start a new project from a template (Empty, Node, Python) or copy a repository.
 

@@ -37,7 +37,7 @@ def test_a_new_python_project_has_a_test(auth, tmp_path):
 def test_bad_names_existing_folders_and_unknown_templates_get_a_next_step(auth, tmp_path):
     (tmp_path / "taken").mkdir()
     for body, what in [
-        ({"parent": str(tmp_path), "name": "../evil", "template": "empty"}, "That project name cannot be used"),
+        ({"parent": str(tmp_path), "name": "../!!", "template": "empty"}, "That project name cannot be used"),
         ({"parent": str(tmp_path), "name": "taken", "template": "empty"}, "A folder with that name already exists"),
         ({"parent": str(tmp_path), "name": "ok", "template": "nope"}, "That template does not exist"),
         ({"parent": str(tmp_path / "missing"), "name": "ok", "template": "empty"}, "That folder does not exist"),
@@ -80,7 +80,7 @@ def test_doctor_reports_each_tool_with_a_next_step_when_missing(auth, monkeypatc
     checks = {c["id"]: c for c in auth.get("/api/doctor").json()["checks"]}
     assert checks["git"]["ok"] and checks["git"]["version"] == "git version 2.0"
     assert not checks["claude"]["ok"] and checks["claude"]["next"]
-    assert checks["git"]["required"] and not checks["claude"]["required"]
+    assert not checks["git"]["required"] and not checks["claude"]["required"]
 
 
 class _Done:

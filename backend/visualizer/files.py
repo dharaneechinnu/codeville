@@ -18,6 +18,7 @@ from typing import Optional
 from . import checkpoints
 from .config import config_dir
 from .events import new_id, problem
+from .exe import git
 
 MAX_LIST = 5000
 BIN_DAYS = 30
@@ -54,7 +55,7 @@ def _ignored(root: Path, names: list) -> set:
     if not names:
         return set()
     try:
-        r = subprocess.run(["git", "check-ignore", "-z", "--stdin"], cwd=root, input=b"\0".join(os.fsencode(n) for n in names), capture_output=True, timeout=15, creationflags=_FLAGS)
+        r = subprocess.run([git(), "check-ignore", "-z", "--stdin"], cwd=root, input=b"\0".join(os.fsencode(n) for n in names), capture_output=True, timeout=15, creationflags=_FLAGS)
     except (OSError, subprocess.TimeoutExpired):
         return set()
     return {os.fsdecode(p) for p in r.stdout.split(b"\0") if p}

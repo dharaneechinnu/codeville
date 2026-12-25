@@ -127,7 +127,7 @@ export function ChatWidget(): JSX.Element {
   const [chosen, setEngine] = useState(() => localStorage.getItem('cv.chat.engine') ?? '');
   const claudeHere = engines?.some((e) => e.id === 'claude' && e.found) ?? true;
   // A key that was removed cannot be used any more, so the choice falls back like a first start: Claude Code, else a key.
-  const usable = chosen && (!chosen.startsWith('key:') || !engines || keys.some((k) => k.id === chosen));
+  const usable = chosen && (chosen !== 'claude' || claudeHere || !keys.length) && (!chosen.startsWith('key:') || !engines || keys.some((k) => k.id === chosen));
   const engine = usable ? chosen : claudeHere || !keys.length ? 'claude' : keys[0]!.id;
   const byKey = engine.startsWith('key:');
   const talks = engine === 'claude' || byKey; // has sessions, can ask for permission, and says how full its memory is
@@ -184,6 +184,8 @@ export function ChatWidget(): JSX.Element {
   useEffect(() => setAt(0), [text]);
   const called = callable.find((r) => handleOf(r) === /^@([a-z0-9-]+)[\s,:]+\S/i.exec(text)?.[1]?.toLowerCase());
   const byTeam = teamOn || !!called;
+  // Nothing could answer: no key, and Claude Code is not on this computer.
+  const nobody = !!engines && !claudeHere && (byTeam ? !keys.length : engine === 'claude');
   const [confirm, setConfirm] = useState(false);
   // Earlier conversations whose notes go with the next message.
   const [attached, setAttached] = useState<PastSession[]>([]);
@@ -342,6 +344,7 @@ export function ChatWidget(): JSX.Element {
       setEarly(true);
       return;
     }
+    if (nobody) return openHub('free'); // the text stays in the box
     if (!localStorage.getItem('cv.app.agentOk')) {
       setConfirm(true);
       return;
@@ -426,11 +429,11 @@ export function ChatWidget(): JSX.Element {
       <div className="msgs" ref={scroller} onScroll={onScroll} role="log" aria-label="Conversation">
         {!root && <p className="mut">Open a project to start.</p>}
         {fresh && <h1 className="ask1">What should we build in {root.split(/[\\/]/).filter(Boolean).pop()}?</h1>}
-        {root && shown.length === 0 && (
+        {root && shown.length === 0 && !nobody && (
           <p className="mut">{teamOn ? 'Describe a feature or a fix. The Lead picks the specialists it needs and shows you its pick before anyone starts.' : engine === 'claude' ? 'Tell Claude Code what to build. It runs on this computer with your own sign-in, remembers this conversation, and everything it does shows up here.' : byKey ? `Tell ${engineLabel} what to build. It works in this folder with your own key, remembers this conversation, and asks before it runs a command.` : `Tell ${engineLabel} what to build. It runs on this computer with your own sign-in, and what it prints shows up here.`}</p>
         )}
-        {root && engine === 'claude' && !link.claudeFound && (
-          <div className="cc info"><b>No AI is connected yet</b><div><i>Next</i>Paste an API key in the AI Hub, or install Claude Code and restart Codeville.</div><div className="mbtn"><button onClick={() => openHub('free')}>Open the AI Hub</button></div></div>
+        {root && nobody && (
+          <div className="cc info"><b>Connect an AI first</b><div>It does the work for you. A free key from Groq, Gemini or OpenRouter is enough to start.</div><div className="mbtn"><button className="big" onClick={() => openHub('free')}>Get a free key</button><button onClick={() => openHub('accounts')}>I have an account</button></div></div>
         )}
         {root && engine === 'claude' && link.claudeFound && !link.signedIn && (
           <div className="cc err"><b>Claude Code is not signed in</b><div><i>Next</i>Open a terminal, run `claude` and sign in. This message goes away by itself.</div></div>
@@ -474,7 +477,7 @@ export function ChatWidget(): JSX.Element {
         {note && note.from !== 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
         {root && shown.length === 0 && !agentRunning && !text && !attached.length && may('handoff') && <GoOn not={[]} />}
         {may('memory') && <SuggestionCard />}
-        {confirm && (
+        {confirm && !nobody && (
           <div className="cc info">
             <b>Run {called ? called.label : teamOn ? 'the team' : engineLabel} in this folder?</b>
             <div>
@@ -554,7 +557,7 @@ export function ChatWidget(): JSX.Element {
             )}
             {!teamOn && <div className="menuwrap">
               <button className="ch" aria-haspopup="menu" onClick={() => setEngMenu((v) => !v)} title="AI engine">
-                {engineLabel}
+                {nobody ? 'No AI yet' : engineLabel}
               </button>
               {engMenu && (
                 <div className="menu" role="menu">

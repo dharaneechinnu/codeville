@@ -861,6 +861,7 @@ h2 + .mut.small { margin: 0 0 12px; }
 .srvpick button:disabled { opacity: .55; }
 .setform { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; } .setform label { color: var(--muted); font-size: 12px; } .setform p, .setform h3 { margin-bottom: 0; }
 .setline { display: flex; gap: 8px; max-width: 560px; } .setline input { flex: 1; min-width: 0; }
+.setline + .cc, .setline + .setupcard { margin-top: 12px; }
 .keylist { margin: 8px 0 0; columns: 2; column-gap: 32px; } .keylist > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; break-inside: avoid; } .keylist dt { color: var(--muted); } .keylist dd { margin: 0; white-space: nowrap; }
 
 /* ---- phones ---- */

@@ -28,6 +28,11 @@ sid = "ses_new1"
 def ev(type, **part): print(json.dumps({"type": type, "sessionID": sid, "part": part}), flush=True)
 if "BADKEY" in prompt:
     print(json.dumps({"type": "error", "sessionID": sid, "error": {"name": "APIError", "data": {"message": "Incorrect API key", "statusCode": 401}}}), flush=True); sys.exit(1)
+if "REFUSED" in prompt:  # what OpenCode does: it tries again and again, and only its log says why
+    for wait in (0, .1, .1, 20):
+        time.sleep(wait)
+        why = json.dumps("AI_APICallError: " + prompt.split("REFUSED ")[1].strip() + " (cause: x)")
+        print(f'timestamp=2026-01-01T00:00:00Z level=ERROR run=1 message="stream error" session.id={sid} small=false agent=build error.error={why}', file=sys.stderr, flush=True)
 if "SLEEP" in prompt:
     ev("text", text="Thinking."); time.sleep(30)
 ev("text", text="Working on it.")
@@ -151,6 +156,36 @@ def test_only_known_tools_can_be_allowed():
 def test_a_wrong_key_says_what_to_do(auth, project, fake):
     end = send(auth, project, "BADKEY")[-1]
     assert end["failed"] and "Groq did not accept the API key" in end["message"] and "Paste a new key" in end["message"]
+
+
+@pytest.mark.parametrize("said, told", [
+    ("You exceeded your current \"quota\", please check your plan and billing details.", "Your Groq account has no credit left"),
+    ("Cannot connect to API: ECONNREFUSED", "Could not reach Groq"),
+])
+def test_a_provider_that_cannot_answer_is_told_at_once(auth, project, fake, said, told):
+    t = time.time()
+    end = send(auth, project, f"REFUSED {said}")[-1]
+    assert time.time() - t < 10  # OpenCode would go on for over a minute
+    assert end["failed"] and told in end["message"] and said in end["message"] and "timestamp=" not in end["message"]
+    assert end["sessionId"] == "ses_new1"
+
+
+def test_a_short_limit_is_waited_for(monkeypatch):
+    lines = []
+    turn = keyagent.KeyTurn("key:groq", "m", "hi", "/x", hub, lambda text, stream: lines.append((text, stream)), False)
+    log = 'timestamp=1 level=ERROR message="stream error" session.id=ses_1 small=false error.error="AI_APICallError: You exceeded your current quota. Please retry in 20.5s."'
+    for _ in range(3):
+        turn.line(log, "err")
+    assert lines == [("Groq is busy. Trying again…", "tool")] and not turn.hopeless and not turn.failed and not turn.stray
+
+
+def test_no_credit_and_too_many_requests_are_told_apart():
+    from visualizer import ai
+
+    assert "no credit" in ai._http_problem(429, "X", "m", "insufficient_quota")["what"]
+    for said in ("", "Rate limit reached for tokens per day (TPD): try again in 7m12s", "Quota exceeded for requests per minute"):
+        assert "too many requests" in ai._http_problem(429, "X", "m", said)["what"]
+    assert all("Extensions" not in ai._http_problem(c, "X", "m", "")["next"] for c in (401, 402, 404, 429, 500))
 
 
 def test_stop_ends_it_without_an_error(auth, project, fake):

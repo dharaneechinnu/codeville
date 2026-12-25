@@ -10,8 +10,12 @@ import time
 from typing import Optional
 
 from .events import problem
+from .exe import git
 
 _FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+
+WINDOWS = os.name == "nt"
 
 
 class GitProblem(Exception):
@@ -29,7 +33,7 @@ def _git(cwd: str, *args: str, timeout: int = 60) -> subprocess.CompletedProcess
     try:
         for wait in (0.1, 0.2, 0.4, 0.8, 1.5, 0):
             r = subprocess.run(
-                ["git", "-c", "core.quotepath=false", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                [git(), "-c", "core.quotepath=false", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout, creationflags=_FLAGS, env=env,
             )
             # Another program, such as an agent or a terminal, is using git right now. Git did nothing yet, so wait and try again.
@@ -39,7 +43,7 @@ def _git(cwd: str, *args: str, timeout: int = 60) -> subprocess.CompletedProcess
         raise GitProblem(problem("Another git command is busy in this project", ["Git keeps its lock file, .git/index.lock"],
                                  "Wait until it is done, then try again. If nothing uses git, delete that file."))
     except FileNotFoundError as err:
-        raise GitProblem(problem("Git is not installed", ["The app could not find git"], "Install Git for Windows, then try again.")) from err
+        raise GitProblem(problem("Git is not installed", ["The app could not find git"], "Open a project, then Settings, Tools for projects, and press Set it up next to Git." if WINDOWS else "Install Git, then try again.")) from err
     except subprocess.TimeoutExpired as err:
         raise GitProblem(problem("Git took too long", [f"`git {args[0]}` did not finish in {timeout} seconds"], "Check your network or repository, then try again.")) from err
 
@@ -124,7 +128,15 @@ def begin(cwd: str) -> None:
         _git(cwd, "config", "user.email", "codeville@localhost")
 
 
-def commit(cwd: str, message: str) -> dict:
+def _who(cwd: str) -> list:
+    """A name for the versions of a person who never told git theirs. Git refuses to save without one."""
+    if _git(cwd, "config", "user.email").stdout.strip():
+        return []
+    return ["-c", "user.name=Codeville", "-c", "user.email=codeville@localhost"]
+
+
+def commit(cwd: str, message: str, simple: bool = False) -> dict:
+    """`simple` is "Save my work" of the vibe coder mode, where nobody is asked for a git name."""
     _repo_or_raise(cwd)
     message = message.strip()
     if not message:
@@ -132,7 +144,7 @@ def commit(cwd: str, message: str) -> dict:
     staged = _git(cwd, "diff", "--cached", "--name-only").stdout.split()
     if not staged:
         raise GitProblem(problem("Nothing staged", ["No file is staged"], "Press + on a file, or Stage all."))
-    r = _git(cwd, "commit", "-m", message)
+    r = _git(cwd, *(_who(cwd) if simple else []), "commit", "-m", message)
     if r.returncode != 0:
         why = (r.stderr or r.stdout).strip().splitlines()
         nxt = "Set your name and email with `git config user.name` and `git config user.email`, then try again." if "user.email" in (r.stderr + r.stdout) or "tell me who you are" in (r.stderr + r.stdout).lower() else "Read the message, fix it, then try again."
@@ -173,7 +185,7 @@ def _said(r: subprocess.CompletedProcess) -> str:
 def _show(cwd: str, spec: str) -> Optional[str]:
     """One file as git keeps it, with its line ends. None when git has no such file there."""
     try:
-        r = subprocess.run(["git", "show", "--no-textconv", spec], cwd=cwd, capture_output=True, timeout=30, creationflags=_FLAGS)
+        r = subprocess.run([git(), "show", "--no-textconv", spec], cwd=cwd, capture_output=True, timeout=30, creationflags=_FLAGS)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:

@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -29,6 +31,14 @@ CODE = "*.ts,*.tsx,*.js,*.jsx,*.mjs,*.cjs,*.mts,*.cts,*.vue,*.svelte,*.py,*.java
 def _then(first: str, second: str) -> str:
     """Two commands, the second only when the first worked. The old PowerShell does not know &&."""
     return f"{first}; if ($?) {{ {second} }}" if os.name == "nt" else f"{first} && {second}"
+
+
+def _page() -> str:
+    """The command that shows a folder's index.html. It uses Codeville's own Python, because many people have none."""
+    script = str(Path(__file__).resolve().parent.parent / "show_page.py")
+    if os.name == "nt":  # PowerShell starts a program in quotes only after &
+        return "& " + " ".join("'" + p.replace("'", "''") + "'" for p in (sys.executable, script))
+    return shlex.join([sys.executable, script])
 
 
 def _mains(root: Path, folder: Path, listing: list) -> list:
@@ -141,7 +151,7 @@ def targets(root: str) -> dict:
         if (folder / "docker-compose.yml").is_file() or (folder / "compose.yaml").is_file():
             add("script", f"{area}Docker services", "docker compose up", folder, "compose")
         if (folder / "index.html").is_file() and not pkg.is_file():
-            add("app", f"{area}Web page", f"{'python' if os.name == 'nt' else 'python3'} -m http.server 8000 --bind 127.0.0.1", folder, "index.html on this computer")
+            add("app", f"{area}Web page", _page(), folder, "index.html on this computer")
     if java:
         home = toolbox.java_home()
         java["version"] = toolbox.java_version(os.path.join(home, "bin", "java")) if home else 0

@@ -129,7 +129,7 @@ def test_saving_never_writes_outside_the_project(auth, project):
 def test_no_model_set_up_says_where_to_add_one(auth, project):
     r = auth.post("/api/ai/edit", {"path": str(project), "file": "store/pricing.py", "instruction": "x"}, format="json")
     assert r.status_code == 400 and r.json()["error"] == "No AI model is set up yet"
-    assert "Extensions" in r.json()["problem"]["next"]
+    assert "AI Hub" in r.json()["problem"]["next"]
 
 
 def test_a_missing_key_points_to_the_provider_site(auth, project):

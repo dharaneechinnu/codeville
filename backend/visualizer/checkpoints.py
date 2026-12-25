@@ -31,6 +31,7 @@ from . import activity
 from .analysis.knowledge import IGNORE_DIRS
 from .config import config_dir
 from .events import new_id, problem
+from .exe import git
 from .sessions import key_of
 
 log = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ def _home(root: str) -> Path:
 
 def _git(root: str, *args: str) -> Optional[list]:
     try:
-        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "ls-files", "-z", *args], cwd=root, capture_output=True, timeout=60, creationflags=_FLAGS)
+        r = subprocess.run([git(), "-c", "core.fsmonitor=false", "ls-files", "-z", *args], cwd=root, capture_output=True, timeout=60, creationflags=_FLAGS)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return [p for p in os.fsdecode(r.stdout).split("\0") if p] if r.returncode == 0 else None
