@@ -74,11 +74,17 @@ def play(monkeypatch, script):
     return script
 
 
+def told(run):
+    """The state in the last news that went out about this run."""
+    return next((e["run"]["state"] for e in reversed(hub.recent(2000)) if e["type"] == "team.run" and e["run"]["id"] == run.id), None)
+
+
 def wait(state, timeout=10):
+    """Until the run is in this state and the windows have been told: a run writes its summary between the two."""
     end = time.time() + timeout
     while time.time() < end:
         run = team.current()
-        if run and run.state == state:
+        if run and run.state == state and told(run) == state:
             return run
         time.sleep(0.02)
     raise AssertionError(f"the run never reached {state}; it is {team.current() and team.current().state}")

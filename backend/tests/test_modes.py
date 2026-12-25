@@ -74,7 +74,8 @@ def until(check, seconds=8):
 def test_the_ways_to_run_a_project(auth, shop):
     t = ask(auth, "/api/run/targets", shop).json()
     dev = next(x for x in t["targets"] if x["kind"] == "app")
-    assert (dev["command"], dev["cwd"]) == ("npm install && npm run dev", "")  # nothing is installed yet
+    first = "npm install; if ($?) { npm run dev }" if os.name == "nt" else "npm install && npm run dev"  # PowerShell 5 has no &&
+    assert (dev["command"], dev["cwd"]) == (first, "")  # nothing is installed yet
     assert t["targets"][0] == dev and {"test", "build"} <= {x["kind"] for x in t["targets"]}
 
 
