@@ -255,8 +255,9 @@ def database(args) -> int:
         except ValueError as err:
             print(f"Nothing was changed. {err}", file=sys.stderr)
             return 2
+        new = ", ".join(f"{n} {name}" for name, n in (copied or {}).items() if n)
         if copied:
-            print("Copied: " + ", ".join(f"{n} {name}" for name, n in copied.items() if n) + ".")
+            print(f"Copied: {new}." if new else "Nothing to copy: Postgres has everything already.")
         print("Saved. Restart Codeville Server to use it.")
         return 0
     now = db.where()

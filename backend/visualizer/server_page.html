@@ -168,7 +168,7 @@ code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflo
   const useDb = async (body, busy) => {
     $('dbGo').disabled = true; say($('dbMsg'), 'warn', busy);
     try {
-      const d = await call('/api/database', body), n = Object.entries(d.copied || {}).map(([k, v]) => `${v} ${k}`).join(', ');
+      const d = await call('/api/database', body), n = Object.entries(d.copied || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ');
       $('dbUrl').value = ''; say($('dbMsg'), 'warn', `Saved.${n ? ` Copied ${n}.` : ''} Restart the server to use it.`);
     } catch (err) { say($('dbMsg'), 'bad', err.message); }
     $('dbGo').disabled = false;

@@ -115,7 +115,7 @@ def test_everything_moves_over_once_and_is_used_from_then_on(tmp_path):
         run("serve.py", "database", "--sqlite")
         assert "On this computer" in run("serve.py", "database")
         # A second time copies only what is new.
-        assert "0 projects, 0 conversations, 0 memories, 0 events" in run("serve.py", "database", "--postgres", stdin=target + "\n")
+        assert "Nothing to copy" in run("serve.py", "database", "--postgres", stdin=target + "\n")
     finally:
         with psycopg.connect(PG, autocommit=True) as c:
             c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
