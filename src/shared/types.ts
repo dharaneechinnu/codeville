@@ -176,6 +176,72 @@ export interface TeamRun {
 export interface Features {
   visualizer: boolean;
   testVisualizer: boolean;
+  /** The other parts by name. One that is missing is on: an older server does not know it. */
+  [part: string]: boolean | undefined;
+}
+
+/** What the server says about the person in front of the window. */
+export interface Me {
+  features: Features;
+  /** False while the admin has paused Codeville; `message` says why. */
+  open: boolean;
+  message: string;
+  by: '' | 'everybody' | 'you' | 'joined';
+  name: string;
+  how: 'owner' | 'key' | 'shared';
+  mode: string;
+  server: string;
+  joined: { server: string; name: string; url: string; at: number; trouble: string } | null;
+}
+
+/** One way to run a project. */
+export interface Target {
+  id: string;
+  kind: 'app' | 'phone' | 'program' | 'script' | 'test' | 'build';
+  name: string;
+  about: string;
+  command: string;
+  cwd: string;
+}
+
+/** Something that Codeville installs, step by step. */
+export interface SetupJob {
+  id: string;
+  kind: string;
+  title: string;
+  state: 'working' | 'asking' | 'done' | 'failed' | 'stopped';
+  steps: { id: string; title: string; state: 'wait' | 'run' | 'ok' | 'fail'; note: string; part: number | null }[];
+  problem: { what: string; why: string[]; next: string } | null;
+  ask: { kind: 'command' | 'person'; what: string; why: string; command: string; link?: string } | null;
+  /** The AI that helps when a step fails, or nothing. */
+  engine: string;
+  helps: boolean;
+  log: string[];
+}
+
+/** What a finished conversation left for the next one. */
+export interface Kit {
+  session: string;
+  title: string;
+  agent: string;
+  last: number;
+  made: number;
+  by: string;
+  working: boolean;
+  stale: boolean;
+  goal: string;
+  changed: string[];
+  checks: { command: string; ok: boolean; what: string }[];
+  branch: string;
+  summary: string;
+  done: string[];
+  next: string[];
+  open: string[];
+  decisions: string[];
+  files: { path: string; why: string }[];
+  memories: { text: string; kind: string }[];
+  skill: { name: string; description: string; body: string; kept: boolean } | null;
+  left: number;
 }
 
 /** An agent the person added to the team: one Markdown file, in the project or in their own folder. */

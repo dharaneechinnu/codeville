@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Terminal } from '@xterm/xterm';
 import type { FitAddon } from '@xterm/addon-fit';
 import { api, onTerm, type TermPart } from './api.js';
-import { FileIcon, keys } from './editor.js';
+import { FileIcon } from './editor.js';
+import { withKey } from './keymap.js';
 import { Ico } from './icons.js';
 import { useCv } from './state.js';
 import { loadMonaco, sayError, useWork, work, type Mark, type PanelId } from './work.js';
@@ -77,6 +78,17 @@ export function Panel(): JSX.Element {
       if (!l.length) void add();
     }).catch(sayError);
   }, [used, cv.connected, root]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The Run button opened a terminal of its own: it comes to the front.
+  useEffect(() => {
+    const on = (e: Event): void => {
+      const t = (e as CustomEvent<Info>).detail;
+      setTerms((l) => [...(l ?? []).filter((x) => x.id !== t.id), t]);
+      setActive(t.id);
+      if (work.get().panel !== 'terminal') work.put({ panel: 'terminal' });
+    };
+    window.addEventListener('cv:term', on);
+    return () => window.removeEventListener('cv:term', on);
+  }, []);
   useEffect(() => onTerm((p) => { if (p.ended) setTerms((l) => { const left = l?.filter((x) => x.id !== p.term) ?? null; setActive((a) => (a === p.term ? (left?.[left.length - 1]?.id ?? '') : a)); return left; }); }), []);
   // The last shell ended by itself: the panel closes, as it does in VS Code.
   const had = useRef(0);
@@ -101,7 +113,7 @@ export function Panel(): JSX.Element {
             <button className="ico" title="End this terminal" aria-label="End this terminal" disabled={!active} onClick={() => void api('/api/term', { id: active, close: true }).catch(sayError)}><Ico name="trash" size={14} /></button>
           </>
         )}
-        <button className="ico" title={`Close the panel (${keys('Ctrl+J')})`} aria-label="Close the panel" onClick={() => work.put({ panel: null })}><Ico name="close" size={15} /></button>
+        <button className="ico" title={withKey('Close the panel', 'panel')} aria-label="Close the panel" onClick={() => work.put({ panel: null })}><Ico name="close" size={15} /></button>
       </header>
       <div className="panb" hidden={tab !== 'terminal'}>{terms?.map((t) => <Screen key={t.id} info={t} on={active === t.id && w.panel === 'terminal'} />)}{!terms && <p className="mut pad" role="status">Starting a terminal…</p>}</div>
       {tab === 'problems' && <Problems list={problems} />}

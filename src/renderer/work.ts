@@ -76,7 +76,7 @@ interface State {
   ask: { path: string; lines: [number, number] | null; n: number } | null;
   proposal: { path: string; edit: AIEdit } | null;
   suggestError: string;
-  find: { text: string; include: string; n: number };
+  find: { text: string; include: string; n: number; /** The whole word with these capitals: where a name is used. */ exact?: boolean };
   rename: number;
 }
 
@@ -437,7 +437,7 @@ export const work = {
   pathOf: (model: Monaco.editor.ITextModel): string | null => Object.values(state.docs).find((d) => d.model === model)?.path ?? null,
   /** The file that is on the screen, if one is. */
   file: (): string | null => { const t = state.tabs.find((x) => x.id === state.active); return t && t.kind !== 'viz' ? t.path : null; },
-  search: (find: string, include = ''): void => put({ view: 'search', side: true, find: { text: find, include, n: state.find.n + 1 } }),
+  search: (find: string, include = '', exact = false): void => put({ view: 'search', side: true, find: { text: find, include, exact, n: state.find.n + 1 } }),
 };
 
 // ---------- the pieces around the editor remember what they were ----------

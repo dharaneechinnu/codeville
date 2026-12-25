@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { FileIcon } from './editor.js';
+import { openHow } from './how.js';
 import { Ico } from './icons.js';
 import { useCv } from './state.js';
 import { question, say, sayError, toChat, useWork, work } from './work.js';
@@ -93,6 +94,7 @@ export function Explorer(): JSX.Element {
 function Tree({ typing, setTyping, collapse, at }: { typing: Typing | null; setTyping: (t: Typing | null) => void; collapse: number; at: React.MutableRefObject<string> }): JSX.Element {
   const w = useWork();
   const cv = useCv();
+  const { may } = cv;
   const root = w.root;
   const marks = useMarks();
   const [lists, setLists] = useState<Record<string, Entry[]>>({});
@@ -317,6 +319,7 @@ function Tree({ typing, setTyping, collapse, at }: { typing: Typing | null; setT
             <>
               <hr />
               {menu.row.folder && <button role="menuitem" onClick={act(() => work.search('', menu.row!.path))}>Find in this folder…</button>}
+              {menu.row.folder && may('howItWorks') && <button role="menuitem" onClick={act(() => openHow('folder', menu.row!.path))}>How this folder works</button>}
               <button role="menuitem" onClick={act(() => { toChat(null); window.dispatchEvent(new CustomEvent('cv:draft', { detail: `Look at ${menu.row!.path}. ` })); })}>Ask in the Chat</button>
               <button role="menuitem" onClick={act(() => { void navigator.clipboard.writeText(menu.row!.path); say('Path copied'); })}>Copy the path</button>
               <hr />
@@ -355,13 +358,14 @@ function NameBox({ depth, value, folder, onDone, onStop }: { depth: number; valu
 }
 
 function Features(): JSX.Element {
-  const { analysis, select } = useCv();
+  const { analysis, select, may } = useCv();
   const { status, touched } = useMarks();
   const [shut, setShut] = useState<Set<string>>(new Set());
   const cur = work.file();
   if (!analysis?.features.length) return <p className="mut pad">No features found in the file names yet.</p>;
   return (
     <div className="tree feats">
+      {may('howItWorks') && <button className="tr howlink" onClick={() => openHow()}><Ico name="layout" size={14} /><span className="tn1">See how they work</span></button>}
       {analysis.features.map((f) => (
         <div key={f.id}>
           <button className="tr feat" aria-expanded={!shut.has(f.id)} onClick={() => setShut((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>

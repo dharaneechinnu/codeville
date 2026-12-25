@@ -283,7 +283,7 @@ def set_up(kind: str, licence: bool, helps: bool, hub) -> dict:
 
 
 def _facts() -> dict:
-    return {"os": OS, "room": round(shutil.disk_usage(Path.home()).free / toolbox.GB), "sdk": str(sdk()), "helper": toolbox.helper()}
+    return {"os": OS, "room": round(shutil.disk_usage(Path.home()).free / toolbox.GB), "sdk": str(sdk()) if _tool("sdkmanager") or _tool("adb") else "", "helper": toolbox.helper()}
 
 
 def show(root: str) -> dict:

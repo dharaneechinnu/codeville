@@ -83,6 +83,13 @@ class _Posix:
 
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
+    def busy(self) -> Optional[bool]:
+        """A program runs in the shell. The shell itself has the terminal again when it is over."""
+        try:
+            return os.tcgetpgrp(self.fd) != self.proc.pid
+        except OSError:
+            return None
+
     def close(self) -> None:
         if self.proc.poll() is None:
             for sig in (signal.SIGHUP, signal.SIGKILL):
@@ -121,6 +128,9 @@ class _Windows:
 
     def resize(self, cols: int, rows: int) -> None:
         self.proc.setwinsize(rows, cols)
+
+    def busy(self) -> Optional[bool]:
+        return None  # Windows does not say
 
     def close(self) -> None:
         self.proc.terminate(force=True)
@@ -199,6 +209,11 @@ def write(tid: str, data: str) -> None:
         t.pty.write(data)
     except (OSError, EOFError):
         raise TermProblem(problem("That terminal has ended", [], "Open a new one."), 404) from None
+
+
+def working(tid: str) -> Optional[bool]:
+    """Whether a program still runs in it. None when the system does not say."""
+    return _get(tid).pty.busy()
 
 
 def resize(tid: str, cols: int, rows: int) -> None:

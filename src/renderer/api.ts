@@ -25,7 +25,7 @@ export interface CvBridge {
   host?: 'vscode';
   root?: string;
   /** Opens the server's settings page in the browser, when the window cannot do that itself. */
-  openServerPage?: () => void;
+  openServerPage?: (admin?: boolean) => void;
   request?: (path: string, body?: unknown) => Promise<{ status: number; data: unknown }>;
   stream?: (on: { state: (open: boolean) => void; message: (data: string) => void; output: (data: string) => void }) => () => void;
 }
@@ -46,6 +46,21 @@ export function bridge(): CvBridge {
   return { baseUrl: hash.get('base') ?? 'http://127.0.0.1:4317', token: hash.get('token') ?? '' };
 }
 
+/** Which of Codeville's windows this is. */
+const appKind = (): string => (bridge().host === 'vscode' ? 'vscode' : window.cv?.getServer ? 'desktop' : 'browser');
+let made = '';
+/** A number this window made up. On a server that several people share, the admin can tell them apart by it. */
+function person(): string {
+  if (made) return made;
+  try {
+    made = localStorage.getItem('cv.person') ?? '';
+    if (!made) localStorage.setItem('cv.person', (made = crypto.randomUUID()));
+  } catch {
+    made ||= crypto.randomUUID();
+  }
+  return made;
+}
+
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const b = bridge();
   let status: number;
@@ -57,7 +72,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   } else {
     const res = await fetch(b.baseUrl + path, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', 'x-cv-token': b.token },
+      headers: { 'content-type': 'application/json', 'x-cv-token': b.token, 'x-cv-app': appKind(), 'x-cv-person': person() },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     status = res.status;
@@ -77,6 +92,7 @@ export interface TermPart {
   n: number;
   data: string;
   ended?: boolean;
+  code?: number | null;
 }
 const termSubs = new Set<(p: TermPart) => void>();
 export function onTerm(f: (p: TermPart) => void): () => void {
@@ -153,7 +169,7 @@ export function useEventStream(onEvent: (e: CvEvent) => void): { events: CvEvent
       }
     };
     if (b.stream) return b.stream({ state: setConnected, message: onMessage, output: onOutput });
-    const es = new EventSource(`${b.baseUrl}/stream?terms=1&token=${encodeURIComponent(b.token)}`);
+    const es = new EventSource(`${b.baseUrl}/stream?terms=1&token=${encodeURIComponent(b.token)}&app=${appKind()}&person=${person()}`);
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
     es.onmessage = (m: MessageEvent<string>) => onMessage(m.data);

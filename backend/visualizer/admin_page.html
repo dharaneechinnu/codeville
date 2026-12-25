@@ -158,7 +158,7 @@ function h(tag, props, ...kids) {
 }
 const icon = (id) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; };
 
-let key = new URLSearchParams(location.hash.slice(1)).get('key') || sessionStorage.getItem('cv.admin') || '';
+let key = new URLSearchParams(decodeURIComponent(location.hash.slice(1))).get('key') || sessionStorage.getItem('cv.admin') || '';
 if (location.hash) history.replaceState(null, '', location.pathname); // the key does not stay in the address
 let data = null, view = 'home', chosen = new Set(), find = '', only = 'all', shown = '', shownLog = null, bulkPart = 'team';
 

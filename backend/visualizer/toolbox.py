@@ -561,6 +561,25 @@ KINDS = {
 }
 
 
+ABOUT = {"java": ("Java (JDK)", "For Java, Kotlin and Android projects"), "maven": ("Maven", "For projects with a pom.xml"),
+         "gradle": ("Gradle", "For projects with a build.gradle"), "node": ("Node.js", "For websites and JavaScript")}
+
+
+def tools() -> list:
+    """[{kind, name, about, version}]. No version means that it is not here."""
+    def version(kind: str) -> str:
+        if kind == "java":
+            home = java_home()
+            return str(java_version(str(Path(home) / "bin" / ("java.exe" if WINDOWS else "java")))) if home else ""
+        exe = which({"maven": "mvn"}.get(kind, kind))
+        if not exe:
+            return ""
+        code, out = run([exe, "--version"], 30)
+        m = re.search(r"(\d+\.\d+(?:\.\d+)?)", re.sub(r"\x1b\[[0-9;]*m", "", out))
+        return m.group(1) if code == 0 and m else ""
+    return [{"kind": k, "name": n, "about": a, "version": version(k)} for k, (n, a) in ABOUT.items()]
+
+
 def set_up(kind: str, hub, helps: bool) -> dict:
     title, steps = KINDS[kind]
     return start(kind, title, steps, hub, helps)

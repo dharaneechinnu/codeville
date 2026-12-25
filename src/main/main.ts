@@ -243,7 +243,8 @@ async function start(): Promise<void> {
   // The window may only show the app itself. Links go to the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
     // https links, and the settings page of the Codeville Server this window uses (its own address, nothing else).
-    if (/^https:\/\//.test(url) || url === `${server.base}/` || url === server.base) void shell.openExternal(url);
+    // Also the person's own app while they work on it: a port of this computer.
+    if (/^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/|$)/.test(url) || url === `${server.base}/` || url === server.base || url.startsWith(`${server.base}/admin#key=`)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());

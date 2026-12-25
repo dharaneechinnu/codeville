@@ -15,10 +15,18 @@ import { Bell, Notifier } from './notices.js';
 import { CvProvider, useCv } from './state.js';
 import { AnalysisProgress } from './viz.js';
 import { ChatWidget } from './widgets.js';
-import { askAI, keys, selection } from './editor.js';
+import { askAI, findUsages, selection } from './editor.js';
+import { useKits, useKitSync } from './handoff.js';
+import { HowPage } from './how.js';
+import { commandFor, useKeyOf, withKey } from './keymap.js';
+import { way } from './mode.js';
+import { PhonesPage } from './phones.js';
+import { RunBar, useTargets } from './runbar.js';
+import { ModePick, openSettings, Paused, SettingsPage, type Section } from './settings.js';
+import { VibeDeck } from './vibe.js';
 import { openPalette, Palette, type Command } from './palette.js';
 import { useMarks } from './panel.js';
-import { Deck, editorDoes, FlashBar, QuestionBox, SettingsPanel, StatusBar } from './shell.js';
+import { Deck, editorDoes, FlashBar, QuestionBox, StatusBar } from './shell.js';
 import { prefs, toChat, useWork, work, type View } from './work.js';
 
 export default function App(): JSX.Element {
@@ -35,77 +43,34 @@ function Shell(): JSX.Element {
   const w = useWork();
   // The visualizer is a feature the admin switches on. Without it the window is a plain coding workspace.
   const withViz = cv.features.visualizer || cv.features.testVisualizer;
-  const [custom, setCustom] = useState(false);
+  const vibe = cv.mode === 'vibe' && !inEditor();
   const [menu, setMenu] = useState(false);
+  const [more, setMore] = useState(false);
   const [ext, setExt] = useState(false);
   const [newp, setNewp] = useState(false);
-  // The AI Hub and the Team page cover the whole window, on top of the project or the welcome screen.
-  const [hub, setHub] = useState<HubTab | null>(null);
-  const [team, setTeam] = useState(false);
-  const [skills, setSkills] = useState(false);
-  const [memory, setMemory] = useState(false);
-  const [agents, setAgents] = useState(false);
+  // One page covers the whole window, on top of the project or the welcome screen.
+  const [page, setPage] = useState<PageId | null>(null);
+  const [hub, setHub] = useState<HubTab>('accounts');
+  const [part, setPart] = useState<{ kind: 'feature' | 'folder'; id: string } | null>(null);
+  const [section, setSection] = useState<Section>('mode');
+  const closePages = useCallback((): void => setPage(null), []);
+  const isVibe = useRef(vibe);
+  isVibe.current = vibe;
   useEffect(() => {
-    const show = (): void => setAgents(true);
-    window.addEventListener('cv:open-agents', show);
-    return () => window.removeEventListener('cv:open-agents', show);
-  }, []);
-  // The list of agents lies over the other pages, so opening one of those closes it.
-  useEffect(() => setAgents(false), [hub, team, skills, memory]);
-  useEffect(() => {
-    const open = (tab: HubTab) => (): void => {
-      setTeam(false);
-      setSkills(false);
-      setMemory(false);
-      setHub(tab);
-    };
-    const openAccounts = open('accounts');
-    const onHub = (e: Event): void => open(((e as CustomEvent).detail as HubTab) ?? 'accounts')();
-    const openT = (): void => {
-      setHub(null);
-      setSkills(false);
-      setMemory(false);
-      setTeam(true);
-    };
-    const openS = (): void => {
-      setHub(null);
-      setTeam(false);
-      setMemory(false);
-      setSkills(true);
-    };
-    const openM = (): void => {
-      setHub(null);
-      setTeam(false);
-      setSkills(false);
-      setMemory(true);
-    };
-    window.addEventListener('cv:open-engines', openAccounts);
-    window.addEventListener('cv:open-ai-setup', openAccounts);
-    window.addEventListener('cv:open-hub', onHub);
-    window.addEventListener('cv:open-team', openT);
-    window.addEventListener('cv:open-skills', openS);
-    window.addEventListener('cv:open-memory', openM);
-    return () => {
-      window.removeEventListener('cv:open-memory', openM);
-      window.removeEventListener('cv:open-engines', openAccounts);
-      window.removeEventListener('cv:open-ai-setup', openAccounts);
-      window.removeEventListener('cv:open-hub', onHub);
-      window.removeEventListener('cv:open-team', openT);
-      window.removeEventListener('cv:open-skills', openS);
-    };
-  }, []);
-
-  const closePages = useCallback((): void => {
-    setHub(null);
-    setTeam(false);
-    setSkills(false);
-    setMemory(false);
-    setAgents(false);
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener('cv:open-chat', closePages);
-    return () => window.removeEventListener('cv:open-chat', closePages);
+    const go = (id: PageId, f?: (detail: unknown) => void) => (e: Event): void => { f?.((e as CustomEvent).detail); setPage(id); };
+    const engines = go('hub', () => setHub('accounts'));
+    const on: [string, (e: Event) => void][] = [
+      ['cv:open-engines', engines], ['cv:open-ai-setup', engines],
+      ['cv:open-hub', go('hub', (d) => setHub((d as HubTab) ?? 'accounts'))],
+      ['cv:open-agents', go('agents')], ['cv:open-team', go('team')], ['cv:open-skills', go('skills')], ['cv:open-memory', go('memory')],
+      ['cv:open-settings', go('settings', (d) => setSection((d as typeof section) ?? 'mode'))],
+      // The simple window has these two next to the Chat, so there they are no page of their own.
+      ['cv:open-phones', (e) => { if (isVibe.current) { setPage(null); window.dispatchEvent(new Event('cv:vibe-phone')); } else go('phones')(e); }],
+      ['cv:open-how', (e) => { setPart(((e as CustomEvent).detail as typeof part) ?? null); setPage(isVibe.current ? null : 'how'); }],
+      ['cv:open-chat', closePages],
+    ];
+    on.forEach(([n, f]) => window.addEventListener(n, f));
+    return () => on.forEach(([n, f]) => window.removeEventListener(n, f));
   }, [closePages]);
 
   // The open files belong to the project. In VS Code the editor itself has them.
@@ -149,70 +114,97 @@ function Shell(): JSX.Element {
     wasOpened.current = opened;
   }, [opened, closePages]);
 
+  const key = useKeyOf();
+  const { may: allowed } = cv;
   const commands = useMemo((): Command[] => {
     const view = (v: View) => (): void => { closePages(); work.put({ view: v, side: true }); };
-    const say = (name: string) => (): void => void window.dispatchEvent(new Event(name));
-    return [
-      { id: 'ask', name: 'Edit this file with AI', icon: 'sparkle', keys: keys('Ctrl+K'), run: askAI },
-      { id: 'chat', name: 'Add the selection to the Chat', icon: 'chat', keys: keys('Ctrl+L'), run: () => toChat(selection()) },
-      { id: 'save', name: 'Save', icon: 'check', keys: keys('Ctrl+S'), run: () => { const f = work.file(); if (f) void work.save(f); } },
-      { id: 'saveall', name: 'Save all files', icon: 'check', keys: keys('Ctrl+Shift+S'), run: () => void work.saveAll() },
-      { id: 'new', name: 'New file', icon: 'newFile', keys: keys('Ctrl+N'), run: () => { view('explorer')(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('cv:new', { detail: 'file' })), 0); } },
+    const tell = (name: string) => (): void => void window.dispatchEvent(new Event(name));
+    const ed = editorDoes;
+    const all: (Command & { part?: string })[] = [
+      { id: 'run', name: 'Run the project', icon: 'play', part: 'terminal', run: tell('cv:run') },
+      { id: 'stop', name: 'Stop the project', icon: 'stop', part: 'terminal', run: tell('cv:stop') },
+      { id: 'ask', name: 'Edit this file with AI', icon: 'sparkle', part: 'suggestions', run: askAI },
+      { id: 'chat', name: 'Add the selection to the Chat', icon: 'chat', run: () => toChat(selection()) },
+      { id: 'files', name: 'Find a file', icon: 'file', run: () => window.setTimeout(() => openPalette(), 0) },
+      { id: 'symbols', name: 'Find a class or function in the project', icon: 'search', part: 'developerMode', run: () => window.setTimeout(() => openPalette('symbols'), 0) },
+      { id: 'recent', name: 'Go to an open file', icon: 'files', run: () => window.setTimeout(() => openPalette('recent'), 0) },
+      { id: 'save', name: 'Save', icon: 'check', run: () => { const f = work.file(); if (f) void work.save(f); } },
+      { id: 'saveall', name: 'Save all files', icon: 'check', run: () => void work.saveAll() },
+      { id: 'new', name: 'New file', icon: 'newFile', run: () => { view('explorer')(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('cv:new', { detail: 'file' })), 0); } },
       { id: 'newf', name: 'New folder', icon: 'newFolder', run: () => { view('explorer')(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('cv:new', { detail: 'folder' })), 0); } },
-      { id: 'line', name: 'Go to a line', icon: 'right', keys: keys('Ctrl+G'), run: () => openPalette('line') },
-      { id: 'symbol', name: 'Go to a symbol in this file', icon: 'right', keys: keys('Ctrl+Shift+O'), run: editorDoes('editor.action.quickOutline') },
-      { id: 'format', name: 'Tidy up this file', icon: 'sliders', keys: keys('Shift+Alt+F'), run: editorDoes('editor.action.formatDocument') },
-      { id: 'comment', name: 'Comment lines in or out', icon: 'sliders', keys: keys('Ctrl+/'), run: editorDoes('editor.action.commentLine') },
-      { id: 'diff', name: 'Show the changes in this file', icon: 'diff', run: () => { const f = work.file(); if (f) work.openDiff(f, false, false); } },
-      { id: 'explorer', name: 'Show the Explorer', icon: 'files', keys: keys('Ctrl+Shift+E'), run: view('explorer') },
-      { id: 'find', name: 'Find in all files', icon: 'search', keys: keys('Ctrl+Shift+F'), run: () => work.search('') },
-      { id: 'scm', name: 'Show Source control', icon: 'branch', keys: keys('Ctrl+Shift+G'), run: view('scm') },
-      { id: 'branch', name: 'Switch or make a branch', icon: 'branch', run: () => window.setTimeout(() => openPalette('branch'), 0) },
-      { id: 'term', name: 'Show or hide the terminal', icon: 'terminal', keys: keys('Ctrl+`'), run: () => work.put({ panel: work.get().panel === 'terminal' ? null : 'terminal' }) },
-      { id: 'problems', name: 'Show problems', icon: 'warn', keys: keys('Ctrl+Shift+M'), run: () => work.put({ panel: 'problems' }) },
-      { id: 'tests', name: 'Run tests and builds', icon: 'flask', run: () => work.put({ panel: 'runs' }) },
-      { id: 'side', name: 'Show or hide the side bar', icon: 'sideLeft', keys: keys('Ctrl+B'), run: () => work.put({ side: !work.get().side }) },
-      { id: 'panel', name: 'Show or hide the panel', icon: 'sideBottom', keys: keys('Ctrl+J'), run: () => work.put({ panel: work.get().panel ? null : 'terminal' }) },
-      { id: 'agents', name: 'Open Agents', icon: 'bot', run: say('cv:open-agents') },
-      { id: 'team', name: 'Open Team', icon: 'team', run: say('cv:open-team') },
-      { id: 'skills', name: 'Open Skills', icon: 'bolt', run: say('cv:open-skills') },
-      { id: 'memory', name: 'Open Memory', icon: 'memory', run: say('cv:open-memory') },
+      { id: 'line', name: 'Go to a line', icon: 'right', run: () => window.setTimeout(() => openPalette('line'), 0) },
+      { id: 'symbol', name: 'Go to a symbol in this file', icon: 'right', run: ed('editor.action.quickOutline') },
+      { id: 'def', name: 'Go to where it is defined', icon: 'right', part: 'developerMode', run: ed('editor.action.revealDefinition') },
+      { id: 'usages', name: 'Find where it is used', icon: 'search', part: 'developerMode', run: findUsages },
+      { id: 'rename', name: 'Rename in this file', icon: 'sliders', run: ed('editor.action.rename') },
+      { id: 'format', name: 'Tidy up this file', icon: 'sliders', run: ed('editor.action.formatDocument') },
+      { id: 'comment', name: 'Comment lines in or out', icon: 'sliders', run: ed('editor.action.commentLine') },
+      { id: 'dup', name: 'Repeat the line', icon: 'copy', run: ed('editor.action.copyLinesDownAction') },
+      { id: 'delline', name: 'Delete the line', icon: 'trash', run: ed('editor.action.deleteLines') },
+      { id: 'lineup', name: 'Move the line up', icon: 'up', run: ed('editor.action.moveLinesUpAction') },
+      { id: 'linedown', name: 'Move the line down', icon: 'down', run: ed('editor.action.moveLinesDownAction') },
+      { id: 'grow', name: 'Select more', icon: 'plus', run: ed('editor.action.smartSelect.expand') },
+      { id: 'shrink', name: 'Select less', icon: 'minus', run: ed('editor.action.smartSelect.shrink') },
+      { id: 'fix', name: 'Quick fix', icon: 'build', run: ed('editor.action.quickFix') },
+      { id: 'nextbad', name: 'Go to the next problem', icon: 'warn', run: ed('editor.action.marker.next') },
+      { id: 'replace', name: 'Replace in this file', icon: 'sliders', run: ed('editor.action.startFindReplaceAction') },
+      { id: 'diff', name: 'Show the changes in this file', icon: 'diff', part: 'sourceControl', run: () => { const f = work.file(); if (f) work.openDiff(f, false, false); } },
+      { id: 'explorer', name: 'Show the Explorer', icon: 'files', run: view('explorer') },
+      { id: 'find', name: 'Find in all files', icon: 'search', run: () => work.search(selection()?.text.split('\n')[0] ?? '') },
+      { id: 'scm', name: 'Show Source control', icon: 'branch', part: 'sourceControl', run: view('scm') },
+      { id: 'branch', name: 'Switch or make a branch', icon: 'branch', part: 'sourceControl', run: () => window.setTimeout(() => openPalette('branch'), 0) },
+      { id: 'term', name: 'Show or hide the terminal', icon: 'terminal', part: 'terminal', run: () => work.put({ panel: work.get().panel === 'terminal' ? null : 'terminal' }) },
+      { id: 'problems', name: 'Show problems', icon: 'warn', run: () => work.put({ panel: 'problems' }) },
+      { id: 'tests', name: 'Run tests and builds', icon: 'flask', part: 'terminal', run: () => work.put({ panel: 'runs' }) },
+      { id: 'side', name: 'Show or hide the side bar', icon: 'sideLeft', run: () => work.put({ side: !work.get().side }) },
+      { id: 'panel', name: 'Show or hide the panel', icon: 'sideBottom', run: () => work.put({ panel: work.get().panel ? null : 'terminal' }) },
+      { id: 'how', name: 'How it works: by feature and by folder', icon: 'layout', part: 'howItWorks', run: tell('cv:open-how') },
+      { id: 'phones', name: 'Open Phones: Android and iPhone', icon: 'phone', part: 'phones', run: tell('cv:open-phones') },
+      { id: 'agents', name: 'Open Agents', icon: 'bot', run: tell('cv:open-agents') },
+      { id: 'team', name: 'Open Team', icon: 'team', part: 'team', run: tell('cv:open-team') },
+      { id: 'skills', name: 'Open Skills', icon: 'bolt', part: 'skills', run: tell('cv:open-skills') },
+      { id: 'memory', name: 'Open Memory', icon: 'memory', part: 'memory', run: tell('cv:open-memory') },
       { id: 'hub', name: 'Open AI Hub: keys, accounts and models', icon: 'sparkle', run: () => openHub('accounts') },
-      { id: 'settings', name: 'Settings', icon: 'gear', keys: keys('Ctrl+,'), run: () => setCustom(true) },
-      { id: 'suggest', name: 'Switch AI suggestions on or off', icon: 'sparkle', run: () => prefs.set({ suggest: !prefs.get().suggest }) },
+      { id: 'settings', name: 'Settings', icon: 'gear', run: () => openSettings('mode') },
+      { id: 'mode', name: vibe ? 'Change to Developer mode' : 'Change to Vibe coder mode', icon: 'layout', part: vibe ? 'developerMode' : 'vibeMode', run: () => way.mode(vibe ? 'developer' : 'vibe') },
+      { id: 'suggest', name: 'Switch AI suggestions on or off', icon: 'sparkle', part: 'suggestions', run: () => prefs.set({ suggest: !prefs.get().suggest }) },
       { id: 'wrap', name: 'Wrap long lines, or not', icon: 'sliders', run: () => prefs.set({ wrap: !prefs.get().wrap }) },
+      { id: 'close', name: 'Close the tab', icon: 'close', run: () => work.closeActive() },
       { id: 'closeall', name: 'Close all tabs', icon: 'close', run: () => void work.close(work.get().tabs.map((t) => t.id)) },
       { id: 'open', name: 'Open another project', icon: 'folder', run: () => (bridge().pickFolder ? void cv.chooseFolder() : setMenu(true)) },
       { id: 'newp', name: 'New or copy a project', icon: 'plus', run: () => setNewp(true) },
     ];
-  }, [closePages, cv.chooseFolder]);
+    return all.filter((c) => (!c.part || allowed(c.part)) && !(vibe && NOT_VIBE.has(c.id))).map(({ part: _, ...c }) => ({ ...c, keys: key(c.id) || undefined }));
+  }, [closePages, cv.chooseFolder, vibe, allowed, key]);
 
   useEffect(() => {
-    const does = (id: string): void => commands.find((c) => c.id === id)?.run();
+    const extra: Record<string, () => void> = { palette: () => openPalette('commands'), next: () => work.step(1), prev: () => work.step(-1) };
+    let shift = 0;
     const onKey = (e: KeyboardEvent): void => {
       if (!desk || document.querySelector('dialog[open]')) return;
-      const k = e.key.toLowerCase();
-      const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
-      // A shell needs its own Ctrl keys, so in the terminal only the ones it does not use are taken.
-      const shell = !e.metaKey && !e.shiftKey && !!(e.target as Element | null)?.closest?.('.xt') && !['`', 'p', 'j', 'tab'].includes(k);
-      let go: (() => void) | undefined;
-      if (e.key === 'F1') go = () => openPalette('commands');
-      else if (mod && !shell && e.shiftKey) go = ({ p: () => openPalette('commands'), s: () => does('saveall'), e: () => does('explorer'), g: () => does('scm'), m: () => does('problems'), f: () => work.search(selection()?.text.split('\n')[0] ?? ''), tab: () => work.step(-1) } as Record<string, () => void>)[k];
-      else if (mod && !shell) go = ({ p: () => openPalette(), s: () => does('save'), w: () => work.closeActive(), k: askAI, l: () => does('chat'), b: () => does('side'), j: () => does('panel'), g: () => does('line'), n: () => does('new'), '`': () => does('term'), ',': () => does('settings'), tab: () => work.step(1) } as Record<string, () => void>)[k];
+      // Shift twice finds anything, for hands that know IntelliJ.
+      if (e.key !== 'Shift') shift = 0;
+      const id = e.key === 'F1' ? 'palette' : commandFor(e);
+      const go = id && (extra[id] ?? commands.find((c) => c.id === id)?.run);
       if (!go) return;
       e.preventDefault();
       e.stopPropagation();
       go();
     };
+    const onUp = (e: KeyboardEvent): void => {
+      if (e.key !== 'Shift' || way.get().keymap !== 'intellij' || !desk) return;
+      if (e.timeStamp - shift < 350) { shift = 0; openPalette(); } else shift = e.timeStamp;
+    };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onUp, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onUp, true); };
   }, [commands, desk]);
   // Not in the first phase, so a menu or a box that is open closes first.
   useEffect(() => {
     const onEsc = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       setMenu(false);
-      setCustom(false);
+      setMore(false);
       closePages();
     };
     window.addEventListener('keydown', onEsc);
@@ -222,52 +214,63 @@ function Shell(): JSX.Element {
   const link = useAgentLink();
   useMemorySync();
 
-  const toolbox = cv.activity?.running ?? [];
-  const needs = toolbox.some((r) => r.state === 'waiting');
-  const pageOpen = !!hub || team || skills || memory || agents;
+  useKitSync();
+  useTargets();
+
+  const working = cv.activity?.running ?? [];
+  const needs = working.some((r) => r.state === 'waiting');
   const asked = useMemory()?.memories.filter((m) => !m.kept).length ?? 0;
+  const drafts = useKits()?.kits.filter((k) => k.skill && !k.skill.kept).length ?? 0;
   const changes = cv.git?.files.length ?? 0;
+  if (cv.me && !cv.me.open) return <><Paused /><FlashBar /></>;
+  const { may } = cv;
   /** Opens one page, or goes back to the work when it is the open one. */
-  const toggle = (open: boolean, set: (v: boolean) => void) => (): void => {
-    closePages();
-    set(!open);
-  };
+  const toggle = (id: PageId): void => { if (id === 'hub') setHub('accounts'); if (id === 'how') setPart(null); setPage(page === id ? null : id); };
   const pages = (
     <>
       {teamModels}
-      {hub ? <AIHub tab={hub} setTab={setHub} onBack={() => setHub(null)} /> : null}
-      {team ? <TeamPage onBack={() => setTeam(false)} /> : null}
-      {skills && cv.root ? <SkillsPage onBack={() => setSkills(false)} /> : null}
-      {memory && cv.root ? <MemoryPage onBack={() => setMemory(false)} /> : null}
-      {agents ? <AgentsPage onBack={() => setAgents(false)} /> : null}
+      {page === 'hub' && <AIHub tab={hub} setTab={setHub} onBack={closePages} />}
+      {page === 'team' && may('team') && <TeamPage onBack={closePages} />}
+      {page === 'skills' && cv.root && may('skills') && <SkillsPage onBack={closePages} />}
+      {page === 'memory' && cv.root && may('memory') && <MemoryPage onBack={closePages} />}
+      {page === 'agents' && <AgentsPage onBack={closePages} />}
+      {page === 'how' && cv.root && may('howItWorks') && <HowPage start={part} onBack={closePages} />}
+      {page === 'phones' && cv.root && may('phones') && <PhonesPage onBack={closePages} />}
+      {page === 'settings' && <SettingsPage start={section} onBack={closePages} />}
     </>
   );
+  const left = asked + drafts;
+  // The parts with a page of their own: a place in the rail, or in the menu of the simple window.
+  const places: { id: PageId; icon: IconName; name: string; tip: string; badge?: ReactNode; on: boolean }[] = [
+    { id: 'how', icon: 'layout', name: 'How it works', tip: 'How it works: by feature and by folder', on: may('howItWorks') && !vibe },
+    { id: 'phones', icon: 'phone', name: 'Phones', tip: 'Phones: your app on Android and iPhone', on: may('phones') && !vibe && !inEditor() },
+    { id: 'agents', icon: 'bot', name: 'Agents', tip: needs ? 'Agents: one needs you' : 'Agents at work', badge: working.length > 0 && <b className={needs ? 'needs' : ''}>{needs ? '!' : working.length}</b>, on: true },
+    { id: 'team', icon: 'team', name: 'Team', tip: 'Team', on: may('team') },
+    { id: 'skills', icon: 'bolt', name: 'Skills', tip: 'Skills: how to work in this project', on: may('skills') },
+    { id: 'memory', icon: 'memory', name: 'Memory', tip: left ? `Memory: ${left} suggested` : 'Memory: what every agent is told', badge: left > 0 && <b>{left}</b>, on: may('memory') },
+  ];
+  const railPlaces = places.filter((x) => x.on).map((x) => <RailBtn key={x.id} icon={x.icon} name={x.name} tip={x.tip} on={page === x.id} onClick={() => toggle(x.id)}>{x.badge}</RailBtn>);
   if (inEditor()) {
     return (
       <div className="app editor">
         <nav className="rail" aria-label="Codeville">
-          <RailBtn icon="chat" name="Chat" on={!pageOpen} onClick={closePages} />
-          <RailBtn icon="bot" name="Agents" tip={needs ? 'Agents: one needs you' : 'Agents at work'} on={agents} onClick={toggle(agents, setAgents)}>
-            {toolbox.length > 0 && <b className={needs ? 'needs' : ''}>{needs ? '!' : toolbox.length}</b>}
-          </RailBtn>
-          <RailBtn icon="team" name="Team" on={team} onClick={toggle(team, setTeam)} />
-          <RailBtn icon="bolt" name="Skills" tip="Skills: how to work in this project" on={skills} onClick={toggle(skills, setSkills)} />
-          <RailBtn icon="memory" name="Memory" tip={asked ? `Memory: ${asked} suggested` : 'Memory: what every agent is told'} on={memory} onClick={toggle(memory, setMemory)}>
-            {asked > 0 && <b>{asked}</b>}
-          </RailBtn>
+          <RailBtn icon="chat" name="Chat" on={!page} onClick={closePages} />
+          {railPlaces}
           <span className="sp" />
-          <RailBtn icon="sparkle" name="AI Hub" tip="AI Hub: accounts, keys and local models" on={!!hub} onClick={() => { const open = !!hub; closePages(); setHub(open ? null : 'accounts'); }} />
+          <RailBtn icon="sparkle" name="AI Hub" tip="AI Hub: accounts, keys and local models" on={page === 'hub'} onClick={() => toggle('hub')} />
+          <RailBtn icon="gear" name="Settings" on={page === 'settings'} onClick={() => { setSection('end'); toggle('settings'); }} />
         </nav>
         <main className="work">
           {!cv.connected && cv.analysis && <div className="notice" role="status">Reconnecting to Codeville Server…</div>}
           {cv.analysis ? <ChatWidget /> : <EditorStart />}
           {pages}
         </main>
+        <FlashBar />
         <Toasts />
       </div>
     );
   }
-  if (!cv.analysis) return <>{<Welcome />}{pages}<Toasts /></>;
+  if (!cv.analysis) return <>{<Welcome />}{pages}<FlashBar /><Toasts /></>;
 
   const claude = link.state === 'active' ? 'Claude Code is connected' : link.state === 'installed' ? 'Claude Code: waiting for a session' : 'Connect Claude Code';
 
@@ -300,55 +303,64 @@ function Shell(): JSX.Element {
             </div>
           )}
         </div>
-        <button className="cmdbox" onClick={() => openPalette()} title={`Find a file or run a command (${keys('Ctrl+P')})`}>
-          <Ico name="search" size={14} /><span>Find a file or a command</span><kbd>{keys('Ctrl+P')}</kbd>
-        </button>
-        <div className="paneb" role="group" aria-label="Panes">
-          <button className="ico" aria-pressed={w.side} title={`Side bar (${keys('Ctrl+B')})`} aria-label="Side bar" onClick={() => work.put({ side: !w.side })}><Ico name="sideLeft" /></button>
-          <button className="ico" aria-pressed={w.panel !== null} title={`Panel (${keys('Ctrl+J')})`} aria-label="Panel" onClick={() => work.put({ panel: w.panel ? null : 'terminal' })}><Ico name="sideBottom" /></button>
-          <button className="ico" aria-pressed={w.chat || !w.tabs.length} disabled={!w.tabs.length} title={w.tabs.length ? 'Chat' : 'The Chat has the middle while no file is open'} aria-label="Chat" onClick={() => work.put({ chat: !w.chat })}><Ico name="sideRight" /></button>
-        </div>
+        {vibe ? <span className="sp" /> : (
+          <>
+            <button className="cmdbox" onClick={() => openPalette()} title={withKey('Find a file or run a command', 'files')}>
+              <Ico name="search" size={14} /><span>Find a file or a command</span><kbd>{key('files')}</kbd>
+            </button>
+            <span className="sp" />
+            {may('terminal') && <RunBar />}
+            <div className="paneb" role="group" aria-label="Panes">
+              <button className="ico" aria-pressed={w.side} title={withKey('Side bar', 'side')} aria-label="Side bar" onClick={() => work.put({ side: !w.side })}><Ico name="sideLeft" /></button>
+              <button className="ico" aria-pressed={w.panel !== null} title={withKey('Panel', 'panel')} aria-label="Panel" onClick={() => work.put({ panel: w.panel ? null : 'terminal' })}><Ico name="sideBottom" /></button>
+              <button className="ico" aria-pressed={w.chat || !w.tabs.length} disabled={!w.tabs.length} title={w.tabs.length ? 'Chat' : 'The Chat has the middle while no file is open'} aria-label="Chat" onClick={() => work.put({ chat: !w.chat })}><Ico name="sideRight" /></button>
+            </div>
+          </>
+        )}
+        {vibe && (may('sourceControl') || may('checkpoints')) && <button className="btn ib" onClick={() => { closePages(); window.dispatchEvent(new Event('cv:vibe-versions')); }}><Ico name="check" size={14} /><span>Save my work</span></button>}
         <Bell />
-        <button className="btn hubbtn" aria-pressed={!!hub} onClick={() => { const open = !!hub; closePages(); setHub(open ? null : 'accounts'); }} title="AI Hub: accounts, keys, local models and the server">
+        <button className="btn hubbtn" aria-pressed={page === 'hub'} onClick={() => toggle('hub')} title="AI Hub: accounts, keys, local models and the server">
           <Ico name="sparkle" size={15} />
           <span>AI Hub</span>
         </button>
+        {vibe && (
+          <>
+            <div className="menuwrap">
+              <button className="btn ib" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><span>More</span><Ico name="down" size={13} /></button>
+              {more && <div className="menu moremenu" role="menu">{places.filter((x) => x.on).map((x) => <button key={x.id} role="menuitem" onClick={() => { setMore(false); setPage(x.id); }}><span className="ib"><Ico name={x.icon} size={15} /> {x.name}</span>{x.badge}</button>)}</div>}
+            </div>
+            <button className="ico" data-settings aria-pressed={page === 'settings'} title={withKey('Settings', 'settings')} aria-label="Settings" onClick={() => { setSection('mode'); toggle('settings'); }}><Ico name="gear" size={17} /></button>
+          </>
+        )}
       </header>
 
       <div className="shell">
-        <nav className="rail" aria-label="Tools">
-          {VIEWS.map(([id, icon, name, k]) => (
-            <RailBtn key={id} icon={icon} name={name} tip={`${name} (${keys(k)})`} on={!pageOpen && w.side && w.view === id} onClick={() => { const shown = !pageOpen && w.side && w.view === id; closePages(); work.put(shown ? { side: false } : { view: id, side: true }); }}>
+        {!vibe && <nav className="rail" aria-label="Tools">
+          {VIEWS.filter(([id]) => id !== 'scm' || may('sourceControl')).map(([id, icon, name, k]) => (
+            <RailBtn key={id} icon={icon} name={name} tip={withKey(name, k)} on={!page && w.side && w.view === id} onClick={() => { const shown = !page && w.side && w.view === id; closePages(); work.put(shown ? { side: false } : { view: id, side: true }); }}>
               {id === 'scm' && changes > 0 && <b className="calm">{changes > 99 ? '99+' : changes}</b>}
             </RailBtn>
           ))}
-          {withViz && <RailBtn icon="feature" name="Visualizer" on={!pageOpen && w.active === 'viz'} onClick={() => { closePages(); work.showViz(); }} />}
+          {withViz && <RailBtn icon="feature" name="Visualizer" on={!page && w.active === 'viz'} onClick={() => { closePages(); work.showViz(); }} />}
           <hr />
-          <RailBtn icon="bot" name="Agents" tip={needs ? 'Agents: one needs you' : 'Agents at work'} on={agents} onClick={toggle(agents, setAgents)}>
-            {toolbox.length > 0 && <b className={needs ? 'needs' : ''}>{needs ? '!' : toolbox.length}</b>}
-          </RailBtn>
-          <RailBtn icon="team" name="Team" on={team} onClick={toggle(team, setTeam)} />
-          <RailBtn icon="bolt" name="Skills" tip="Skills: how to work in this project" on={skills} onClick={toggle(skills, setSkills)} />
-          <RailBtn icon="memory" name="Memory" tip={asked ? `Memory: ${asked} suggested` : 'Memory: what every agent is told'} on={memory} onClick={toggle(memory, setMemory)}>
-            {asked > 0 && <b>{asked}</b>}
-          </RailBtn>
+          {railPlaces}
           <span className="sp" />
           <RailBtn icon="extensions" name="Extensions" on={ext} onClick={() => setExt(!ext)} />
-          <button data-settings aria-pressed={custom} title={`Settings (${keys('Ctrl+,')})`} aria-label="Settings" onClick={() => setCustom(!custom)}><Ico name="gear" size={19} /></button>
-        </nav>
+          <button data-settings aria-pressed={page === 'settings'} title={withKey('Settings', 'settings')} aria-label="Settings" onClick={() => { setSection('mode'); toggle('settings'); }}><Ico name="gear" size={19} /></button>
+        </nav>}
         <main className="work">
           {cv.error && (
             <div className="notice bad" role="alert">
               <b>That did not work.</b> {cv.error}
             </div>
           )}
-          <Deck />
+          {vibe && !cv.connected && <div className="notice" role="status">Reconnecting to Codeville Server…</div>}
+          {vibe ? <VibeDeck how={part} /> : <Deck />}
           {pages}
-          {custom && <SettingsPanel onClose={() => setCustom(false)} />}
         </main>
       </div>
 
-      <StatusBar claude={claude} claudeTone={link.state === 'active' ? 'go' : link.state === 'installed' ? 'warn' : ''} onClaude={() => setExt(true)} onServer={() => { closePages(); setHub('server'); }} />
+      {!vibe && <StatusBar claude={claude} claudeTone={link.state === 'active' ? 'go' : link.state === 'installed' ? 'warn' : ''} onClaude={() => setExt(true)} onServer={() => { setHub('server'); setPage('hub'); }} />}
       <Palette commands={commands} />
       <QuestionBox />
       <FlashBar />
@@ -359,7 +371,10 @@ function Shell(): JSX.Element {
   );
 }
 
-const VIEWS: [View, IconName, string, string][] = [['explorer', 'files', 'Explorer', 'Ctrl+Shift+E'], ['search', 'search', 'Search', 'Ctrl+Shift+F'], ['scm', 'branch', 'Source control', 'Ctrl+Shift+G']];
+const VIEWS: [View, IconName, string, string][] = [['explorer', 'files', 'Explorer', 'explorer'], ['search', 'search', 'Search', 'find'], ['scm', 'branch', 'Source control', 'scm']];
+type PageId = 'hub' | 'team' | 'skills' | 'memory' | 'agents' | 'how' | 'phones' | 'settings';
+/** What the simple window leaves out: there is no place there where these would show. */
+const NOT_VIBE = new Set(['find', 'usages', 'explorer', 'scm', 'branch', 'term', 'problems', 'tests', 'side', 'panel', 'new', 'newf']);
 
 function RailBtn({ icon, name, tip, on, onClick, children }: { icon: IconName; name: string; tip?: string; on: boolean; onClick: () => void; children?: ReactNode }): JSX.Element {
   return (
@@ -417,6 +432,7 @@ function Welcome(): JSX.Element {
     if (cv.connected) runChecks();
   }, [cv.connected, runChecks]);
 
+  const [both] = useState(!way.get().mode && cv.may('developerMode') && cv.may('vibeMode'));
   const gitMissing = checks?.some((c) => c.required && !c.ok) ?? false;
 
 
@@ -438,6 +454,12 @@ function Welcome(): JSX.Element {
           <ThemePick />
         </header>
 
+        {both && (
+          <section className="wstep" aria-label="How you work">
+            <div className="wsh"><h2>How do you want to work?</h2></div>
+            <ModePick first />
+          </section>
+        )}
         <section className="wstep" aria-label="Open a project">
           <div className="wsh">
             <h2>Open a project</h2>

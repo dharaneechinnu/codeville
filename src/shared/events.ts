@@ -62,6 +62,7 @@ export type CvEvent = Base &
     | { type: 'features'; features: Features }
     | { type: 'checkpoint'; /** Empty when none could be made; `why` says what stopped it. */ checkpoint: string; title: string; why?: string; /** The message only asks for a plan. */ plan?: boolean }
     | { type: 'checkpoint.back'; title: string; files: number; undo: string }
+    | { type: 'handoff'; /** The conversation that was saved for the next one. */ session: string }
     | { type: 'memory'; /** Suggestions of agents that nobody has looked at yet. */ waiting: number }
   );
 

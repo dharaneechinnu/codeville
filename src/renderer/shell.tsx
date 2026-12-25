@@ -1,7 +1,8 @@
 /** The pieces that hold the window together: the panes and their sizes, the status bar, messages, questions, settings. */
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { CvEvent } from '../shared/events.js';
-import { EditorArea, keys, liveEditor } from './editor.js';
+import { EditorArea, liveEditor } from './editor.js';
+import { withKey } from './keymap.js';
 import { Explorer } from './explorer.js';
 import { AgentsRes, Res } from './hud.js';
 import { Ico } from './icons.js';
@@ -10,9 +11,8 @@ import { Panel, useProblems } from './panel.js';
 import { Scm } from './scm.js';
 import { SearchView } from './search.js';
 import { useCv } from './state.js';
-import { ThemePick } from './theme.js';
 import { ChatWidget } from './widgets.js';
-import { hush, prefs, useCursor, usePrefs, useWork, work, type Prefs } from './work.js';
+import { hush, prefs, useCursor, usePrefs, useWork, work } from './work.js';
 
 const SIZES = { side: 270, chat: 400, panel: 250 };
 type Sizes = typeof SIZES;
@@ -123,7 +123,7 @@ export function StatusBar({ claude, claudeTone, onClaude, onServer }: { claude: 
       <span className="sp" />
       {c && (
         <div className="hud" role="group" aria-label="Editor">
-          <Res value={`Line ${c.line}, column ${c.col}${c.selected ? ` (${c.selected} selected)` : ''}`} tip={`Go to a line (${keys('Ctrl+G')})`} onClick={() => openPalette('line')} />
+          <Res value={`Line ${c.line}, column ${c.col}${c.selected ? ` (${c.selected} selected)` : ''}`} tip={withKey('Go to a line', 'line')} onClick={() => openPalette('line')} />
           <Res value={c.spaces ? `Spaces: ${c.spaces}` : 'Tabs'} tip="How this file is indented" tone="opt-wide" />
           <Res value={c.eol} tip={c.eol === 'LF' ? 'Line ends: LF (Linux, macOS)' : 'Line ends: CRLF (Windows)'} tone="opt-wide" />
           <Res value={c.language} tip="Language of this file" tone="opt-wide" />
@@ -175,39 +175,13 @@ export function QuestionBox(): JSX.Element {
   );
 }
 
-export function SettingsPanel({ onClose }: { onClose: () => void }): JSX.Element {
-  const p = usePrefs();
-  const box = useRef<HTMLDivElement>(null);
-  const flip = (k: keyof Prefs, name: string, about = ''): JSX.Element => (
-    <label className="setrow"><input type="checkbox" checked={!!p[k]} onChange={(e) => prefs.set({ [k]: e.target.checked })} /><span>{name}{about && <em>{about}</em>}</span></label>
-  );
-  const off = useCallback((e: Event) => { if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-settings]')) onClose(); }, [onClose]);
-  useEffect(() => { window.addEventListener('pointerdown', off, true); return () => window.removeEventListener('pointerdown', off, true); }, [off]);
-  return (
-    <div className="cust" role="dialog" aria-label="Settings" ref={box}>
-      <div className="custh"><b>Settings</b><span className="sp" /><button className="ico" aria-label="Close" title="Close (Esc)" onClick={onClose}><Ico name="close" size={14} /></button></div>
-      <div className="fl">Theme</div>
-      <ThemePick />
-      <div className="fl">Editor</div>
-      <div className="setnum">
-        <label>Text size<select value={p.size} onChange={(e) => prefs.set({ size: Number(e.target.value) })}>{[11, 12, 13, 14, 15, 16, 18, 20].map((n) => <option key={n}>{n}</option>)}</select></label>
-        <label>Tab size<select value={p.tab} onChange={(e) => prefs.set({ tab: Number(e.target.value) })}>{[2, 3, 4, 8].map((n) => <option key={n}>{n}</option>)}</select></label>
-      </div>
-      {flip('autosave', 'Save by itself', 'A second after you stop typing')}
-      {flip('format', 'Tidy up when saving', 'JavaScript, TypeScript, JSON, CSS and HTML')}
-      {flip('wrap', 'Wrap long lines')}
-      {flip('minimap', 'Small map of the file')}
-      {flip('suggest', 'AI suggestions while typing', 'Each pause is a small request to your model')}
-      <button className="btn sm" onClick={() => window.dispatchEvent(new Event('cv:reset-layout'))}>Reset the sizes of the panes</button>
-    </div>
-  );
-}
-
 /** Runs one of the editor's own commands on the file on the screen. */
 export const editorDoes = (id: string) => (): void => {
   const e = liveEditor();
   e?.focus();
-  void e?.getAction(id)?.run();
+  const own = e?.getAction(id);
+  // Some of the editor's commands ("go to where it is defined") are known only by their name.
+  if (own) void own.run(); else e?.trigger('codeville', id, null);
 };
 
 /** When a part of the window breaks, say so and offer a fresh start. Text that was not saved is kept and comes back. */

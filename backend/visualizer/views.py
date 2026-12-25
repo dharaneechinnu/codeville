@@ -686,6 +686,19 @@ class GitStageView(APIView):
             return _problem_response(err.problem)
 
 
+class GitStartView(APIView):
+    """Starts keeping versions of a project that has none."""
+
+    def post(self, request):
+        s = FolderSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            gitops.begin(s.validated_data["path"])
+        except gitops.GitProblem as err:
+            return _problem_response(err.problem)
+        return Response({"started": True})
+
+
 class GitCommitView(APIView):
     def post(self, request):
         s = CommitSerializer(data=request.data)
@@ -1264,6 +1277,8 @@ class TermView(_Act):
             term.write(d["id"], d["data"])
         elif "cols" in d and "rows" in d:
             term.resize(d["id"], d["cols"], d["rows"])
+        else:
+            return {"busy": term.working(d["id"])}
 
 
 # ---------- running the project, names in the code, phones ----------
@@ -1273,6 +1288,13 @@ class RunTargetsView(_Act):
 
     def act(self, d):
         return code.targets(d["path"])
+
+
+class RunToolsView(APIView):
+    """The tools projects are built with, and whether this computer has them."""
+
+    def get(self, request):
+        return Response({"tools": toolbox.tools(), "helper": toolbox.helper()})
 
 
 def _setup(d: dict, begin) -> dict:

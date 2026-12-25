@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from './api.js';
 import { Ico } from './icons.js';
+import { KitRow, SkillDrafts } from './handoff.js';
 import { useCv } from './state.js';
 
 export type Kind = 'rule' | 'decision' | 'fact' | 'preference';
@@ -245,6 +246,7 @@ function PastRow({ s, onUse, onGone }: { s: PastSession; onUse: () => void; onGo
       ) : (
         <button className="btn sm" onClick={() => setSure(true)}>Remove</button>
       )}
+      <KitRow id={s.id} />
       {brief && <pre className="briefbox" aria-label="What another conversation is told">{brief}</pre>}
     </li>
   );
@@ -341,8 +343,9 @@ export function MemoryPage({ onBack }: { onBack: () => void }): JSX.Element {
           </>
         )}
 
+        <SkillDrafts />
         <h2>Earlier conversations</h2>
-        <p className="pagelead">Use one in the Chat to go on from it, also with another AI. Its notes go with your next message: what you asked, the answers, and the files that changed.</p>
+        <p className="pagelead">Use one in the Chat to go on from it, also with another AI. When a conversation ends, Codeville saves a handoff: what works, what is next, what was decided and which files matter. It goes with your next message.</p>
         <div className="memfind">
           <input id="memory-find" value={past.q} onChange={(e) => past.setQ(e.target.value)} placeholder="Find a conversation" aria-label="Find a conversation" />
           {past.q && past.list && <span className="mut small" role="status">{past.list.length} found by {past.how}</span>}

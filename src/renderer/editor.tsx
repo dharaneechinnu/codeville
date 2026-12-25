@@ -4,6 +4,7 @@ import type * as Monaco from 'monaco-editor';
 import { api } from './api.js';
 import { AIBar } from './aiedit.js';
 import { lineDiff } from './diff.js';
+import { withKey } from './keymap.js';
 import { Ico } from './icons.js';
 import { Md } from './md.js';
 import { useCv } from './state.js';
@@ -19,6 +20,13 @@ type Code = Monaco.editor.IStandaloneCodeEditor;
 let live: Code | null = null;
 /** The code editor on the screen, for the commands and shortcuts of the window. */
 export const liveEditor = (): Code | null => live;
+
+/** Every place that says the name under the cursor. */
+export function findUsages(): void {
+  const at = live?.getPosition();
+  const word = at && live?.getModel()?.getWordAtPosition(at)?.word;
+  if (word) work.search(word, '', true);
+}
 
 export function selection(): Selection | null {
   const m = live?.getModel();
@@ -114,7 +122,7 @@ function Tabs(): JSX.Element {
               <span>{name}</span>
               {more && <em>{more}</em>}
             </button>
-            <button className="tabx" title={d?.dirty ? 'Close (not saved)' : `Close (${keys('Ctrl+W')})`} aria-label={`Close ${name}`} onClick={() => void work.close([t.id])}><i aria-hidden="true" /><Ico name="close" size={13} /></button>
+            <button className="tabx" title={d?.dirty ? 'Close (not saved)' : withKey('Close', 'close')} aria-label={`Close ${name}`} onClick={() => void work.close([t.id])}><i aria-hidden="true" /><Ico name="close" size={13} /></button>
           </div>
         );
       })}
@@ -167,7 +175,7 @@ function Crumbs({ path, doc }: { path: string; doc: Doc | undefined }): JSX.Elem
       <span className="sp" />
       {changedNow && <button className="ico" title="Show what changed" aria-label="Show what changed" onClick={() => work.openDiff(path, false, false)}><Ico name="diff" size={15} /></button>}
       {md && <button className="ico" title="Preview" aria-label="Preview" aria-pressed={previews.has(path)} onClick={() => { previews.has(path) ? previews.delete(path) : previews.add(path); work.put({}); }}><Ico name="eye" size={15} /></button>}
-      {doc?.model && !doc.readonly && <button className="btn sm ib" title={`Change this file with AI (${keys('Ctrl+K')})`} onClick={askAI}><Ico name="sparkle" size={13} /> Edit with AI</button>}
+      {doc?.model && !doc.readonly && <button className="btn sm ib" title={withKey('Change this file with AI', 'ask')} onClick={askAI}><Ico name="sparkle" size={13} /> Edit with AI</button>}
     </div>
   );
 }
@@ -225,6 +233,7 @@ function CodeView({ path, doc }: { path: string; doc: Doc | undefined }): JSX.El
     e.addAction({ id: 'cv.ask', label: 'Edit with AI', contextMenuGroupId: '0_ai', contextMenuOrder: 1, run: askAI });
     e.addAction({ id: 'cv.chat', label: 'Add to the Chat', contextMenuGroupId: '0_ai', contextMenuOrder: 2, precondition: 'editorHasSelection', run: () => toChat(selection()) });
     e.addAction({ id: 'cv.find', label: 'Find in all files', contextMenuGroupId: '0_ai', contextMenuOrder: 3, precondition: 'editorHasSelection', run: () => work.search(selection()?.text.split('\n')[0] ?? '') });
+    e.addAction({ id: 'cv.usages', label: 'Find where it is used', contextMenuGroupId: 'navigation', contextMenuOrder: 2, run: findUsages });
     setFormatter(async (x) => { if (work.get().docs[x]?.model === e.getModel()) await e.getAction('editor.action.formatDocument')?.run(); });
     setEd(e);
     return () => {

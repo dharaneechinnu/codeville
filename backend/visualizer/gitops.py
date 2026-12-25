@@ -104,6 +104,26 @@ def stage(cwd: str, files: list, do_stage: bool) -> None:
         raise GitProblem(problem("Could not change what is staged", [r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "git refused"], "Check the file names, then try again."))
 
 
+LEFT_OUT = "node_modules/\n.venv/\n__pycache__/\ndist/\nbuild/\ntarget/\n.gradle/\n.expo/\n.env\n.env.*\n!.env.example\n*.log\n.DS_Store\n"
+
+
+def begin(cwd: str) -> None:
+    """Starts keeping versions. What is made by programs, and files with keys, stay out from the first version on."""
+    if _git(cwd, "rev-parse", "--is-inside-work-tree").returncode == 0:
+        return
+    r = _git(cwd, "init", timeout=30)
+    if r.returncode != 0:
+        raise GitProblem(problem("Could not start keeping versions", [(r.stderr or "git refused").strip().splitlines()[-1]], "Check that git is installed."))
+    ignore = os.path.join(cwd, ".gitignore")
+    if not os.path.exists(ignore):
+        with open(ignore, "w", encoding="utf-8", newline="\n") as f:
+            f.write(LEFT_OUT)
+    if not _git(cwd, "config", "user.email").stdout.strip():
+        # Git wants a name for each version. This one stays in this project and says nothing about the person.
+        _git(cwd, "config", "user.name", "Codeville")
+        _git(cwd, "config", "user.email", "codeville@localhost")
+
+
 def commit(cwd: str, message: str) -> dict:
     _repo_or_raise(cwd)
     message = message.strip()

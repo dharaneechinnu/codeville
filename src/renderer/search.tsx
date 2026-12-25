@@ -33,6 +33,7 @@ export function SearchView(): JSX.Element {
   });
   useLayoutEffect(() => {
     if (w.find.text && w.find.text !== q) { select.current = true; setQ(w.find.text); }
+    if (w.find.exact) setOn({ case: true, word: true, regex: false });
     if (w.find.include) { setInclude(w.find.include); setMore(true); }
     box.current?.focus();
     box.current?.select();

@@ -9,7 +9,7 @@ export async function request(server: Server, path: string, body: unknown): Prom
   const once = async (a: Address): Promise<{ status: number; data: unknown }> => {
     const r = await fetch(`http://127.0.0.1:${a.port}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { 'content-type': 'application/json', 'x-cv-token': a.token },
+      headers: { 'content-type': 'application/json', 'x-cv-token': a.token, 'x-cv-app': 'vscode' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: r.status, data: await r.json().catch(() => ({})) };
@@ -63,7 +63,7 @@ export function follow(server: Server, on: Follow): () => void {
       over = true;
       later();
     };
-    req = http.get({ host: '127.0.0.1', port: a.port, path: '/stream', headers: { 'x-cv-token': a.token, accept: 'text/event-stream' } }, (res) => {
+    req = http.get({ host: '127.0.0.1', port: a.port, path: '/stream', headers: { 'x-cv-token': a.token, 'x-cv-app': 'vscode', accept: 'text/event-stream' } }, (res) => {
       if (res.statusCode !== 200) {
         res.resume();
         return end();

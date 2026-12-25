@@ -41,5 +41,5 @@ window.cv = {
     vscode.postMessage({ t: 'open-file', root, rel });
     return Promise.resolve(true);
   },
-  openServerPage: () => vscode.postMessage({ t: 'server-page' }),
+  openServerPage: (admin) => vscode.postMessage({ t: 'server-page', admin: admin === true }),
 };

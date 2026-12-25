@@ -256,7 +256,7 @@ def database(args) -> int:
             print(f"Nothing was changed. {err}", file=sys.stderr)
             return 2
         if copied:
-            print("Copied: " + ", ".join(f"{n} {name}" for name, n in copied.items()) + ".")
+            print("Copied: " + ", ".join(f"{n} {name}" for name, n in copied.items() if n) + ".")
         print("Saved. Restart Codeville Server to use it.")
         return 0
     now = db.where()

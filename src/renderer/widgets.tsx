@@ -7,11 +7,12 @@ import { openHub } from './aihub.js';
 import { openEngines, useEngines } from './engines.js';
 import { TeamRunCard, TeamToggle, handleOf, useTeam } from './team.js';
 import { api, inEditor } from './api.js';
-import { keys as keyNames } from './editor.js';
 import { openPalette } from './palette.js';
 import { work } from './work.js';
 import { Attached, ContextPicker, SuggestionCard, remember, type PastSession } from './memory.js';
 import { GoBack } from './checkpoint.js';
+import { GoOn, makeKit, useKits } from './handoff.js';
+import { withKey, keyOf } from './keymap.js';
 import { buildItems, TurnView, UsageRing, type ChatItem, type ChatTurn } from './chat.js';
 
 const OPEN_ICON = (
@@ -86,14 +87,22 @@ const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: 
 const sessionName = (s: Session): string => `${clock(s.start)} · ${s.first ? s.first.slice(0, 26) : 'Claude Code session'}`;
 
 const STARTS: [IconName, string, string, () => void][] = [
-  ['file', 'Open a file', 'Ctrl+P', () => openPalette()],
-  ['search', 'Find in all files', 'Ctrl+Shift+F', () => work.search('')],
-  ['terminal', 'Open a terminal', 'Ctrl+`', () => work.put({ panel: 'terminal' })],
-  ['right', 'Run a command', 'Ctrl+Shift+P', () => openPalette('commands')],
+  ['file', 'Open a file', 'files', () => openPalette()],
+  ['search', 'Find in all files', 'find', () => work.search('')],
+  ['terminal', 'Open a terminal', 'term', () => work.put({ panel: 'terminal' })],
+  ['right', 'Run a command', 'palette', () => openPalette('commands')],
+];
+
+/** The same, for somebody who does not write code. */
+const EASY: [IconName, string][] = [
+  ['feature', 'Make a landing page for my idea: '],
+  ['phone', 'Make this look good on a phone'],
+  ['warn', 'Something is broken. When I '],
+  ['eye', 'Tell me in plain words what this project does'],
 ];
 
 export function ChatWidget(): JSX.Element {
-  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping, features } = useCv();
+  const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping, features, may, mode } = useCv();
   // What is typed stays with its project, so switching projects or restarting does not lose it.
   const draftKey = `cv.chat.draft:${root}`;
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '');
@@ -124,7 +133,8 @@ export function ChatWidget(): JSX.Element {
   const talks = engine === 'claude' || byKey; // has sessions, can ask for permission, and says how full its memory is
   const [engMenu, setEngMenu] = useState(false);
   // Team mode: the prompt goes to the Lead, who picks the specialists it needs.
-  const [teamOn, setTeamOn] = useState(() => localStorage.getItem('cv.chat.team') === '1');
+  const [teamWanted, setTeamOn] = useState(() => localStorage.getItem('cv.chat.team') === '1');
+  const teamOn = teamWanted && may('team');
   const setTeam = (v: boolean): void => {
     setTeamOn(v);
     try {
@@ -156,7 +166,7 @@ export function ChatWidget(): JSX.Element {
     localStorage.setItem('cv.chat.engine', id);
   };
   // "@name" at the start gives the work straight to that agent. While the name is typed, the agents are offered.
-  const callable = (teamInfo?.roles ?? []).filter((r) => r.id !== 'lead' && r.enabled).sort((a, b) => Number(!!b.own) - Number(!!a.own)); // the person's own first
+  const callable = (may('team') ? (teamInfo?.roles ?? []) : []).filter((r) => r.id !== 'lead' && r.enabled).sort((a, b) => Number(!!b.own) - Number(!!a.own)); // the person's own first
   const typing = /^@([a-z0-9-]*)$/i.exec(text);
   const offered = typing ? callable.filter((r) => handleOf(r).startsWith(typing[1]!.toLowerCase()) || r.label.toLowerCase().startsWith(typing[1]!.toLowerCase())) : [];
   // "/name" uses one of the project's skills. The list is read again each time a / is typed, so a new skill is there.
@@ -168,7 +178,7 @@ export function ChatWidget(): JSX.Element {
   }, [slashing, root]);
   const options = [
     ...offered.map((r) => ({ id: r.id, put: `@${handleOf(r)} `, about: r.job, color: r.color as string | undefined })),
-    ...(slashing ? [...skillList.map((k) => ({ id: k.name, put: `/${k.name} `, about: k.description, color: undefined })), { id: 'remember', put: '/remember ', about: 'Tells every agent something from now on.', color: undefined }].filter((o) => o.id.includes(slash)) : []),
+    ...(slashing ? [...skillList.map((k) => ({ id: k.name, put: `/${k.name} `, about: k.description, color: undefined })), { id: 'remember', put: '/remember ', about: 'Tells every agent something from now on.', color: undefined }, ...(may('handoff') ? [{ id: 'handoff', put: '/handoff', about: 'Saves where this conversation stands, so another one or another AI can go on.', color: undefined }] : [])].filter((o) => o.id.includes(slash)) : []),
   ];
   const [at, setAt] = useState(0);
   useEffect(() => setAt(0), [text]);
@@ -187,6 +197,7 @@ export function ChatWidget(): JSX.Element {
     window.addEventListener('cv:attach', on);
     return () => window.removeEventListener('cv:attach', on);
   }, []);
+  const kits = useKits();
   const [early, setEarly] = useState(false);
   // Another part of the app, or VS Code, puts a request in the box. It is never sent without the person.
   useEffect(() => {
@@ -305,6 +316,14 @@ export function ChatWidget(): JSX.Element {
   const go = async (): Promise<void> => {
     const prompt = text.trim();
     if (!prompt || !root || agentRunning) return;
+    if (/^\/handoff\s*$/i.exec(prompt) && may('handoff')) {
+      if (!shownId || picked === 'new') return setNote({ kind: 'err', title: 'There is nothing to hand over yet', next: 'Ask something first.' });
+      setText('');
+      requestAnimationFrame(grow);
+      const kit = await makeKit(root, shownId);
+      if (kit) setNote({ kind: 'ok', title: 'The handoff is saved', next: kit.working ? 'Your AI is adding what works and what is next. Read it on the Memory page.' : 'Read it on the Memory page, or start a new session and go on from it.' });
+      return;
+    }
     const keepIt = /^\/remember\s+([\s\S]+)$/i.exec(prompt)?.[1];
     if (keepIt) {
       try {
@@ -393,6 +412,8 @@ export function ChatWidget(): JSX.Element {
           title="New session"
           aria-label="New session"
           onClick={() => {
+            // The conversation that ends leaves its handoff, memories and skill for later ones.
+            if (shownId && picked !== 'new' && shown.length && may('handoff') && kits?.settings.auto) void makeKit(root, shownId, true);
             clearPending();
             setNewSince(Date.now());
             setPicked('new');
@@ -409,7 +430,7 @@ export function ChatWidget(): JSX.Element {
           <p className="mut">{teamOn ? 'Describe a feature or a fix. The Lead picks the specialists it needs and shows you its pick before anyone starts.' : engine === 'claude' ? 'Tell Claude Code what to build. It runs on this computer with your own sign-in, remembers this conversation, and everything it does shows up here.' : byKey ? `Tell ${engineLabel} what to build. It works in this folder with your own key, remembers this conversation, and asks before it runs a command.` : `Tell ${engineLabel} what to build. It runs on this computer with your own sign-in, and what it prints shows up here.`}</p>
         )}
         {root && engine === 'claude' && !link.claudeFound && (
-          <div className="cc err"><b>No AI is connected yet</b><div><i>Next</i>Paste an API key in the AI Hub, or install Claude Code and restart Codeville.</div><div className="mbtn"><button onClick={() => openHub('free')}>Open the AI Hub</button></div></div>
+          <div className="cc info"><b>No AI is connected yet</b><div><i>Next</i>Paste an API key in the AI Hub, or install Claude Code and restart Codeville.</div><div className="mbtn"><button onClick={() => openHub('free')}>Open the AI Hub</button></div></div>
         )}
         {root && engine === 'claude' && link.claudeFound && !link.signedIn && (
           <div className="cc err"><b>Claude Code is not signed in</b><div><i>Next</i>Open a terminal, run `claude` and sign in. This message goes away by itself.</div></div>
@@ -451,7 +472,8 @@ export function ChatWidget(): JSX.Element {
 
       <div className="composer">
         {note && note.from !== 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
-        <SuggestionCard />
+        {root && shown.length === 0 && !agentRunning && !text && !attached.length && may('handoff') && <GoOn not={[]} />}
+        {may('memory') && <SuggestionCard />}
         {confirm && (
           <div className="cc info">
             <b>Run {called ? called.label : teamOn ? 'the team' : engineLabel} in this folder?</b>
@@ -523,8 +545,8 @@ export function ChatWidget(): JSX.Element {
             }}
           />
           <div className="pbar">
-            <ContextPicker picked={attached} onPick={attach} />
-            <TeamToggle on={teamOn} onChange={setTeam} />
+            {may('memory') && <ContextPicker picked={attached} onPick={attach} />}
+            {may('team') && <TeamToggle on={teamOn} onChange={setTeam} />}
             {!teamOn && (
               <button className="ch team" aria-pressed={planOn} aria-label="Plan first" onClick={() => setPlan(!planOn)} title={planOn ? 'Plan is on: the agent only reads, and answers with a plan' : 'Plan first: see the plan before anything is changed'}>
                 <Ico name="plan" size={13} /> <span>Plan</span>
@@ -602,7 +624,8 @@ export function ChatWidget(): JSX.Element {
       </div>
       {fresh && (
         <div className="starts" role="group" aria-label="Or start here">
-          {STARTS.map(([icon, name, k, run]) => <button key={name} onClick={run}><Ico name={icon} size={14} /><span>{name}</span><kbd>{keyNames(k)}</kbd></button>)}
+          {mode === 'vibe' ? EASY.map(([icon, what]) => <button key={what} onClick={() => { setText(what); requestAnimationFrame(() => { grow(); box.current?.focus(); box.current?.setSelectionRange(what.length, what.length); }); }}><Ico name={icon} size={14} /><span>{what.endsWith('I ') ? `${what.trim()}…` : what.replace(/[: ]+$/, '')}</span></button>)
+            : STARTS.filter(([, , id]) => id !== 'term' || may('terminal')).map(([icon, name, id, run]) => <button key={name} title={withKey(name, id)} onClick={run}><Ico name={icon} size={14} /><span>{name}</span><kbd>{keyOf(id)}</kbd></button>)}
         </div>
       )}
     </div>

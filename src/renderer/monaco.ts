@@ -5,6 +5,7 @@ import CssWorker from 'monaco-editor/language/css/css.worker.js?worker';
 import HtmlWorker from 'monaco-editor/language/html/html.worker.js?worker';
 import JsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
 import TsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
+import { InMemoryTextModelService as Texts } from 'monaco-editor/editor/common/services/inMemoryTextModelService.js';
 import { api } from './api.js';
 import { prefs, work } from './work.js';
 
@@ -80,6 +81,88 @@ monaco.languages.registerInlineCompletionsProvider('*', {
     }
   },
   disposeInlineCompletions: () => undefined,
+});
+
+// ---------- where a name is written: for the languages of the project, across its files ----------
+interface Place { path: string; line: number; col: number; len: number; text: string; name: string }
+const kept = new Map<string, { at: number; places: Promise<Place[]> }>();
+function placesOf(name: string, file: string, line: number): Promise<Place[]> {
+  const key = `${work.get().root}|${file}|${line}|${name}`;
+  const was = kept.get(key);
+  if (was && Date.now() - was.at < 15_000) return was.places;
+  if (kept.size > 200) kept.clear();
+  const places = api<{ places: Place[] }>('/api/code/definition', { path: work.get().root, name, file, line }).then((r) => r.places).catch(() => []);
+  kept.set(key, { at: Date.now(), places });
+  return places;
+}
+/** These know the names of an open file themselves; the server adds the other files. */
+const OWN = new Set(['typescript', 'javascript']);
+const LANGS = ['java', 'kotlin', 'python', 'go', 'rust', 'csharp', 'php', 'ruby', 'swift', 'dart', 'scala', 'cpp', 'c', 'typescript', 'javascript'];
+const uriOf = (path: string): monaco.Uri => monaco.Uri.parse(`file:///${path.split('/').map(encodeURIComponent).join('/')}`);
+
+monaco.languages.registerDefinitionProvider(LANGS, {
+  provideDefinition: async (model, pos) => {
+    const path = work.pathOf(model);
+    const word = model.getWordAtPosition(pos)?.word;
+    if (!path || !word) return null;
+    const best = (await placesOf(word, path, pos.lineNumber))[0];
+    if (!best || (OWN.has(model.getLanguageId()) && best.path === path)) return null;
+    return { uri: best.path === path ? model.uri : uriOf(best.path), range: new monaco.Range(best.line, best.col, best.line, best.col + best.len) };
+  },
+});
+monaco.languages.registerHoverProvider(LANGS.filter((l) => !OWN.has(l)), {
+  provideHover: async (model, pos) => {
+    const path = work.pathOf(model);
+    const word = model.getWordAtPosition(pos);
+    if (!path || !word) return null;
+    const best = (await placesOf(word.word, path, pos.lineNumber))[0];
+    if (!best || (best.path === path && best.line === pos.lineNumber)) return null;
+    return {
+      range: new monaco.Range(pos.lineNumber, word.startColumn, pos.lineNumber, word.endColumn),
+      contents: [{ value: `\`\`\`${model.getLanguageId()}\n${best.text.trim()}\n\`\`\`` }, { value: `${best.path}, line ${best.line}` }],
+    };
+  },
+});
+// The editor would only look among its open texts; Codeville opens the file in a tab.
+monaco.editor.registerEditorOpener({
+  openCodeEditor: (_from, uri, sel) => {
+    const path = decodeURIComponent(uri.path).replace(/^\//, '');
+    const range = sel && 'startLineNumber' in sel ? { line: sel.startLineNumber, col: sel.startColumn } : sel ? { line: sel.lineNumber, col: sel.column } : {};
+    work.open(path, range);
+    return true;
+  },
+});
+
+// Holding Ctrl over a name shows the lines it stands for. When that file is not open, it is read just for this.
+const openText = Texts.prototype.createModelReference;
+Texts.prototype.createModelReference = async function (uri) {
+  if (uri.scheme !== 'file' || monaco.editor.getModel(uri)) return openText.call(this, uri);
+  const { text } = await api<{ text: string }>('/api/file', { path: work.get().root, file: decodeURIComponent(uri.path).replace(/^\//, '') }).catch(() => ({ text: '' }));
+  const seen = monaco.editor.createModel(text, undefined, uri.with({ scheme: 'cv-seen', fragment: String(Math.random()) }));
+  return { object: { textEditorModel: seen }, dispose: () => seen.dispose() };
+};
+
+// ---------- the parts of a file, for "Go to a symbol in this file" ----------
+const PARTS: [RegExp, monaco.languages.SymbolKind][] = [
+  [/^\s*(?:(?:public|private|protected|internal|abstract|final|sealed|static|open|data|export|pub|partial)\s+)*(?:class|interface|enum|record|struct|trait|object|type)\s+([A-Za-z_$][\w$]*)/, monaco.languages.SymbolKind.Class],
+  [/^\s*(?:(?:public|private|protected|internal|abstract|final|static|open|override|suspend|async|pub|synchronized|export)\s+)*(?:def|func|fun|fn|function)\s+(?:\([^)]*\)\s*)?([A-Za-z_$][\w$]*)/, monaco.languages.SymbolKind.Function],
+  [/^\s+(?:@\w+\s+)*(?:(?:public|private|protected|internal|abstract|final|static|synchronized|default|override|virtual|async)\s+)*(?!return|new|else|throw|await|case)[A-Za-z_][\w.]*(?:<[^()]*>)?(?:\[\])*\s+([A-Za-z_]\w*)\s*\([^;]*$/, monaco.languages.SymbolKind.Method],
+];
+monaco.languages.registerDocumentSymbolProvider(LANGS.filter((l) => !OWN.has(l)), {
+  provideDocumentSymbols: (model) => {
+    const out: monaco.languages.DocumentSymbol[] = [];
+    for (let n = 1; n <= Math.min(model.getLineCount(), 20_000); n++) {
+      const text = model.getLineContent(n);
+      for (const [re, kind] of PARTS) {
+        const name = re.exec(text)?.[1];
+        if (!name) continue;
+        const range = new monaco.Range(n, 1, n, model.getLineMaxColumn(n));
+        out.push({ name, detail: '', kind, tags: [], range, selectionRange: range });
+        break;
+      }
+    }
+    return out;
+  },
 });
 
 export { monaco };

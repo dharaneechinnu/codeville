@@ -109,7 +109,7 @@ class Panel implements vscode.WebviewViewProvider {
       for (const q of this.queue.splice(0)) void web?.postMessage(q);
     } else if (m.t === 'open-file' && typeof m.root === 'string' && typeof m.rel === 'string') {
       await openFile(m.root, m.rel);
-    } else if (m.t === 'server-page') void vscode.commands.executeCommand('codeville.serverPage');
+    } else if (m.t === 'server-page') void vscode.commands.executeCommand('codeville.serverPage', m.admin === true);
     else if (m.t === 'setup') await this.setup();
     else if (m.t === 'retry') await this.show();
     else if (m.t === 'log') this.log.show();
@@ -323,9 +323,13 @@ export function activate(ctx: vscode.ExtensionContext): { server: Server; panel:
       const f = await vscode.window.showWorkspaceFolderPick({ placeHolder: 'The folder Codeville works in' });
       if (f?.uri.scheme === 'file') panel.choose(f.uri.fsPath);
     }),
-    cmd('codeville.serverPage', async () => {
+    cmd('codeville.serverPage', async (admin?: unknown) => {
       const a = await server.address().catch(() => null);
-      if (a) await vscode.env.openExternal(vscode.Uri.parse(`http://127.0.0.1:${a.port}/`));
+      if (!a) return;
+      // The way into the admin portal carries its key, so the server is asked for it only when it is needed.
+      const r = admin === true ? await request(server, '/api/portal', {}) : null;
+      const path = (r?.data as { path?: string } | undefined)?.path ?? '';
+      await vscode.env.openExternal(vscode.Uri.parse(`http://127.0.0.1:${a.port}${path.startsWith('/admin#key=') ? path : '/'}`));
     }),
     cmd('codeville.showLog', () => log.show()),
   );

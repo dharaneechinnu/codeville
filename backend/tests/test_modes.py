@@ -427,3 +427,40 @@ def test_what_git_ignores_is_not_the_project(shop):
     put(shop, {".gitignore": "/made/\n", "made/copy.py": "x = 1\n"})
     commit(shop)
     assert not any("made" in x["path"] for x in explain.overview(str(shop))["folders"])
+
+
+# ---------- the small things the simple window needs ----------
+
+def test_versions_start_without_keys_in_them(auth, shop):
+    put(shop, {".env": "KEY=1\n", "node_modules/a/index.js": "x\n"})
+    assert ask(auth, "/api/git/start", shop).json() == {"started": True}
+    changes = ask(auth, "/api/git/changes", shop).json()["files"]
+    names = {f["path"] for f in changes}
+    assert ".gitignore" in names and not any(".env" in n or "node_modules" in n for n in names)
+    ask(auth, "/api/git/stage", shop, files=sorted(names), stage=True)
+    assert ask(auth, "/api/git/commit", shop, message="First").json()["files"] == len(names)
+    assert ask(auth, "/api/git/start", shop).status_code == 200
+
+
+@unix
+def test_a_terminal_says_whether_a_program_runs(auth, shop):
+    from visualizer import term
+
+    t = ask(auth, "/api/term/open", shop).json()
+    try:
+        state = lambda: auth.post("/api/term", {"id": t["id"]}, format="json").json()["busy"]  # noqa: E731
+        until(lambda: state() is False)
+        auth.post("/api/term", {"id": t["id"], "data": "sleep 30\n"}, format="json")
+        until(lambda: state() is True)
+    finally:
+        term.close(t["id"])
+
+
+def test_the_settings_show_which_tools_are_here(auth, monkeypatch):
+    from visualizer import toolbox
+
+    monkeypatch.setattr(toolbox, "which", lambda name: "/x/node" if name == "node" else None)
+    monkeypatch.setattr(toolbox, "java_home", lambda at_least=0: None)
+    monkeypatch.setattr(toolbox, "run", lambda args, *a, **k: (0, "v22.11.0"))
+    tools = {t["kind"]: t["version"] for t in auth.get("/api/run/tools").json()["tools"]}
+    assert tools == {"java": "", "maven": "", "gradle": "", "node": "22.11.0"}

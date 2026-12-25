@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Activity, Analysis, Features } from '../shared/types.js';
+import type { Activity, Analysis, Features, Me } from '../shared/types.js';
 import type { CvEvent, Problem } from '../shared/events.js';
 import { api, bridge, useEventStream, type LivePart, type OutputLine } from './api.js';
 import type { Town } from './town.js';
+import { modeOf, useWay, type Mode } from './mode.js';
 import { work } from './work.js';
 
 export interface ChangedFile {
@@ -39,6 +40,12 @@ interface Ctx {
   connected: boolean;
   /** What the admin has switched on. Everything is off until the server says otherwise. */
   features: Features;
+  /** Who the server thinks is in front of the window, and whether the admin has paused it. */
+  me: Me | null;
+  setMe: (m: Me) => void;
+  /** Whether the admin leaves a part on. */
+  may: (part: string) => boolean;
+  mode: Mode;
   busy: boolean;
   error: string;
   git: GitChanges | null;
@@ -137,15 +144,32 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
 
   const { events, output, live, connected } = useEventStream(useCallback((e: CvEvent) => townRef.current?.handleEvent(e), []));
 
-  const [features, setFeatures] = useState<Features>({ visualizer: false, testVisualizer: false });
+  const [me, setMe] = useState<Me | null>(null);
+  const features = useMemo<Features>(() => me?.features ?? { visualizer: false, testVisualizer: false }, [me]);
+  const may = useCallback((part: string) => features[part] !== false, [features]);
   useEffect(() => {
     // Asked again after a reconnect: a change made while the window was cut off would be missed otherwise.
-    if (connected) void api<{ features: Features }>('/api/features').then((r) => setFeatures(r.features)).catch(() => undefined);
+    if (connected) void api<Me>('/api/features').then((r) => setMe(r)).catch(() => undefined);
   }, [connected]);
   const lastFeatures = useMemo(() => [...events].reverse().find((e) => e.type === 'features')?.id ?? '', [events]);
   useEffect(() => {
-    if (lastFeatures) void api<{ features: Features }>('/api/features').then((r) => setFeatures(r.features)).catch(() => undefined);
+    if (lastFeatures) void api<Me>('/api/features').then((r) => setMe(r)).catch(() => undefined);
   }, [lastFeatures]);
+  // While it is paused the live stream is cut off too, so ask now and then whether it goes on.
+  const paused = me?.open === false;
+  useEffect(() => {
+    if (!paused) return undefined;
+    const t = window.setInterval(() => void api<Me>('/api/features').then(setMe).catch(() => undefined), 5000);
+    return () => window.clearInterval(t);
+  }, [paused]);
+  const chosen = useWay();
+  const mode = modeOf(chosen, features);
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (!me || greeted.current) return;
+    greeted.current = true;
+    void api('/api/me', { mode: chosen.mode || 'developer', platform: navigator.platform }).catch(() => undefined);
+  }, [me, chosen.mode]);
 
   const [activity, setActivity] = useState<Activity | null>(null);
   const reloadActivity = useCallback(async () => {
@@ -367,7 +391,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   }, [root, editorDocked, editorOpen]);
 
   const value: Ctx = {
-    root, analysis, events, output, connected, features, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
+    root, analysis, events, output, connected, features, me, setMe, may, mode, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
     editorOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
     sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping, activity, reloadActivity,
   };
