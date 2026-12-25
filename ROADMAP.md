@@ -25,7 +25,8 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 - [x] **Admin portal with people** — invites, every feature per person or for everybody, pausing one person or the whole app.
 - [~] **Android and iPhone** — guided setup with one button, the phone inside Codeville. Tested with stand-ins for Google's
       and Apple's tools. Left: a real emulator on Windows, a real simulator on a Mac.
-- [ ] **Try it with real keys, on Windows** — so far it ran on Linux against a stand-in provider only.
+- [~] **Try it with real keys, on Windows** — every release is installed and tried on Windows with a stand-in provider
+      (`scripts/check-install.mjs`). Left: a real key.
 - [ ] **Encrypt saved keys** — `ai.json` is readable only by the user, but it is plain text.
 - [ ] **A licence** — the repository has none. OpenCode's MIT licence text ships next to it.
 - [ ] **Launch site** — it shows the town, which is now off by default.

@@ -72,6 +72,19 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           ls -l release
 
+      - name: Install it, open it and let its agent do a job
+        run: node scripts/check-install.mjs release/Codeville-Setup-${{ steps.files.outputs.version }}.exe
+        timeout-minutes: 12
+
+      - name: Keep the pictures of that check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-pictures
+          path: release/check/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Keep the installer with this run
         uses: actions/upload-artifact@v4
         with:
@@ -92,7 +105,9 @@ jobs:
             ## Install on Windows
             1. Download **Codeville-Setup-${{ steps.files.outputs.version }}.exe** below.
             2. Run it. The installer is not code signed yet, so Windows SmartScreen may warn: choose **More info**, then **Run anyway**.
-            3. On first run, the welcome screen checks Git, Claude Code and Node.js and connects the Claude Code plugin.
+            3. Choose how you want to work, **Vibe coder** or **Developer**.
+            4. Connect an AI: paste a key from any provider, use a model on your computer, or an account you already have.
+            5. Open a folder and say what you want to build.
 
             ## Inside VS Code or Cursor
             Download **codeville-vscode.vsix**. In the editor open Extensions, the `…` menu, **Install from VSIX**.
