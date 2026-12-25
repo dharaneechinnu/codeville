@@ -262,7 +262,9 @@ def _drafts(f: dict) -> list:
                     "# Write tests\n\nExisting tests to follow:\n\n" + "\n".join(f"- `{p}`" for p in tests[:8])
                     + "\n\nRead one that is close to your change and copy its layout, names and helpers. Test what a person would notice: the normal "
                       "case, the edges, and what happens when it goes wrong."))
-    return out
+    from . import handoff
+
+    return [*out, handoff.skill_draft(f)]
 
 
 def build(root: str) -> dict:

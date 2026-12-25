@@ -13,7 +13,7 @@ from .events import stamp
 log = logging.getLogger(__name__)
 
 
-NOT_KEPT = frozenset({"agent.run", "memory"})  # agent.run: kept, it would come back as an agent still working
+NOT_KEPT = frozenset({"agent.run", "memory", "handoff"})  # agent.run: kept, it would come back as an agent still working
 
 
 def _as_ended(e: dict) -> dict:

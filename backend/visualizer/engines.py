@@ -171,7 +171,9 @@ def plan_command(engine: str, model: Optional[str] = None, exe: Optional[str] = 
 
 
 def child_env(quiet: bool = False) -> dict:
-    env = dict(os.environ)
+    from . import toolbox
+
+    env = toolbox.env()
     env["NO_COLOR"] = "1"
     for name in ("PWD", "OLDPWD"):
         env.pop(name, None)  # the server's folder, not the child's: OpenCode would work there instead of in the project

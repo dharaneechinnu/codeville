@@ -41,7 +41,7 @@ def team_home(tmp_path, monkeypatch):
 
 def test_skills_are_built_from_facts(auth, project):
     r = auth.post("/api/skills/build", {"path": str(project)}, format="json").json()
-    assert r["written"] == ["project-guide", "check-your-work", "write-tests"]
+    assert r["written"] == ["project-guide", "check-your-work", "write-tests", "handoff"]
     by = {s["name"]: s for s in r["skills"]}
     assert "npm run lint" in by["check-your-work"]["body"] and "pytest" in by["check-your-work"]["body"]
     assert "React" in by["project-guide"]["body"] and "tests/test_cart.py" in by["write-tests"]["body"]
@@ -55,7 +55,7 @@ def test_a_skill_a_person_edited_is_never_written_over(project):
     f.write_text(f.read_text() + "\nAlways run make.\n")
     (project / ".claude/skills/write-tests/SKILL.md").write_text("mine\n")
     again = skills.build(str(project))
-    assert again["written"] == ["project-guide"] and set(again["kept"]) == {"check-your-work", "write-tests"}
+    assert again["written"] == ["project-guide", "handoff"] and set(again["kept"]) == {"check-your-work", "write-tests"}
     assert "Always run make." in f.read_text()
     assert {s["name"]: s["edited"] for s in skills.list_skills(str(project))}["check-your-work"] is True
 

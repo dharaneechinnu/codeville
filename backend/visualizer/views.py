@@ -24,9 +24,10 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import _handles, run_command, stop_run
-from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, files, gitops, joined, keyagent, memory, myagents, people, projects, sessions, skills, team, term
+from . import activity, agent, ai, checkpoints, code, connector, database, doctor, engines, explain, features, files, gitops, handoff, joined, keyagent, memory, myagents, people, phones, projects, sessions, skills, team, term, toolbox
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
+    ExplainSerializer, HandoffSerializer, HandoffSettingsSerializer, HandoffSkillSerializer, NameSerializer, PhoneSerializer, PhoneSetupSerializer, SetupSerializer,
     BranchSerializer, CompleteSerializer, FileMakeSerializer, FileRenameSerializer, FolderListSerializer, ReplaceSerializer, SearchSerializer, TermOpenSerializer, TermSerializer, VersionsSerializer,
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CheckpointSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
     AgentAllowSerializer, AgentDraftSerializer, AgentFileSerializer, AgentTellSerializer, AgentTrySerializer, SkillDraftSerializer, SkillSaveSerializer, SkillTrySerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
@@ -1069,7 +1070,7 @@ class SessionBriefView(APIView):
         s = SessionIdSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         try:
-            return Response({"brief": sessions.brief(sessions.project_of(s.validated_data["path"]), s.validated_data["id"])})
+            return Response({"brief": sessions.brief(sessions.project_of(s.validated_data["path"]), s.validated_data["id"], True)})
         except sessions.NotFound as err:
             return Response({"error": err.problem["what"], "problem": err.problem}, status=404)
 
@@ -1097,8 +1098,10 @@ class _Act(APIView):
         s.is_valid(raise_exception=True)
         try:
             return Response(self.act(s.validated_data) or {"ok": True})
-        except (files.FileProblem, checkpoints.CheckpointProblem, term.TermProblem, ai.AIProblem) as err:
+        except (files.FileProblem, checkpoints.CheckpointProblem, term.TermProblem, ai.AIProblem, toolbox.ToolProblem, handoff.HandoffProblem, explain.ExplainProblem, skills.SkillProblem) as err:
             return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
+        except sessions.NotFound as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=404)
         except gitops.GitProblem as err:
             return _problem_response(err.problem)
 
@@ -1261,3 +1264,153 @@ class TermView(_Act):
             term.write(d["id"], d["data"])
         elif "cols" in d and "rows" in d:
             term.resize(d["id"], d["cols"], d["rows"])
+
+
+# ---------- running the project, names in the code, phones ----------
+
+class RunTargetsView(_Act):
+    """The ways to run this project, and what is missing for them."""
+
+    def act(self, d):
+        return code.targets(d["path"])
+
+
+def _setup(d: dict, begin) -> dict:
+    """Starts a setup, answers what it asks, or stops it."""
+    if d["stop"]:
+        toolbox.stop(d.get("id", ""))
+    elif d.get("yes") is not None:
+        toolbox.answer(d.get("id", ""), d["yes"])
+    elif d.get("kind"):
+        begin(d)
+    return {"job": toolbox.current()}
+
+
+class RunSetupView(_Act):
+    takes = SetupSerializer
+
+    def act(self, d):
+        return _setup(d, lambda d: toolbox.set_up(d["kind"], hub, d["helps"]))
+
+
+class CodeDefinitionView(_Act):
+    takes = NameSerializer
+
+    def act(self, d):
+        return code.definitions(d["path"], d["name"], d["file"], d["line"])
+
+
+class CodeSymbolsView(_Act):
+    takes = NameSerializer
+
+    def act(self, d):
+        return code.symbols(d["path"], d["name"])
+
+
+class CodeUsagesView(_Act):
+    takes = NameSerializer
+
+    def act(self, d):
+        return code.usages(d["path"], d["name"])
+
+
+class PhonesView(_Act):
+    def act(self, d):
+        return phones.show(d["path"])
+
+
+class PhonesSetupView(_Act):
+    takes = PhoneSetupSerializer
+
+    def act(self, d):
+        return _setup(d, lambda d: phones.set_up(d["kind"], d["licence"], d["helps"], hub))
+
+
+class PhoneView(_Act):
+    """One phone: on, off, its screen, a touch, a site or the app on it, and why the app broke."""
+
+    takes = PhoneSerializer
+
+    def act(self, d):
+        if d["act"] == "start":
+            phones.start(d["id"])
+        elif d["act"] == "stop":
+            phones.stop(d["id"])
+        elif d["act"] == "screen":
+            return phones.screen(d["id"])
+        elif d["act"] == "touch":
+            phones.touch(d["id"], d)
+        elif d["act"] == "web":
+            phones.open_web(d["id"], d["port"])
+        elif d["act"] == "app":
+            return {"app": phones.open_app(d["id"], d["path"], d["cwd"])}
+        else:
+            return {"text": phones.crash(d["id"])}
+
+
+# ---------- what a finished conversation leaves behind ----------
+
+class HandoffsView(_Act):
+    def act(self, d):
+        return {"kits": handoff.listing(d["path"]), "settings": handoff.settings(), "helper": toolbox.helper()}
+
+
+class HandoffMakeView(_Act):
+    takes = HandoffSerializer
+
+    def act(self, d):
+        return {"kit": handoff.make(d["path"], d["id"], hub, d["ai"])}
+
+
+class HandoffOneView(_Act):
+    takes = HandoffSerializer
+
+    def act(self, d):
+        return handoff.one(d["path"], d["id"])
+
+
+class HandoffFileView(_Act):
+    takes = HandoffSerializer
+
+    def act(self, d):
+        out = handoff.write_file(*handoff.for_file(d["path"], d["id"]))
+        _mine(out, "edit")
+        return {"file": out}
+
+
+class HandoffSkillView(_Act):
+    takes = HandoffSkillSerializer
+
+    def act(self, d):
+        if d["drop"]:
+            handoff.drop_skill(d["path"], d["id"])
+            return {"dropped": True}
+        return {"skill": handoff.keep_skill(d["path"], d["id"], d["name"], d["description"], d["body"])}
+
+
+class HandoffSettingsView(_Act):
+    takes = HandoffSettingsSerializer
+
+    def act(self, d):
+        return handoff.save_settings(d)
+
+
+# ---------- how it works ----------
+
+class ExplainView(_Act):
+    def act(self, d):
+        return explain.overview(d["path"])
+
+
+class ExplainOneView(_Act):
+    takes = ExplainSerializer
+
+    def act(self, d):
+        return explain.one(d["path"], d["kind"], d["id"].strip("/"))
+
+
+class ExplainWordsView(_Act):
+    takes = ExplainSerializer
+
+    def act(self, d):
+        return explain.words(d["path"], d["kind"], d["id"].strip("/"), d["simple"], hub)

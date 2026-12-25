@@ -108,9 +108,10 @@ def start(port_arg: int | None) -> None:
     if db.where()["problem"]:
         print(f"Postgres did not answer, so this start uses the file on this computer: {db.where()['problem']}", flush=True)
     hub.load_from_db()
-    from visualizer import joined
+    from visualizer import handoff, joined
 
     joined.watch(hub)
+    handoff.watch(hub)
     hosts = listen_on(cfg)
     wanted = port_arg or cfg["port"]
     port = free_port(wanted, hosts)

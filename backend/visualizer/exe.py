@@ -27,7 +27,9 @@ def _extra_dirs() -> list:
 def find_exe(name: str) -> Optional[str]:
     names = [name + ext for ext in (".exe", ".cmd", ".bat")] if os.name == "nt" else []
     names.append(name)
-    for path in (None, os.pathsep.join(_extra_dirs())):
+    from . import toolbox
+
+    for path in (None, os.pathsep.join([*_extra_dirs(), *toolbox.paths()])):
         for n in names:
             found = shutil.which(n, path=path)
             if found:

@@ -159,9 +159,15 @@ def _team(s) -> list:
     return out
 
 
-def brief(project: str, sid: str) -> str:
-    """The page another agent reads. Secrets are taken out, and it never grows past BRIEF_MAX."""
+def brief(project: str, sid: str, handed: bool = False) -> str:
+    """The page another agent reads. `handed` takes the handoff when the conversation left one. Secrets are taken out, and it never grows past BRIEF_MAX."""
     s = _get(project, sid)
+    if handed:
+        from . import handoff
+
+        text = handoff.for_brief(s)
+        if text:
+            return _cut(text, BRIEF_MAX)
     head = f"{s.title or 'Conversation'} ({s.agent or 'agent'}, {_when(s.last)})"
     parts = _team(s) if s.agent == "Team" else _talk(s)
     # The newest matters most: when it is too long, the older turns go first.
@@ -172,9 +178,10 @@ def brief(project: str, sid: str) -> str:
 
 def remove(project: str, sid: str, hub) -> None:
     """Forgets a conversation here: its row and everything that was kept of it."""
-    from .models import Event
+    from .models import Event, Kit
 
     s = _get(project, sid)
+    Kit.objects.filter(session=sid).delete()
     if s.agent == "Team":
         Event.objects.filter(type="team.run", payload__run__id=sid).delete()
     else:

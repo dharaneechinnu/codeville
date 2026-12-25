@@ -6,6 +6,7 @@ from ..events import problem
 from .checks import parse_build_output, parse_git_status, parse_lint_output, parse_typecheck_output
 from .common import (
     ParsedRun,
+    JAVA_TOOL,
     ParsedStep,
     classify_command,
     find_file_line,
@@ -13,6 +14,7 @@ from .common import (
     relativize_run,
     strip_ansi,
 )
+from .java import parse_java_build, parse_java_test
 from .test_output import parse_test_output
 
 __all__ = [
@@ -25,6 +27,8 @@ __all__ = [
 def parse_command_output(command: str, output: str, exit_code: Optional[int] = None) -> ParsedRun:
     """Picks the right parser for a command and reads its finished output."""
     kind = classify_command(command)
+    if JAVA_TOOL.search(command.lower()) and kind in ("test", "build"):
+        return (parse_java_test if kind == "test" else parse_java_build)(output, exit_code)
     if kind == "test":
         return parse_test_output(output, exit_code)
     if kind == "lint":

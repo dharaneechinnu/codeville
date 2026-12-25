@@ -260,3 +260,69 @@ class SessionFindSerializer(FolderSerializer):
 
 class SessionIdSerializer(FolderSerializer):
     id = serializers.CharField(max_length=80)
+
+
+# ---------- running, code, phones, handoffs and how it works ----------
+
+class SetupSerializer(FolderSerializer):
+    kind = serializers.ChoiceField(choices=["java", "maven", "gradle", "node"], required=False)
+    helps = serializers.BooleanField(default=False)
+    # The id of the setup that is asked, and the answer to what it asks.
+    id = serializers.CharField(required=False, max_length=80)
+    yes = serializers.BooleanField(required=False, allow_null=True, default=None)
+    stop = serializers.BooleanField(default=False)
+
+
+class NameSerializer(FolderSerializer):
+    name = serializers.CharField(max_length=120)
+    file = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+    line = serializers.IntegerField(required=False, default=0, min_value=0)
+
+
+class PhoneSetupSerializer(SetupSerializer):
+    kind = serializers.ChoiceField(choices=["android", "ios"], required=False)
+    licence = serializers.BooleanField(default=False)
+
+
+class PhoneSerializer(FolderSerializer):
+    id = serializers.CharField(max_length=200)
+    act = serializers.ChoiceField(choices=["start", "stop", "screen", "touch", "web", "app", "crash"])
+    x = serializers.IntegerField(required=False, min_value=0, max_value=20000)
+    y = serializers.IntegerField(required=False, min_value=0, max_value=20000)
+    x2 = serializers.IntegerField(required=False, min_value=0, max_value=20000)
+    y2 = serializers.IntegerField(required=False, min_value=0, max_value=20000)
+    key = serializers.ChoiceField(choices=["back", "home", "recent", "enter", "delete", "power"], required=False)
+    text = serializers.CharField(required=False, max_length=500, trim_whitespace=False)
+    port = serializers.IntegerField(required=False, min_value=1, max_value=65535)
+    cwd = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+    def validate(self, d):
+        if d["act"] == "touch" and not (d.get("key") or d.get("text") or ("x" in d and "y" in d and ("x2" in d) == ("y2" in d))):
+            raise serializers.ValidationError({"act": "Say where to touch, which key, or what to type"})
+        if d["act"] == "web" and "port" not in d:
+            raise serializers.ValidationError({"port": "Say which port the site is on"})
+        return d
+
+
+class HandoffSerializer(FolderSerializer):
+    id = serializers.CharField(max_length=80)
+    ai = serializers.BooleanField(required=False, allow_null=True, default=None)
+
+
+class HandoffSettingsSerializer(serializers.Serializer):
+    auto = serializers.BooleanField(required=False, allow_null=True, default=None)
+    ai = serializers.BooleanField(required=False, allow_null=True, default=None)
+    file = serializers.BooleanField(required=False, allow_null=True, default=None)
+
+
+class HandoffSkillSerializer(HandoffSerializer):
+    drop = serializers.BooleanField(default=False)
+    name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+    body = serializers.CharField(max_length=60_000, required=False, allow_blank=True, default="", trim_whitespace=False)
+
+
+class ExplainSerializer(FolderSerializer):
+    kind = serializers.ChoiceField(choices=["feature", "folder"])
+    id = serializers.CharField(allow_blank=True, max_length=1000)
+    simple = serializers.BooleanField(default=False)

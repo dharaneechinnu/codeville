@@ -6,8 +6,9 @@ from typing import Optional
 
 # `path/to/file.ext:12` or `path/to/file.ext:12:5` or `file.ext(12,5)`
 FILE_LINE = re.compile(
-    r"((?:[A-Za-z]:)?[\w@./\\-]+\.(?:tsx?|jsx?|mjs|cjs|py|go|rs|java|rb|php|cs|vue|svelte|sql))(?:[:(](\d+))(?:[:,]\d+)?\)?"
+    r"((?:[A-Za-z]:)?[\w@./\\-]+\.(?:tsx?|jsx?|mjs|cjs|py|go|rs|java|kt|kts|gradle|dart|swift|rb|php|cs|vue|svelte|sql))(?:[:(](\d+))(?:[:,]\d+)?\)?"
 )
+JAVA_TOOL = re.compile(r"(?:^|[\s/\\])(?:mvnw?|gradlew?)(?:\.cmd|\.bat)?\s+(.*)")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
@@ -59,6 +60,13 @@ def classify_command(command: str) -> str:
         return "test"
     if re.search(r"\b(npm|pnpm|yarn|bun)\s+(run\s+)?test\b", c):
         return "test"
+    java = JAVA_TOOL.search(c)
+    if java:
+        words = [w for w in re.split(r"\s+", java.group(1)) if w and not w.startswith("-")]
+        if any(re.fullmatch(r"(:?[\w-]+:)*(test|check|verify|connected\w*test)", w) for w in words):
+            return "test"
+        if any(re.fullmatch(r"(:?[\w-]+:)*(compile|package|install|build|classes|assemble\w*|testclasses|jar)", w) for w in words) and not re.search(r"\bexec:java\b|&&|;", c):
+            return "build"
     if re.search(r"\beslint\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?lint\b|\bruff\b|\bflake8\b", c):
         return "lint"
     if re.search(r"\btsc\b|\btypecheck\b|\btype-check\b|\bmypy\b|\bpyright\b", c):

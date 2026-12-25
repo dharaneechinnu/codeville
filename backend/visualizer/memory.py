@@ -209,7 +209,7 @@ def for_agent(folder: str, prompt: str = "", attach: Optional[list] = None, sess
     for sid in dict.fromkeys(attach or []):
         try:
             parts.append("Notes of an earlier conversation in this project, chosen by the person. The code may have changed since, so check it before "
-                         "you rely on them:\n" + sessions.brief(project, sid))
+                         "you rely on them:\n" + sessions.brief(project, sid, True))
         except sessions.NotFound as err:
             raise MemoryProblem(err.problem, 404) from None
     return _MARK.sub("", "\n\n".join(parts)), mark

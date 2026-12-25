@@ -36,8 +36,10 @@ def shell() -> list:
 
 
 def _env() -> dict:
+    from . import toolbox
+
     env = {k: v for k, v in os.environ.items() if not k.startswith("CV_")}
-    return {**env, "TERM": "xterm-256color", "COLORTERM": "truecolor", "TERM_PROGRAM": "Codeville"}
+    return {**toolbox.env(env), "TERM": "xterm-256color", "COLORTERM": "truecolor", "TERM_PROGRAM": "Codeville"}
 
 
 class _Posix:

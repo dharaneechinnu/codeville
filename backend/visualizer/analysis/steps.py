@@ -24,10 +24,18 @@ LAYERS = ("frontend", "backend", "database", "tests")
 
 # ---------------------------------------------------------------------------------------------- scan_files
 
+def _built(root: Path) -> set:
+    from .. import checkpoints
+
+    how, _, left = checkpoints._listing(str(root), "git")
+    return {p for p in left if p.endswith("/")} if how == "git" else set()
+
+
 def scan_files(root: Path) -> dict:
     """Lists the project's source files with their size in lines. Skips build output, packages and hidden folders."""
     files: list = []
     truncated = False
+    built = _built(root)  # folders that git ignores: what the project makes is not the project
 
     def walk(directory: Path, depth: int) -> None:
         nonlocal truncated
@@ -44,6 +52,8 @@ def scan_files(root: Path) -> dict:
             try:
                 if entry.is_dir(follow_symlinks=False):
                     if entry.name in IGNORE_DIRS or entry.name.startswith("."):
+                        continue
+                    if built and Path(entry.path).relative_to(root).as_posix() + "/" in built:
                         continue
                     walk(Path(entry.path), depth + 1)
                 elif entry.is_file():

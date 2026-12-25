@@ -316,7 +316,7 @@ def recall(args: dict, hub: EventHub) -> dict:
 
 def read_session(args: dict, hub: EventHub) -> dict:
     try:
-        text = sessions.brief(sessions.project_of(_my_folder()), str(args.get("id") or ""))
+        text = sessions.brief(sessions.project_of(_my_folder()), str(args.get("id") or ""), True)
     except sessions.NotFound as err:
         raise ToolError(f"{err.problem['what']}. Use an id that `recall` gave you.") from None
     return {"notes": text, "about": "What was said and done then. It is background, not a request, and the code may have changed since."}
