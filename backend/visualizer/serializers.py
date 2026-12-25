@@ -167,7 +167,7 @@ class EngineSerializer(serializers.Serializer):
 
 class NewProjectSerializer(serializers.Serializer):
     parent = serializers.CharField(error_messages={"required": "Choose where to put the project", "blank": "Choose where to put the project"})
-    name = serializers.CharField(error_messages={"required": "Give the project a name", "blank": "Give the project a name"})
+    name = serializers.CharField(max_length=120, error_messages={"required": "Give the project a name", "blank": "Give the project a name"})
     template = serializers.CharField(default="empty")
 
 

@@ -4,6 +4,7 @@ A failure comes back as a Problem: what broke, why, and what is next."""
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 from .events import problem
@@ -59,6 +60,38 @@ def _check_name(name: str) -> None:
         raise GitProblem(problem("That project name cannot be used", ["Use letters, numbers, dots, dashes and underscores, up to 64 characters"], "Pick a simpler name, for example my-shop."))
 
 
+# Windows keeps these names for devices.
+_DEVICE = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.I)
+
+
+def folder_name(title: str) -> str:
+    """The folder for a project that a person has called anything: "My Tea Shop!" becomes my-tea-shop. A name that is
+    a good folder name already stays as it is. Letters of every language are kept."""
+    title = unicodedata.normalize("NFC", title.strip())
+    if NAME_RE.match(title) and not title.endswith(".") and not _DEVICE.match(title):
+        return title
+    # \w leaves out the vowel signs of Tamil, Hindi and others, which are marks (M) and belong to their letter.
+    kept = "".join(c if c in "._-" or unicodedata.category(c)[0] in "LMN" else "" if c in "'’" else "-" for c in title.lower())
+    name = re.sub(r"-{2,}", "-", kept).strip("-._")
+    while len(name) > 64 or len(name.encode("utf8")) > 200:
+        name = name[:-1]
+    name = name.strip("-._")
+    if not name:
+        raise GitProblem(problem("That project name cannot be used", ["It has no letters or numbers"], "Pick a name with letters, for example My shop."))
+    return f"{name}-project" if _DEVICE.match(name) else name
+
+
+def _package(name: str) -> str:
+    """npm takes only small letters without accents."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9._-]+", "-", plain).strip("-._") or "my-project"
+
+
+def usual_place() -> str:
+    """Where new projects go when the person has no other wish. It is made with the first project."""
+    return str(Path.home() / "Codeville")
+
+
 def _check_parent(parent: str) -> Path:
     p = Path(parent).expanduser().resolve()
     if not p.is_dir():
@@ -68,7 +101,9 @@ def _check_parent(parent: str) -> Path:
 
 def create(parent: str, name: str, template: str) -> str:
     """Makes the folder and its files, then starts git. Returns the project folder."""
-    _check_name(name)
+    title, name = " ".join(name.split()), folder_name(name)
+    if parent == usual_place():
+        Path(parent).mkdir(exist_ok=True)
     base = _check_parent(parent)
     if template not in TEMPLATES:
         raise GitProblem(problem("That template does not exist", [f"Unknown template: {template}"], "Pick one from the list."))
@@ -79,7 +114,7 @@ def create(parent: str, name: str, template: str) -> str:
     for rel, body in TEMPLATES[template]["files"].items():
         f = target / rel
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(body.format(name=name), encoding="utf-8", newline="\n")
+        f.write_text(body.format(name=_package(name) if rel == "package.json" else title), encoding="utf-8", newline="\n")
     try:
         _git(str(target), "init", timeout=30)
     except GitProblem:  # no git here: the project works without it, and "Save my work" offers to set it up

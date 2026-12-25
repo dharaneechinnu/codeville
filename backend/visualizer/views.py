@@ -788,7 +788,7 @@ def _open_project(path: str) -> Response:
 
 class TemplatesView(APIView):
     def get(self, request):
-        return Response({"templates": projects.list_templates()})
+        return Response({"templates": projects.list_templates(), "parent": projects.usual_place()})
 
 
 class NewProjectView(APIView):

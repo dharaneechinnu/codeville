@@ -119,3 +119,26 @@ def test_git_is_fetched_from_its_makers_with_their_checksum(monkeypatch, tmp_pat
     monkeypatch.setattr(toolbox, "run", lambda args, timeout: (0, "git version 2.50.0.windows.1"))
     assert toolbox._git(None) == "Git 2.50.0.windows.1"
     assert asked["url"].endswith("/MinGit-2.50.0-64-bit.zip") and asked["digest"] == "a" * 64 and asked["paths"][0].name == "cmd"
+
+
+@pytest.mark.parametrize("title, folder", [
+    ("My Tea Shop", "my-tea-shop"), ("my-shop", "my-shop"), ("My_App.v2", "My_App.v2"), ("Zoë's Café!", "zoës-café"),
+    ("தேநீர் கடை", "தேநீர்-கடை"), ("../evil", "evil"), ("CON", "con-project"), ("nul.txt", "nul.txt-project"), ("x" * 90, "x" * 64),
+])
+def test_a_project_can_have_any_name(title, folder):
+    assert projects.folder_name(title) == folder
+
+
+def test_a_name_in_words_makes_a_working_project(auth, tmp_path):
+    r = auth.post("/api/project/new", {"parent": str(tmp_path), "name": " My  Tea Shop ", "template": "node"}, format="json")
+    assert r.status_code == 201, r.json()
+    root = tmp_path / "my-tea-shop"
+    assert (root / "README.md").read_text().startswith("# My Tea Shop\n") and '"name": "my-tea-shop"' in (root / "package.json").read_text()
+
+
+def test_the_usual_place_is_made_with_the_first_project(auth, tmp_path, monkeypatch):
+    monkeypatch.setattr(projects, "usual_place", lambda: str(tmp_path / "Codeville"))
+    parent = auth.get("/api/project/templates").json()["parent"]
+    assert not (tmp_path / "Codeville").exists()
+    assert auth.post("/api/project/new", {"parent": parent, "name": "a", "template": "empty"}, format="json").status_code == 201
+    assert (tmp_path / "Codeville" / "a").is_dir()
