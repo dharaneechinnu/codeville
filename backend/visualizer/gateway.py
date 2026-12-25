@@ -20,6 +20,9 @@ import threading
 
 log = logging.getLogger(__name__)
 
+# The ports of the connections that this gateway makes for somebody on another computer. The server behind it sees every
+# call come from 127.0.0.1; this is how it knows the difference.
+from_afar: set = set()
 TLS_HANDSHAKE = 0x16
 HANDSHAKE_TIMEOUT = 10.0
 CHUNK = 64 * 1024
@@ -106,6 +109,7 @@ class Gateway:
     def _handle(self, conn: socket.socket, peer: str) -> None:
         client: socket.socket = conn
         upstream: socket.socket | None = None
+        port = 0
         try:
             conn.settimeout(HANDSHAKE_TIMEOUT)
             first = conn.recv(1, socket.MSG_PEEK)
@@ -118,7 +122,13 @@ class Gateway:
                 conn.sendall(PLAIN_REFUSED % (len(_REFUSED_BODY), _REFUSED_BODY))
                 return
             client.settimeout(None)
-            upstream = socket.create_connection(self.upstream, timeout=HANDSHAKE_TIMEOUT)
+            upstream = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            upstream.settimeout(HANDSHAKE_TIMEOUT)
+            upstream.bind(("127.0.0.1", 0))
+            if not is_loopback(peer):
+                port = upstream.getsockname()[1]  # noted before it connects, so no call can come first
+                from_afar.add(port)
+            upstream.connect(self.upstream)
             upstream.settimeout(None)
             back = threading.Thread(target=_pipe, args=(upstream, client), daemon=True)
             back.start()
@@ -127,6 +137,7 @@ class Gateway:
         except (OSError, ssl.SSLError) as e:
             log.debug("gateway connection from %s ended: %s", peer, e)
         finally:
+            from_afar.discard(port)
             for s in (client, upstream):
                 if s is not None:
                     try:

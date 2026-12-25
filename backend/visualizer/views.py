@@ -23,8 +23,8 @@ from .events import parse_new_event, problem
 from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
-from .runner import run_command, stop_run
-from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, files, gitops, keyagent, memory, myagents, projects, sessions, skills, team, term
+from .runner import _handles, run_command, stop_run
+from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, files, gitops, joined, keyagent, memory, myagents, people, projects, sessions, skills, team, term
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
     BranchSerializer, CompleteSerializer, FileMakeSerializer, FileRenameSerializer, FolderListSerializer, ReplaceSerializer, SearchSerializer, TermOpenSerializer, TermSerializer, VersionsSerializer,
@@ -109,30 +109,44 @@ class StreamView(APIView):
     content_negotiation_class = _AnyAccept
 
     def get(self, request):
+        person = request.user.person
+        kind = str(request.query_params.get("app") or "")
         q = hub.subscribe(terms=request.query_params.get("terms") == "1")
         ping = asked("CV_STREAM_PING", 5) or 5  # writing is how the server notices that a window is gone
         backlog = hub.recent(100)
         seen = {e["id"] for e in backlog}
 
+        # Somebody the admin has paused hears nothing but that the switches changed.
+        may = lambda e=None: (e or {}).get("type") == "features" or people.refusal(people.again(person), "GET", "", kind) is None  # noqa: E731
+
         def gen():
+            if person is not None:
+                people.opened(person)
             try:
                 yield ": connected\n\n"
                 for e in backlog:
-                    yield f"data: {json.dumps(e)}\n\n"
+                    if may(e):
+                        yield f"data: {json.dumps(e)}\n\n"
                 while True:
                     try:
-                        kind, payload = q.get(timeout=ping)
+                        what, payload = q.get(timeout=ping)
                     except queue.Empty:
+                        if person is not None:
+                            people.here(people.again(person))
                         yield ": ping\n\n"
                         continue
-                    if kind == "message":
+                    if not may(payload if what == "message" else None):
+                        continue
+                    if what == "message":
                         if payload["id"] in seen:
                             continue
                         yield f"data: {json.dumps(payload)}\n\n"
                     else:
-                        yield f"event: {kind}\ndata: {json.dumps(payload)}\n\n"
+                        yield f"event: {what}\ndata: {json.dumps(payload)}\n\n"
             finally:
                 hub.unsubscribe(q)
+                if person is not None:
+                    people.closed(person)
 
         response = StreamingHttpResponse(gen(), content_type="text/event-stream")
         response["Cache-Control"] = "no-cache"
@@ -303,6 +317,8 @@ class DatabaseView(APIView):
         return Response(database.where())
 
     def post(self, request):
+        if not request.user.shared:
+            return Response({"error": "Only somebody with the server's own token can change where things are kept."}, status=status.HTTP_403_FORBIDDEN)
         data = request.data if isinstance(request.data, dict) else {}
         value = data.get("url") if isinstance(data.get("url"), str) else ""
         try:
@@ -336,6 +352,8 @@ class ServerView(APIView):
         return Response(server_info())
 
     def post(self, request):
+        if not request.user.shared:
+            return Response({"error": "Only somebody with the server's own token can change its settings."}, status=status.HTTP_403_FORBIDDEN)
         d = request.data
         port = d.get("port")
         try:
@@ -387,14 +405,58 @@ def _page(name: str):
 
 
 class FeaturesView(APIView):
-    """Which features are on. The window asks this when it opens, and hears of changes as `features` events."""
+    """What the person may use. The window asks this when it opens, and hears of changes as `features` events."""
 
     def get(self, request):
-        return Response({"features": features.flags()})
+        return Response(people.me(request.user.person))
+
+
+class MeView(APIView):
+    """What a window says about the person in front of it: a name for the admin, and the way of working."""
+
+    def post(self, request):
+        people.tell_me(request.user.person, request.data if isinstance(request.data, dict) else {})
+        return Response(people.me(request.user.person))
+
+
+class JoinView(APIView):
+    """Joins the server of an invite, or leaves it. Only for the owner of this computer."""
+
+    def post(self, request):
+        p = request.user.person
+        if p is None or p.how != "owner":
+            return Response({"error": "Only the owner of this computer can do that."}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            if request.data.get("leave") is True:
+                joined.leave(hub)
+            else:
+                joined.join(str(request.data.get("invite") or ""), hub)
+        except joined.JoinProblem as err:
+            return _problem_response(err.problem)
+        return Response(people.me(p))
+
+
+class CheckinView(APIView):
+    """A Codeville on somebody's own computer that joined this server."""
+
+    def post(self, request):
+        p = request.user.person
+        if p is None or p.how != "key":
+            return Response({"error": "Join with the invite the admin made for you."}, status=status.HTTP_403_FORBIDDEN)
+        return Response(people.checked_in(p, request.data if isinstance(request.data, dict) else {}))
+
+
+class PortalView(APIView):
+    """Gives the owner of this computer the way into the admin portal. Not over the network: there the key is needed."""
+
+    def post(self, request):
+        if not request.user.shared or people.from_afar(request):
+            return Response({"error": "Open the admin portal on the computer the server runs on, or use the admin key."}, status=status.HTTP_403_FORBIDDEN)
+        return Response({"path": f"/admin#key={features.admin_key()}"})
 
 
 class AdminFeaturesView(APIView):
-    """The admin portal's view of the flags, and the switch."""
+    """The switches for everybody."""
 
     authentication_classes = [AdminAuthentication]
 
@@ -403,12 +465,71 @@ class AdminFeaturesView(APIView):
 
     def post(self, request):
         data = request.data if isinstance(request.data, dict) else {}
+        flag = str(data.get("id") or "")
         try:
-            now = features.set_flag(str(data.get("id") or ""), data.get("on"))
+            now = features.set_flag(flag, data.get("on"))
         except ValueError as err:
             return Response({"error": str(err)}, status=status.HTTP_400_BAD_REQUEST)
+        n = people.follow_everybody(flag) if data.get("all") is True else 0
+        people.log(f"{features.FLAGS[flag]['label']} {'on' if data['on'] else 'off'} for everybody" + (f", and {n} exceptions taken away" if n else ""))
         hub.push({"type": "features", "source": "app", "features": now})
         return Response({"features": features.describe(), "server": load_config()["name"]})
+
+
+class AdminView(APIView):
+    """The admin portal: who uses the server, and what each of them may use."""
+
+    authentication_classes = [AdminAuthentication]
+
+    def get(self, request, what: str = "overview"):
+        if what == "overview":
+            return Response(people.overview())
+        if what == "log":
+            return Response({"log": people.history()})
+        return Response({"error": "There is nothing here"}, status=status.HTTP_404_NOT_FOUND)
+
+    def post(self, request, what: str):
+        d = request.data if isinstance(request.data, dict) else {}
+        more: dict = {}
+        try:
+            if what == "add":
+                more = {"made": people.add(d.get("name"))}
+            elif what == "key":
+                more = {"made": people.new_key(str(d.get("id") or ""))}
+            elif what == "change":
+                people.change(d.get("ids"), d)
+            elif what == "remove":
+                people.remove(d.get("ids"))
+            elif what == "app":
+                before, now = features.app(), features.set_app(**{k: d.get(k) for k in ("open", "message", "keysOnly", "address")})
+                if before["open"] != now["open"]:
+                    people.log("Codeville is open for everybody again" if now["open"] else "Codeville switched off for everybody")
+                if before["keysOnly"] != now["keysOnly"]:
+                    people.log("From another computer, only people with their own key get in" if now["keysOnly"] else "The server's token works from other computers again")
+                if not now["open"] and d.get("stop") is True:
+                    more = {"stopped": _stop_everything()}
+            else:
+                return Response({"error": "There is nothing here"}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as err:
+            return Response({"error": str(err)}, status=status.HTTP_400_BAD_REQUEST)
+        hub.push({"type": "features", "source": "app", "features": features.flags()})
+        return Response({**people.overview(), **more})
+
+
+def _stop_everything() -> int:
+    """Stops every agent, the team and every command that runs."""
+    run, n = team.current(), 0
+    if run and run.state not in activity.ENDED:
+        try:
+            team.Team(hub).stop(run.id)
+            n += 1
+        except team.TeamProblem:
+            pass
+    for r in activity.show()["running"]:
+        n += bool(agent.stop(r["id"]))
+    n += sum(stop_run(i) for i in list(_handles))
+    term.close_all()
+    return n
 
 
 def _skill_error(err: "skills.SkillProblem") -> Response:
@@ -594,6 +715,7 @@ class AgentSendView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         state.set_root(d["path"])
+        people.sent_message(request.user.person)
         checkpoints.before(hub, d["path"], d["prompt"], plan=d["plan"])
         try:
             run_id = agent.send_prompt(

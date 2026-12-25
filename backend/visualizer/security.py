@@ -45,27 +45,66 @@ class GuardMiddleware:
             response = self.get_response(request)
         if origin is not None:
             response["Access-Control-Allow-Origin"] = origin
-            response["Access-Control-Allow-Headers"] = "content-type,x-cv-token,x-cv-admin"
+            response["Access-Control-Allow-Headers"] = "content-type,x-cv-token,x-cv-admin,x-cv-person,x-cv-app"
             response["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
             response["Vary"] = "Origin"
         return response
 
 
 class LocalUser:
-    """Whoever holds the token is the one user of this computer."""
+    """Whoever holds a key. `person` says who that is (see people.py), when it is known."""
 
     is_authenticated = True
     is_anonymous = False
     pk = 1
     username = "local"
 
+    def __init__(self, person=None, shared: bool = True):
+        self.person = person
+        self.shared = shared  # they hold the server's own token, not only a key of their own
+
+
+class Refused(exceptions.APIException):
+    """The admin has switched this off. The answer says what, in words for the person."""
+
+    status_code = 403
+
+    def __init__(self, problem: dict):
+        super().__init__(problem["what"])
+        self.problem = problem
+
+
+# Always answered, also to somebody who is paused: what a window needs to say so.
+_OPEN = ("/api/features", "/api/me", "/api/checkin", "/stream")
+APPS = ("desktop", "browser", "vscode")
+
 
 class TokenAuthentication(BaseAuthentication):
+    """The server's token, or the key the admin made for one person. What the admin switched off is refused here, so it
+    holds for every way in."""
+
     def authenticate(self, request):
-        sent = request.META.get("HTTP_X_CV_TOKEN") or request.query_params.get("token") or ""
-        if not hmac.compare_digest(str(sent), load_config()["token"]):
+        from . import features, people
+
+        sent = str(request.META.get("HTTP_X_CV_TOKEN") or request.query_params.get("token") or "")
+        shared = hmac.compare_digest(sent.encode(), load_config()["token"].encode())
+        person = None if shared else people.with_key(sent)
+        if not shared and person is None:
             raise exceptions.AuthenticationFailed("Missing or wrong token. Read it from the app config file.")
-        return (LocalUser(), None)
+        if shared:
+            if features.app()["keysOnly"] and people.from_afar(request):
+                raise exceptions.AuthenticationFailed("This server lets in only people with a key of their own. Ask its admin for one.")
+            person = people.with_token(request)
+        people.asked_by(person)
+        app = str(request.META.get("HTTP_X_CV_APP") or request.query_params.get("app") or "")
+        app = app if app in APPS else ""
+        if person is not None and app:
+            people.here(person, app)
+        if request.path not in _OPEN and not (request.method == "GET" and request.path == "/api/server"):
+            no = people.refusal(person, request.method, request.path, app)
+            if no:
+                raise Refused(no)
+        return (LocalUser(person, shared), None)
 
     def authenticate_header(self, request) -> str:
         return "Token"
@@ -96,6 +135,9 @@ def exception_handler(exc, context):
     from rest_framework.views import exception_handler as drf_exception_handler
 
     response = drf_exception_handler(exc, context)
+    if isinstance(exc, Refused):
+        response.data = {"error": exc.problem["what"], "problem": exc.problem}
+        return response
     if response is None:
         return Response({"error": str(exc) or "Something went wrong"}, status=500)
     data = response.data

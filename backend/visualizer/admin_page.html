@@ -6,119 +6,387 @@
 <title>Codeville Admin</title>
 <style>
 /* The same tokens as the app's src/renderer/styles.css; the page follows the computer's theme. */
-:root{--bg:#131519;--side:#181a1f;--card:#1b1d22;--field:#22252b;--line:#2b2f37;--line2:#414753;--edge:#6d7484;--ink:#e3e6ec;--soft:#a6acb9;--accent:#1f6fd6;--accent-h:#1a62bf;--focus:#4a9bff;--ok:#4cc38a;--warn:#e2b252;--bad:#f47a74;color-scheme:dark}
-@media(prefers-color-scheme:light){:root{--bg:#f4f6f9;--side:#e9ecf1;--card:#fff;--field:#fff;--line:#e3e7ed;--line2:#c9ced8;--edge:#868d9b;--ink:#1d2026;--soft:#555b68;--accent:#0b62c4;--accent-h:#0a56ad;--focus:#0b62c4;--ok:#17702f;--warn:#835500;--bad:#b9232b;color-scheme:light}}
+:root{--frame:#131519;--bg:#1b1d22;--raise:#23262d;--field:#22252b;--well:#15171b;--hover:rgba(214,226,255,.07);--sel:rgba(77,148,255,.2);--line:#2b2f37;--line2:#414753;--edge:#6d7484;--text:#e3e6ec;--muted:#a6acb9;--accent:#1f6fd6;--accent-h:#1a62bf;--bar:#4a8fe8;--link:#6cb0ff;--focus:#4a9bff;--ok:#4cc38a;--warn:#e2b252;--bad:#f47a74;--bad-fill:#c4323a;--shadow:0 10px 30px rgba(0,0,0,.5);color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--frame:#e9ecf1;--bg:#fff;--raise:#fff;--field:#fff;--well:#f4f6f9;--hover:rgba(24,44,84,.06);--sel:rgba(11,98,196,.12);--line:#e3e7ed;--line2:#c9ced8;--edge:#868d9b;--text:#1d2026;--muted:#555b68;--accent:#0b62c4;--accent-h:#0a56ad;--bar:#0b62c4;--link:#0b5cb8;--focus:#0b62c4;--ok:#17702f;--warn:#835500;--bad:#b9232b;--shadow:0 10px 28px rgba(24,34,56,.18);color-scheme:light}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;min-height:100vh}
+html,body{height:100%;margin:0}
+body{background:var(--frame);color:var(--text);font:13.5px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+a{color:var(--link)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.wrap{max-width:860px;margin:0 auto;padding:32px 20px 60px}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.logo{width:28px;height:28px;color:var(--focus)}
-h1{margin:0;font-size:20px;font-weight:600}
-.state{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--soft)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--bad)}
-.hud{display:flex;flex-wrap:wrap;gap:10px 40px;margin:24px 0 8px}
-.chip{display:flex;flex-direction:column-reverse}.chip b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.chip span{color:var(--soft);font-size:13px}
-.card{border-top:1px solid var(--line);padding:22px 0 4px;margin-top:22px}
-.card h2{margin:0 0 2px;font-size:16px;font-weight:600}
-.card p.sub{margin:0 0 12px;color:var(--soft)}
-label{display:block;font-weight:500;font-size:13px;margin:12px 0 5px}
-input[type=text],input[type=password],input[type=number]{width:100%;min-height:36px;padding:6px 10px;border-radius:4px;border:1px solid var(--edge);background:var(--field);color:var(--ink);font:14px "Cascadia Mono",Consolas,monospace}
-input:is([type=text],[type=password],[type=number]):focus-visible{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
-.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
-button{min-height:34px;padding:5px 14px;border-radius:4px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:500 14px/1.4 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;cursor:pointer}
-button:hover{border-color:var(--edge)}
-button.main{background:var(--accent);border-color:transparent;color:#fff}button.main:hover{background:var(--accent-h)}
-button.danger{color:var(--bad)}
-.switch{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;cursor:pointer}
-.switch input{width:36px;height:20px;appearance:none;border-radius:999px;border:1px solid var(--edge);background:var(--field);position:relative;cursor:pointer;margin:0;flex:none}
-.switch input::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--soft);transition:left .15s ease-out}
-.switch input:checked{background:var(--accent);border-color:var(--accent)}.switch input:checked::after{left:19px;background:#fff}
-.msg{margin-top:12px;padding:8px 12px;border-radius:6px;display:none;border:1px solid}
-.msg.ok{display:block;color:var(--ok)}.msg.bad{display:block;color:var(--bad)}.msg.warn{display:block;color:var(--warn)}
-code,.mono{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
-.conn{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:8px 16px;align-items:center;margin:0}
-.conn dt{color:var(--soft)}.conn dd{margin:0}
-.providers{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 24px}
-.prov{padding:6px 0;display:flex;gap:10px;align-items:baseline}
-.prov i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--soft);flex:none}.prov.ready i{background:var(--ok);border-color:var(--ok)}
-.prov b{font-weight:500}.prov small{display:block;color:var(--soft);font-size:13px}
-#gate{max-width:460px;margin:8vh auto 0;border-top:0}
-.hidden{display:none!important}
-@media(max-width:700px){.row,.conn{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.switch input::after{transition:none}}
-.flag{display:flex;align-items:center;gap:18px;padding:14px 0;border-top:1px solid var(--line)}.flag:first-child{border-top:0}
-.flag>div{flex:1}.flag b{font-weight:600}.flag p{margin:2px 0 0;color:var(--soft)}.flag small{color:var(--soft)}.flag .switch{margin:0;min-width:90px}
+::selection{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+*{scrollbar-color:var(--line2) transparent;scrollbar-width:thin}
+[hidden]{display:none!important}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}h1{font-size:19px}h2{font-size:14.5px}h3{font-size:13.5px}
+p{margin:0}.mut{color:var(--muted)}.num{font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btn{min-height:32px;padding:4px 12px;border-radius:5px;border:1px solid var(--line2);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;font-weight:500}
+.btn:hover:not(:disabled){border-color:var(--edge);background:color-mix(in srgb,var(--text) 5%,var(--bg))}
+.btn.main{background:var(--accent);border-color:transparent;color:#fff}.btn.main:hover:not(:disabled){background:var(--accent-h)}
+.btn.bad{color:var(--bad)}.btn.stop{background:var(--bad-fill);border-color:transparent;color:#fff}
+.ico{width:32px;height:32px;border:0;border-radius:5px;background:none;display:inline-grid;place-items:center;color:var(--muted)}.ico:hover{background:var(--hover);color:var(--text)}
+.lnk{border:0;background:none;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+input[type=text],input[type=password],input[type=search]{width:100%;min-height:34px;padding:5px 10px;border-radius:5px;border:1px solid var(--edge);background:var(--field)}
+input:is([type=text],[type=password],[type=search]):focus-visible{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0;vertical-align:-3px}
+label.f{display:block;font-weight:500;margin:14px 0 5px}
+.sw{appearance:none;width:36px!important;height:20px!important;border-radius:999px;border:1px solid var(--edge);background:var(--field);position:relative;cursor:pointer;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left .15s ease-out}
+.sw:checked{background:var(--accent);border-color:var(--accent)}.sw:checked::after{left:19px;background:#fff}
+/* the way in */
+#gate{max-width:420px;margin:12vh auto 0;background:var(--bg);border-radius:10px;padding:26px}
+#gate .brand{padding:0 0 18px}
+/* the window */
+#app{display:grid;grid-template-columns:208px minmax(0,1fr);height:100%;gap:0}
+nav{padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 8px 18px;font-weight:600;font-size:14.5px}.brand svg{width:22px;height:22px;color:var(--focus)}
+nav button{border:0;background:none;border-radius:5px;min-height:34px;padding:0 10px;display:flex;align-items:center;gap:10px;color:var(--muted);text-align:left}
+nav button:hover{background:var(--hover);color:var(--text)}nav button[aria-current]{background:var(--sel);color:var(--text);font-weight:500}
+nav button b{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted)}
+nav .foot{margin-top:auto;padding:10px;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+main{background:var(--bg);border-radius:10px;margin:8px 8px 8px 0;overflow:auto;position:relative}
+.view{padding:22px 26px 60px;max-width:1120px}
+.vhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;margin-bottom:18px}.vhead .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pill i{width:8px;height:8px;border-radius:50%;background:var(--edge);flex:none}
+.pill.go i{background:var(--ok)}.pill.warn i{background:var(--warn)}.pill.bad i{background:var(--bad)}
+.strip{display:flex;align-items:center;gap:16px;padding:12px 14px;border:1px solid var(--line2);border-radius:7px;flex-wrap:wrap}
+.strip>div{flex:1 1 260px}.strip.closed{border-color:var(--bad)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:18px 24px;margin:26px 0 30px}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-size:19px;font-weight:600;line-height:1.3}
+.facts div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:34px}
+.sec{margin-top:30px}.sec>h2,.two h2{margin-bottom:10px}
+.chart{position:relative;height:150px;display:grid;grid-template-columns:22px 1fr;grid-template-rows:1fr 20px}
+.chart .y{position:relative;color:var(--muted);font-size:11.5px}.chart .y span{position:absolute;right:6px;transform:translateY(-50%)}
+.bars{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line2);position:relative;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat}
+.bars>button{flex:1;height:100%;border:0;background:none;padding:0;display:flex;align-items:flex-end;justify-content:center;cursor:default}
+.bars>button i{width:100%;max-width:18px;background:var(--bar);border-radius:4px 4px 0 0}
+.bars>button:is(:hover,:focus-visible) i{filter:brightness(1.18)}.bars>button:is(:hover,:focus-visible){background:var(--hover)}
+.x{grid-column:2;display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px;padding-top:3px}
+.tip{position:absolute;pointer-events:none;background:var(--raise);border:1px solid var(--line2);box-shadow:var(--shadow);border-radius:5px;padding:5px 9px;font-size:12.5px;white-space:nowrap;z-index:3;transform:translateX(-50%);top:-8px}
+.bar2{display:grid;gap:12px}.bar2 .r{display:grid;grid-template-columns:130px 1fr 34px;align-items:center;gap:10px}
+.bar2 .t{height:8px;border-radius:4px;background:var(--well);overflow:hidden}.bar2 .t i{display:block;height:100%;background:var(--bar);border-radius:4px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--muted);padding:7px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}tbody tr.on{background:var(--sel)}
+td:first-child,th:first-child{width:34px;padding-right:0}
+td .who{font-weight:500;min-height:24px;min-width:48px;overflow-wrap:anywhere}td small{display:block;color:var(--muted);font-size:12.5px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.tools input[type=search]{flex:1 1 200px;max-width:300px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+.seg button{border:0;background:none;min-height:30px;padding:0 11px;color:var(--muted);border-left:1px solid var(--line2)}.seg button:first-child{border-left:0}
+.seg button:hover{background:var(--hover);color:var(--text)}.seg button[aria-pressed=true]{background:var(--sel);color:var(--text);font-weight:500}
+.bulk{position:sticky;top:0;z-index:2;background:var(--raise);border:1px solid var(--line2);border-radius:7px;box-shadow:var(--shadow);padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.bulk select{min-height:32px;border-radius:5px;border:1px solid var(--edge);background:var(--field);padding:0 8px}
+.flag{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 18px;padding:11px 0;border-bottom:1px solid var(--line)}
+.flag p{color:var(--muted)}.flag label{display:flex;align-items:center;gap:9px;min-width:62px}
+.grp{margin-top:26px;color:var(--muted);font-weight:500;font-size:13px;padding-bottom:4px;border-bottom:1px solid var(--line2)}
+aside.side{position:fixed;top:8px;right:8px;bottom:8px;width:min(440px,calc(100vw - 16px));background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:var(--shadow);overflow:auto;z-index:5;padding:18px 20px 30px}
+aside .top{display:flex;align-items:flex-start;gap:8px}aside .top div{flex:1}
+aside dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 16px;margin:16px 0}aside dt{color:var(--muted)}aside dd{margin:0;overflow-wrap:anywhere}
+aside .pf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+aside .seg button{min-height:28px;padding:0 9px;font-size:12.5px}
+aside .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.log{list-style:none;margin:0;padding:0}.log li{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}.log time{color:var(--muted)}
+dialog{border:1px solid var(--line2);border-radius:10px;background:var(--raise);color:var(--text);box-shadow:var(--shadow);width:min(500px,calc(100vw - 32px));padding:22px}
+dialog::backdrop{background:rgba(8,10,14,.5)}dialog h2{font-size:16px;margin-bottom:6px}dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}
+.secret{display:flex;gap:8px;margin-top:6px;align-items:flex-start}.secret code{flex:1;background:var(--well);border-radius:5px;padding:8px 10px;font:12.5px/1.5 "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere;max-height:110px;overflow:auto;user-select:all}
+.note{padding:9px 12px;border:1px solid var(--warn);border-radius:7px;margin-top:14px}
+.empty{padding:36px 10px;text-align:center;color:var(--muted)}
+.trouble{color:var(--bad);margin-top:10px}
+#say{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line2);border-radius:7px;box-shadow:var(--shadow);padding:9px 14px;z-index:9;max-width:calc(100vw - 32px)}
+#say.bad{border-color:var(--bad)}
+code{font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}
+@media(max-width:860px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}nav{flex-direction:row;overflow-x:auto;padding:8px}nav .brand span,nav .foot{display:none}.brand{padding:2px 8px}nav button{flex:none}main{margin:0 8px 8px}.view{padding:18px 16px 60px}.two{grid-template-columns:minmax(0,1fr)}.hm{display:none}.log li{grid-template-columns:1fr;gap:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M22 2l18 10v20L22 42 4 32V12zM22 14l-8 4.5v7L22 30l8-4.5v-7z"/></svg>
-    <div><h1>Codeville Admin</h1><div style="color:var(--soft)" id="where">Features for everyone on this server</div></div>
-  </header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.8 3.1-5.8 6.5-5.800s5.9 2 6.5 5.800M15.5 4.800a3.5 3.5 0 010 6.400M18 14.800c2 .8 3.2 2.6 3.5 5.2"/></symbol>
+<symbol id="parts" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="6" rx="3"/><circle cx="18" cy="8" r="1.2"/><rect x="2.5" y="13.5" width="19" height="6" rx="3"/><circle cx="6" cy="16.5" r="1.2"/></symbol>
+<symbol id="log" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.200l3.5 2"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2.2 2.200M16.2 16.200l2.2 2.200M18.4 5.600l-2.2 2.200M7.8 16.200l-2.2 2.2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
 
-  <section id="gate" class="card hidden" aria-labelledby="gate-h">
-    <h2 id="gate-h">Admin key</h2>
-    <p class="sub">Print it with <code>python serve.py admin</code>, or read it from <code>admin.json</code> in the server's config folder. The app's normal token does not open this page.</p>
-    <form id="gateForm"><label for="key">Admin key</label><input id="key" type="password" autocomplete="off" spellcheck="false" required>
-      <div class="btns"><button class="main" type="submit">Open</button></div>
-      <div class="msg" id="gateMsg" role="alert"></div></form>
-  </section>
+<form id="gate" hidden>
+  <div class="brand"><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M22 2l18 10v20L22 42 4 32V12zM22 14l-8 4.500v7L22 30l8-4.500v-7z"/></svg>Codeville Admin</div>
+  <h1>Who uses it, and what they may use</h1>
+  <p class="mut" style="margin-top:6px">On the computer the server runs on, open this page from Codeville: Settings, then Admin portal. Or paste the key that <code>python serve.py admin</code> prints.</p>
+  <label class="f" for="key">Admin key</label>
+  <input id="key" type="password" autocomplete="off" required>
+  <p class="trouble" id="wrong" role="alert" hidden></p>
+  <p style="margin-top:16px"><button class="btn main" type="submit">Open the portal</button></p>
+</form>
 
-  <main id="app" class="hidden">
-    <section class="card" aria-labelledby="f-h">
-      <h2 id="f-h">Features</h2>
-      <p class="sub">Every feature starts off. A change reaches open Codeville windows at once.</p>
-      <div id="flags"></div>
-      <div class="msg" id="msg" role="status"></div>
-    </section>
-    <div class="btns"><button type="button" id="lock">Lock</button></div>
-  </main>
+<div id="app" hidden>
+  <nav aria-label="Admin portal">
+    <div class="brand"><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M22 2l18 10v20L22 42 4 32V12zM22 14l-8 4.500v7L22 30l8-4.500v-7z"/></svg><span>Codeville Admin</span></div>
+    <button data-v="home"><svg class="i"><use href="#home"/></svg>Overview</button>
+    <button data-v="people"><svg class="i"><use href="#people"/></svg>People<b id="n-people"></b></button>
+    <button data-v="parts"><svg class="i"><use href="#parts"/></svg>Features</button>
+    <button data-v="log"><svg class="i"><use href="#log"/></svg>History</button>
+    <button data-v="gear"><svg class="i"><use href="#gear"/></svg>Settings</button>
+    <div class="foot" id="where"></div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
 </div>
+<div id="sidebox"></div>
+<dialog id="ask"></dialog>
+<div id="say" role="status" hidden></div>
+
 <script>
-{
-  const $ = (id) => document.getElementById(id);
-  let key = '';
-  try { key = sessionStorage.getItem('cv-admin') || ''; } catch {}
-  const call = async (body) => {
-    const r = await fetch('/api/admin/features', { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cv-admin': key }, body: body ? JSON.stringify(body) : undefined });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.error || `Error ${r.status}`), { status: r.status });
-    return d;
-  };
-  const say = (el, kind, text) => { el.className = `msg ${kind}`; el.textContent = text; };
-  const make = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-
-  const show = (d) => {
-    $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-    $('where').textContent = `Features for everyone on ${d.server}`;
-    $('flags').replaceChildren(...d.features.map((f) => {
-      const box = make('input', { type: 'checkbox', id: `flag-${f.id}`, checked: f.on });
-      box.setAttribute('role', 'switch');
-      box.addEventListener('change', async () => {
-        box.disabled = true;
-        try { show(await call({ id: f.id, on: box.checked })); say($('msg'), 'ok', `${f.label} is ${box.checked ? 'on' : 'off'}.`); $(`flag-${f.id}`).focus(); }
-        catch (e) { box.checked = f.on; box.disabled = false; say($('msg'), 'bad', e.message); }
-      });
-      const about = make('div', {}, make('b', { textContent: f.label }), make('p', { textContent: f.about }),
-        make('small', { textContent: f.changed ? `Changed ${new Date(f.changed).toLocaleString()}` : 'Never changed' }));
-      const label = make('label', { className: 'switch' }, box, make('span', { textContent: f.on ? 'On' : 'Off' }));
-      box.setAttribute('aria-label', f.label);
-      return make('div', { className: 'flag' }, about, label);
-    }));
-  };
-  const lock = () => { key = ''; try { sessionStorage.removeItem('cv-admin'); } catch {} $('app').classList.add('hidden'); $('gate').classList.remove('hidden'); $('key').value = ''; $('key').focus(); };
-
-  $('gateForm').addEventListener('submit', async (e) => {
-    e.preventDefault(); key = $('key').value.trim();
-    try { show(await call()); $('gateMsg').className = 'msg'; try { sessionStorage.setItem('cv-admin', key); } catch {} }
-    catch (err) { say($('gateMsg'), 'bad', err.status === 401 || err.status === 403 ? 'That key was not accepted.' : err.message); }
-  });
-  $('lock').addEventListener('click', lock);
-  if (key) call().then(show).catch(lock); else lock();
+const $ = (id) => document.getElementById(id);
+/** Makes an element. Text always goes in as text, never as HTML: names come from other people. */
+function h(tag, props, ...kids) {
+  const [name, ...cls] = tag.split('.');
+  const e = document.createElement(name);
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'checked' || k === 'value' || k === 'indeterminate') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : String(c));
+  return e;
 }
+const icon = (id) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; };
+
+let key = new URLSearchParams(location.hash.slice(1)).get('key') || sessionStorage.getItem('cv.admin') || '';
+if (location.hash) history.replaceState(null, '', location.pathname); // the key does not stay in the address
+let data = null, view = 'home', chosen = new Set(), find = '', only = 'all', shown = '', shownLog = null, bulkPart = 'team';
+
+async function call(path, body) {
+  const r = await fetch('/api/admin' + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-cv-admin': key }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { lock('That key does not open this portal. It may have been replaced.'); throw new Error('locked'); }
+  if (!r.ok) throw new Error(d.error || `The server answered ${r.status}`);
+  return d;
+}
+function lock(why) {
+  key = ''; sessionStorage.removeItem('cv.admin');
+  $('app').hidden = true; $('sidebox').replaceChildren(); $('gate').hidden = false;
+  $('wrong').hidden = !why; $('wrong').textContent = why || ''; $('key').value = ''; $('key').focus();
+}
+let sayTimer = 0;
+function say(text, bad) {
+  $('say').textContent = text; $('say').className = bad ? 'bad' : ''; $('say').hidden = false;
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => ($('say').hidden = true), bad ? 9000 : 3500);
+}
+/** Sends a change and shows the answer. */
+async function act(path, body, done) {
+  try { const d = await call(path, body); if (d.people) data = d; if (done) say(done); draw(); return d; }
+  catch (e) { if (e.message !== 'locked') say(e.message, true); draw(); return null; }
+}
+
+const ago = (ms) => { if (!ms) return 'Never'; const s = (Date.now() - ms) / 1000; if (s < 90) return 'Just now'; if (s < 3600) return `${Math.round(s / 60)} min ago`; if (s < 86400) return `${Math.round(s / 3600)} h ago`; const d = Math.round(s / 86400); return d === 1 ? 'Yesterday' : d < 60 ? `${d} days ago` : new Date(ms).toLocaleDateString(); };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const APPS = { desktop: 'Desktop app', browser: 'Browser', vscode: 'VS Code or Cursor', own: 'Own computer, joined' };
+const MODES = { developer: 'Developer', vibe: 'Vibe coder' };
+const label = (id) => (data.features.find((f) => f.id === id) || { label: id }).label;
+const stateOf = (p) => (p.paused ? ['bad', 'Paused'] : !data.app.open ? ['bad', 'App is off'] : p.online ? ['go', 'Online'] : ['', ago(p.seen)]);
+const pill = ([tone, text]) => h('span.pill' + (tone ? '.' + tone : ''), {}, h('i'), text);
+const diff = (p) => Object.entries(p.own).map(([k, v]) => `${label(k)} ${v ? 'on' : 'off'}`);
+
+/** Asks before something bigger. Resolves to the form's values, or null. */
+function ask({ title, body, yes, danger, fields }) {
+  const d = $('ask');
+  return new Promise((done) => {
+    const inputs = {};
+    const end = (v) => { d.close(); done(v); };
+    const form = h('form', { onsubmit: (e) => { e.preventDefault(); end(Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.type === 'checkbox' ? i.checked : i.value]))); } },
+      h('h2', {}, title), body && h('p.mut', {}, body),
+      (fields || []).map((f) => {
+        const i = inputs[f.id] = h('input', { id: 'a-' + f.id, type: f.check ? 'checkbox' : 'text', value: f.value || (f.check ? 'on' : ''), maxlength: f.max || 300, required: f.need, placeholder: f.eg });
+        if (f.check) { i.checked = !!f.on; return h('p', { style: 'margin-top:14px' }, h('label', {}, i, ' ', f.label)); }
+        return [h('label.f', { for: 'a-' + f.id }, f.label), i];
+      }),
+      h('div.acts', {}, h('button.btn', { type: 'button', onclick: () => end(null) }, 'Cancel'), h('button.btn.' + (danger ? 'stop' : 'main'), { type: 'submit' }, yes)));
+    d.oncancel = () => done(null);
+    d.replaceChildren(form); d.showModal();
+    (d.querySelector('input[type=text]') || d.querySelector('button[type=submit]')).focus();
+  });
+}
+function secret(made, again) {
+  const d = $('ask');
+  const line = (name, about, text) => [h('label.f', {}, name), h('p.mut', {}, about), h('div.secret', {}, h('code', {}, text), h('button.btn', { type: 'button', onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { say('Select the text and copy it by hand', true); } } }, 'Copy'))];
+  d.replaceChildren(h('div', {}, h('h2', {}, `${again ? 'New key' : 'Invite'} for ${made.name}`), h('p.mut', {}, 'Shown only now. Send it to them in a private message: whoever has it can come in as them.'),
+    line('Codeville on their own computer', 'They paste this in Settings, Join a server. Their work stays on their computer.', made.invite),
+    line('Working on this server', 'They choose Another computer in the AI Hub, Server, and use this as the token.', made.key),
+    made.reachable ? '' : h('p.note', {}, data.server.remote ? 'Write the address other computers use in Settings here first. This invite only works on this computer.' : 'This server listens on this computer only, so nobody else can reach it yet. Switch remote access on in the AI Hub, Server, and write its address in Settings here.'),
+    h('div.acts', {}, h('button.btn.main', { type: 'button', onclick: () => d.close() }, 'Done'))));
+  d.oncancel = null; d.showModal();
+}
+
+const V = {
+  home() {
+    const c = data.counts, days = data.days, top = Math.max(1, ...days.map((d) => d.people));
+    const date = (d, o) => new Date(d + 'T12:00').toLocaleDateString(undefined, o || { day: 'numeric', month: 'short' });
+    const tip = h('div.tip', { hidden: true });
+    const show = (e, d) => { const b = e.currentTarget; tip.textContent = `${date(d.day)}: ${plural(d.people, 'person', 'people')}, ${plural(d.messages, 'message')}`; tip.hidden = false; const max = b.parentElement.clientWidth; tip.style.left = Math.max(90, Math.min(max - 90, b.offsetLeft + b.offsetWidth / 2)) + 'px'; };
+    const bars = h('div.bars', { role: 'group', 'aria-label': 'People per day, the last 30 days' }, days.map((d) => h('button', { type: 'button', 'aria-label': `${date(d.day)}: ${d.people} people, ${d.messages} messages`, onmouseenter: (e) => show(e, d), onfocus: (e) => show(e, d), onmouseleave: () => (tip.hidden = true), onblur: () => (tip.hidden = true) }, h('i', { style: `height:${d.people ? Math.max(4, (d.people / top) * 100) : 0}%` }))), tip);
+    const less = data.features.map((f) => ({ f, n: data.people.filter((p) => p.features[f.id]).length }));
+    const off = data.features.filter((f) => !f.on);
+    return [
+      h('div.vhead', {}, h('h1', {}, 'Overview'), h('span.sp'), h('button.btn.main', { onclick: addPerson }, icon('plus'), 'Add a person')),
+      appSwitch(),
+      h('dl.facts', {}, [['Here now', c.online], ['Today', c.today], ['Last 7 days', c.week], ['Last 30 days', c.month], ['Everybody', c.people], ['Messages today', c.messages]].map(([n, v]) => h('div', {}, h('dd.num', {}, v.toLocaleString()), h('dt', {}, n)))),
+      h('div.two', {},
+        h('section', {}, h('h2', {}, 'People per day'),
+          h('div.chart', {}, h('div.y.num', { 'aria-hidden': 'true' }, h('span', { style: 'top:0' }, top), h('span', { style: 'top:100%' }, 0)), bars, h('div.x', { 'aria-hidden': 'true' }, h('span', {}, date(days[0].day)), h('span', {}, 'Today'))),
+          h('details', { style: 'margin-top:10px' }, h('summary.mut', {}, 'As a table'), h('table', {}, h('thead', {}, h('tr', {}, h('th', { style: 'width:auto' }, 'Day'), h('th', {}, 'People'), h('th', {}, 'Messages'))), h('tbody', {}, [...days].reverse().map((d) => h('tr', { style: 'cursor:default' }, h('td', {}, date(d.day)), h('td.num', {}, d.people), h('td.num', {}, d.messages))))))),
+        h('section', {}, h('h2', {}, 'Ways of working'),
+          h('div.bar2', {}, [['Developer mode', c.developer], ['Vibe coder mode', c.vibe], ['Not chosen yet', c.people - c.developer - c.vibe]].map(([n, v]) => h('div.r', {}, h('span', {}, n), h('span.t', {}, h('i', { style: `width:${c.people ? (v / c.people) * 100 : 0}%` })), h('b.num', {}, v)))),
+          h('h2', { style: 'margin-top:26px' }, 'Switched off for everybody'),
+          off.length ? h('p', {}, off.map((f) => f.label).join(', '), '. ', h('button.lnk', { onclick: () => go('parts') }, 'Change')) : h('p.mut', {}, 'Nothing. Everybody can use every feature.'),
+          less.some(({ f, n }) => f.on && n < c.people) && h('p', { style: 'margin-top:10px' }, 'Off for some: ', less.filter(({ f, n }) => f.on && n < c.people).map(({ f, n }) => `${f.label} (${c.people - n})`).join(', ')))),
+      h('section.sec', {}, h('h2', {}, 'Last here'), table(data.people.slice(0, 6), false), data.people.length > 6 && h('p', { style: 'margin-top:10px' }, h('button.lnk', { onclick: () => go('people') }, `All ${data.people.length} people`))),
+    ];
+  },
+  people() {
+    const rows = data.people.filter((p) => (p.name + ' ' + p.note).toLowerCase().includes(find.toLowerCase()) && (only === 'all' || (only === 'online' && p.online) || (only === 'paused' && p.paused) || (only === 'own' && Object.keys(p.own).length)));
+    const n = (id) => (id === 'all' ? data.people.length : id === 'online' ? data.counts.online : id === 'paused' ? data.counts.paused : data.people.filter((p) => Object.keys(p.own).length).length);
+    return [
+      h('div.vhead', {}, h('h1', {}, 'People'), h('span.sp'), h('button.btn', { onclick: exportCsv }, 'Save as CSV'), h('button.btn.main', { onclick: addPerson }, icon('plus'), 'Add a person')),
+      h('div.tools', {}, h('input', { type: 'search', id: 'find', placeholder: 'Find by name or note', 'aria-label': 'Find by name or note', value: find, oninput: (e) => { find = e.target.value; draw(); } }),
+        h('div.seg', { role: 'group', 'aria-label': 'Show' }, [['all', 'All'], ['online', 'Here now'], ['paused', 'Paused'], ['own', 'With own switches']].map(([id, name]) => h('button', { 'aria-pressed': String(only === id), onclick: () => { only = id; draw(); } }, `${name} ${n(id)}`)))),
+      chosen.size > 0 && bulk(),
+      rows.length ? table(rows, true) : h('div.empty', {}, data.people.length ? 'Nobody fits that.' : 'Nobody has been here yet. The first window that opens shows up here.'),
+      data.people.some((p) => p.how === 'shared') && h('p.mut', { style: 'margin-top:14px' }, 'People who share the server\'s token are counted once per program. Give each of them a key of their own to count and switch them exactly.'),
+    ];
+  },
+  parts() {
+    const out = [h('div.vhead', {}, h('h1', {}, 'Features')), h('p.mut', { style: 'margin:-10px 0 0;max-width:70ch' }, 'These switches hold for everybody at once, also in windows that are open. Somebody can have a switch of their own; that one wins.')];
+    let group = '';
+    for (const f of data.features) {
+      if (f.group !== group) out.push(h('h2.grp', {}, (group = f.group)));
+      const n = f.exceptions.on + f.exceptions.off;
+      const others = f.on ? f.exceptions.off : f.exceptions.on;
+      out.push(h('div.flag', {}, h('div', {}, h('h3', { id: 'f-' + f.id }, f.label), h('p', {}, f.about)),
+        n > 0 ? h('button.lnk', { onclick: () => { only = 'own'; find = ''; go('people'); }, title: 'Show who has a switch of their own' }, others ? `${f.on ? 'Off' : 'On'} for ${others}` : `${n} with their own`) : h('span'),
+        h('label', {}, h('input.sw', { type: 'checkbox', role: 'switch', id: 'sw-' + f.id, checked: f.on, 'aria-labelledby': 'f-' + f.id, onchange: (e) => setPart(f, e.target.checked) }), f.on ? 'On' : 'Off')));
+    }
+    return out;
+  },
+  log() {
+    if (!shownLog) { call('/log').then((d) => { shownLog = d.log; draw(); }).catch(() => undefined); return [h('div.vhead', {}, h('h1', {}, 'History')), h('p.mut', {}, 'Reading…')]; }
+    return [h('div.vhead', {}, h('h1', {}, 'History')), shownLog.length ? h('ul.log', {}, shownLog.map((l) => h('li', {}, h('time', { datetime: new Date(l.ts).toISOString() }, new Date(l.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), h('span', {}, l.text)))) : h('div.empty', {}, 'No changes yet. Everything an admin switches is written down here.')];
+  },
+  gear() {
+    const s = data.server;
+    return [h('div.vhead', {}, h('h1', {}, 'Settings')), appSwitch(),
+      h('section.sec', {}, h('h2', {}, 'Who gets in'), h('div.flag', {}, h('div', {}, h('h3', { id: 'ko' }, 'From other computers, only people with a key of their own'), h('p', {}, 'The server\'s token then works on this computer only. Everybody is counted exactly, and a key can be taken back.')), h('span'), h('label', {}, h('input.sw', { type: 'checkbox', role: 'switch', id: 'keysonly', 'aria-labelledby': 'ko', checked: data.app.keysOnly, onchange: (e) => act('/app', { keysOnly: e.target.checked }, 'Saved') }), data.app.keysOnly ? 'On' : 'Off'))),
+      h('section.sec', {}, h('h2', {}, 'Address in invites'), h('form', { style: 'max-width:520px', onsubmit: (e) => { e.preventDefault(); void act('/app', { address: $('address').value }, 'Saved'); } }, h('p.mut', {}, `Where other computers reach this server. It listens on port ${s.port}${s.remote ? '' : ', for this computer only until remote access is on (AI Hub, Server)'}.`), h('div.secret', {}, h('input', { type: 'text', id: 'address', value: s.address, placeholder: `https://192.168.1.20:${s.port}`, 'aria-label': 'Address in invites' }), h('button.btn', { type: 'submit' }, 'Save')))),
+      h('section.sec', {}, h('h2', {}, 'What this portal can see'), h('p', { style: 'max-width:70ch' }, 'For each person: a name, when they were last here, which app and version, their way of working, and how many messages they sent each day. It never sees what they wrote, their code, their files or their keys. Codeville on somebody\'s own computer shows up here only after they paste an invite, and they can leave again.')),
+      h('section.sec', {}, h('button.btn', { onclick: () => lock('') }, 'Lock the portal'))];
+  },
+};
+
+function appSwitch() {
+  const open = data.app.open;
+  return h('div.strip' + (open ? '' : '.closed'), {}, h('div', {}, h('h2', {}, open ? 'Codeville is on for everybody' : 'Codeville is off for everybody'), h('p.mut', {}, open ? 'One switch for the whole app.' : data.app.message ? `People read: ${data.app.message}` : 'People see that it is paused. Nothing of theirs is lost.')),
+    h('button.btn' + (open ? '.bad' : '.main'), { id: 'appswitch', onclick: async () => {
+      if (!open) return void act('/app', { open: true }, 'Codeville is on again');
+      const a = await ask({ title: 'Switch Codeville off for everybody?', body: `${plural(data.counts.people, 'person', 'people')} will see that it is paused, ${data.counts.online} of them right now. Files and conversations stay as they are.`, yes: 'Switch it off', danger: true, fields: [{ id: 'message', label: 'What they read (if you like)', eg: 'Back at 14:00' }, { id: 'stop', check: true, label: 'Also stop the agents and commands that run on this server' }] });
+      if (a) await act('/app', { open: false, ...a }, 'Codeville is off for everybody');
+    } }, open ? 'Switch off for everybody' : 'Switch on again'));
+}
+function table(rows, pick) {
+  const all = rows.length > 0 && rows.every((p) => chosen.has(p.id));
+  return h('table', {}, h('thead', {}, h('tr', {}, pick && h('th', {}, h('input', { type: 'checkbox', 'aria-label': 'Choose everybody in this list', checked: all, indeterminate: !all && rows.some((p) => chosen.has(p.id)), onchange: () => { rows.forEach((p) => (all ? chosen.delete(p.id) : chosen.add(p.id))); draw(); } })), h('th', { style: pick ? '' : 'width:auto' }, 'Name'), h('th', {}, 'State'), h('th.hm', {}, 'Uses'), h('th.hm', {}, 'Way of working'), h('th.hm', {}, 'Messages, 7 days'))),
+    h('tbody', {}, rows.map((p) => {
+      const week = data.days.slice(-7).reduce((n, d) => n + (p.days[d.day] || 0), 0), own = diff(p);
+      return h('tr' + (shown === p.id ? '.on' : ''), { onclick: (e) => { if (!e.target.closest('input')) { shown = p.id; draw(); $('sidebox').querySelector('.ico')?.focus(); } } },
+        pick && h('td', {}, h('input', { type: 'checkbox', checked: chosen.has(p.id), 'aria-label': `Choose ${p.name}`, onchange: () => { chosen.has(p.id) ? chosen.delete(p.id) : chosen.add(p.id); draw(); } })),
+        h('td', { style: pick ? '' : 'width:auto;padding-right:10px' }, h('button.lnk.who', { style: 'color:inherit;text-decoration:none;text-align:left' }, p.name), own.length ? h('small', {}, own.slice(0, 3).join(', ') + (own.length > 3 ? ` and ${own.length - 3} more` : '')) : p.note && h('small', {}, p.note)),
+        h('td', {}, pill(stateOf(p))), h('td.hm', {}, APPS[p.info.app] || 'Not known yet'), h('td.hm', {}, MODES[p.info.mode] || 'Not chosen yet'), h('td.hm.num', {}, week));
+    })));
+}
+function bulk() {
+  const ids = [...chosen].filter((i) => data.people.some((p) => p.id === i));
+  const part = h('select', { id: 'bulkpart', 'aria-label': 'Feature', onchange: () => (bulkPart = part.value) }, data.features.map((f) => h('option', { value: f.id }, f.label)));
+  part.value = bulkPart;
+  const set = (v) => () => act('/change', { ids, features: { [part.value]: v } }, `Changed for ${plural(ids.length, 'person', 'people')}`);
+  return h('div.bulk', { role: 'group', 'aria-label': 'For the chosen people' }, h('b', {}, plural(ids.length, 'person', 'people')), part, h('button.btn', { onclick: set(true) }, 'On'), h('button.btn', { onclick: set(false) }, 'Off'), h('button.btn', { onclick: set(null) }, 'Like everybody'),
+    h('span', { style: 'flex:1' }), h('button.btn.bad', { onclick: () => pause(ids) }, 'Pause'), h('button.btn', { onclick: () => act('/change', { ids, paused: false }, 'They can come in again') }, 'Let in'), h('button.ico', { 'aria-label': 'Choose nobody', title: 'Choose nobody', onclick: () => { chosen.clear(); draw(); } }, icon('close')));
+}
+function side() {
+  const p = data.people.find((x) => x.id === shown);
+  if (!p) { $('sidebox').replaceChildren(); return; }
+  const old = $('sidebox').firstChild?.scrollTop || 0;
+  const how = { owner: 'The owner of this computer', key: 'A key of their own', shared: 'The server\'s token, from another computer' }[p.how];
+  const box = h('aside.side', { 'aria-label': p.name },
+    h('div.top', {}, h('div', {}, h('h1', {}, p.name), pill(stateOf(p))), h('button.ico', { 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => { shown = ''; draw(); } }, icon('close'))),
+    p.paused && h('p.note', {}, p.message ? `Paused. They read: ${p.message}` : 'Paused. They see that you paused Codeville for them.'),
+    h('dl', {}, [['Comes in with', how], ['Uses', APPS[p.info.app] || 'Not known yet'], ['Computer', [p.info.platform === 'Darwin' ? 'macOS' : p.info.platform, p.info.version && `Codeville ${p.info.version}`].filter(Boolean).join(', ') || 'Not known yet'], ['Way of working', MODES[p.info.mode] || 'Not chosen yet'], ['Last here', p.online ? 'Now' : ago(p.seen)], ['Since', new Date(p.created).toLocaleDateString()], ['Messages, 30 days', Object.values(p.days).reduce((a, b) => a + b, 0).toLocaleString()], ...(p.note ? [['Note', p.note]] : [])].map(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])),
+    h('div.acts', {}, h('button.btn' + (p.paused ? '.main' : '.bad'), { onclick: () => (p.paused ? act('/change', { ids: [p.id], paused: false }, `${p.name} can come in again`) : pause([p.id])) }, p.paused ? 'Let them in again' : 'Pause'),
+      h('button.btn', { onclick: async () => { const a = await ask({ title: 'Name and note', yes: 'Save', fields: [{ id: 'name', label: 'Name', value: p.name, max: 80, need: true }, { id: 'note', label: 'Note, only seen here', value: p.note, eg: 'Class 10B' }] }); if (a) await act('/change', { ids: [p.id], ...a }, 'Saved'); } }, 'Edit'),
+      p.how === 'key' && h('button.btn', { onclick: async () => { if (!(await ask({ title: `Make a new key for ${p.name}?`, body: 'The old one stops working at once.', yes: 'Make a new key' }))) return; const d = await act('/key', { id: p.id }); if (d) secret(d.made, true); } }, 'New key'),
+      p.how !== 'owner' && h('button.btn.bad', { onclick: async () => { if (await ask({ title: `Remove ${p.name}?`, body: p.how === 'key' ? 'Their key stops working and their numbers are gone. A Codeville on their own computer goes on by itself, without your switches. To keep somebody out for a while, pause them.' : 'They come back as a new person when they open Codeville again. To keep them out, pause them.', yes: 'Remove', danger: true })) { shown = ''; chosen.delete(p.id); await act('/remove', { ids: [p.id] }, 'Removed'); } } }, 'Remove')),
+    h('div', { style: 'display:flex;align-items:center;margin:24px 0 4px;gap:10px' }, h('h2', { style: 'flex:1' }, 'What they may use'), Object.keys(p.own).length > 0 && h('button.lnk', { onclick: () => act('/change', { ids: [p.id], features: Object.fromEntries(Object.keys(p.own).map((k) => [k, null])) }, 'Like everybody again') }, 'All like everybody')),
+    data.features.map((f) => h('div.pf', {}, h('div', {}, f.label), h('div.seg', { role: 'group', 'aria-label': f.label }, [[null, `Everybody (${f.on ? 'on' : 'off'})`], [true, 'On'], [false, 'Off']].map(([v, name]) => h('button', { 'aria-pressed': String((p.own[f.id] ?? null) === v), onclick: () => act('/change', { ids: [p.id], features: { [f.id]: v } }) }, name))))));
+  $('sidebox').replaceChildren(box); box.scrollTop = old;
+}
+async function pause(ids) {
+  const a = await ask({ title: ids.length === 1 ? 'Pause this person?' : `Pause ${ids.length} people?`, body: 'Their windows say so at once, and the server stops answering them. Nothing of theirs is lost.', yes: 'Pause', danger: true, fields: [{ id: 'message', label: 'What they read (if you like)', eg: 'Ask me before you go on' }] });
+  if (a) await act('/change', { ids, paused: true, message: a.message }, 'Paused');
+}
+async function addPerson() {
+  const a = await ask({ title: 'Add a person', body: 'They get a key of their own, so you know who is here and can switch things for them alone.', yes: 'Add and show the invite', fields: [{ id: 'name', label: 'Name', need: true, max: 80, eg: 'Asha' }] });
+  if (!a) return;
+  const d = await act('/add', a);
+  if (d) secret(d.made);
+}
+async function setPart(f, on) {
+  const against = on ? f.exceptions.off : f.exceptions.on;
+  let all = false;
+  if (against) {
+    const a = await ask({ title: `${f.label} ${on ? 'on' : 'off'} for everybody`, body: `${plural(against, 'person has', 'people have')} a switch of their own that says ${on ? 'off' : 'on'}.`, yes: on ? 'Switch on' : 'Switch off', fields: [{ id: 'all', check: true, label: 'Change it for them too' }] });
+    if (!a) return draw();
+    all = a.all;
+  }
+  try { await call('/features', { id: f.id, on, all }); data = await call(''); say(`${f.label} is ${on ? 'on' : 'off'} for everybody`); } catch (e) { say(e.message, true); }
+  draw();
+}
+function exportCsv() {
+  // A cell that starts like a formula would run in a spreadsheet, so it gets a quote in front.
+  const cell = (v) => { const t = String(v ?? ''); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
+  const rows = [['Name', 'Note', 'State', 'Last here', 'Uses', 'Version', 'Way of working', 'Messages in 30 days', 'Own switches'], ...data.people.map((p) => [p.name, p.note, p.paused ? 'Paused' : 'Active', p.seen ? new Date(p.seen).toISOString() : '', APPS[p.info.app] || '', p.info.version, MODES[p.info.mode] || '', Object.values(p.days).reduce((a, b) => a + b, 0), diff(p).join('; ')])];
+  const a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: 'codeville-people.csv' });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function go(v) { view = v; shownLog = null; draw(); $('main').scrollTop = 0; }
+let last = '';
+function draw(quiet) {
+  if (!data) return;
+  const now = JSON.stringify([view, find, only, [...chosen], shown, data, shownLog]);
+  if (quiet && now === last) return; // nothing changed, so nothing on the page moves
+  last = now;
+  const f = document.activeElement, id = f?.id, pos = f?.selectionStart;
+  $('n-people').textContent = data.counts.people;
+  $('where').textContent = `${data.server.name}, port ${data.server.port}`;
+  document.querySelectorAll('nav [data-v]').forEach((b) => (b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('main').replaceChildren(h('div.view', {}, V[view]()));
+  side();
+  if (id && $(id) && $(id) !== document.activeElement) { $(id).focus(); if (typeof pos === 'number' && $(id).setSelectionRange) try { $(id).setSelectionRange(pos, pos); } catch { /* not a text box */ } }
+}
+async function start() {
+  try { data = await call(''); } catch (e) { if (e.message !== 'locked') lock(e.message); return; }
+  sessionStorage.setItem('cv.admin', key);
+  $('gate').hidden = true; $('app').hidden = false; draw();
+}
+$('gate').addEventListener('submit', (e) => { e.preventDefault(); key = $('key').value.trim(); void start(); });
+document.querySelectorAll('nav [data-v]').forEach((b) => b.addEventListener('click', () => { shown = ''; go(b.dataset.v); }));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown && !$('ask').open) { shown = ''; draw(); } });
+// Live: what others do shows up by itself. Not while somebody types an address or reads a hint of the chart.
+setInterval(async () => { if (!key || !data || document.hidden || $('ask').open || document.activeElement?.id === 'address') return; try { data = await call(''); draw(true); } catch { /* asked again */ } }, 4000);
+if (key) void start(); else lock('');
 </script>
 </body>
 </html>

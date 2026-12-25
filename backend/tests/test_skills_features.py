@@ -255,8 +255,13 @@ def flags():
     features._file().unlink(missing_ok=True)
 
 
-def test_every_feature_starts_off(auth, flags):
-    assert auth.get("/api/features").json() == {"features": {"visualizer": False, "testVisualizer": False}}
+def usual() -> dict:
+    return {k: v["usual"] for k, v in features.FLAGS.items()}
+
+
+def test_what_people_use_starts_on_and_the_visualizers_start_off(auth, flags):
+    on = auth.get("/api/features").json()["features"]
+    assert on == usual() and {k for k, v in on.items() if not v} == {"visualizer", "testVisualizer"}
 
 
 def test_only_the_admin_key_switches_a_feature(client, auth, token, flags):
@@ -267,17 +272,17 @@ def test_only_the_admin_key_switches_a_feature(client, auth, token, flags):
     client.credentials(HTTP_X_CV_ADMIN=features.admin_key())
     assert client.get("/api/features").status_code == 401  # and the admin key is not the normal token
     r = client.post("/api/admin/features", {"id": "visualizer", "on": True}, format="json")
-    assert r.status_code == 200 and {f["id"]: f["on"] for f in r.json()["features"]} == {"visualizer": True, "testVisualizer": False}
-    assert hub.recent(1)[0]["features"] == {"visualizer": True, "testVisualizer": False}
+    assert r.status_code == 200 and {f["id"]: f["on"] for f in r.json()["features"]} == {**usual(), "visualizer": True}
+    assert hub.recent(1)[0]["features"] == {**usual(), "visualizer": True}
     for bad in ({"id": "nope", "on": True}, {"id": "visualizer", "on": "yes"}, {}):
         assert client.post("/api/admin/features", bad, format="json").status_code == 400
 
 
-def test_a_broken_flags_file_means_off(flags):
+def test_a_broken_flags_file_means_the_usual_state(flags):
     for text in ("{", "[]", '{"flags": {"visualizer": "true"}}', '{"flags": 1}'):
         features._file().write_text(text)
-        assert features.flags() == {"visualizer": False, "testVisualizer": False}
-        assert len(features.describe()) == 2
+        assert features.flags() == usual()
+        assert len(features.describe()) == len(features.FLAGS)
 
 
 def test_the_admin_page_holds_no_secret_and_a_new_key_ends_the_old_one(client):

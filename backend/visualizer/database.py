@@ -139,7 +139,7 @@ def move(value: str, copy: bool) -> dict:
     from django.core.management import call_command
     from django.db import DatabaseError, connections
 
-    from .models import Event, Memory, Project, Session
+    from .models import AdminLog, Event, Kit, Memory, Person, PersonDay, Project, Session
 
     target = {**connections["default"].settings_dict, **postgres(value), "CONN_MAX_AGE": 0, "ATOMIC_REQUESTS": False, "AUTOCOMMIT": True}
     target["OPTIONS"] = {k: v for k, v in target["OPTIONS"].items() if k != "pool"}
@@ -151,7 +151,8 @@ def move(value: str, copy: bool) -> dict:
     try:
         call_command("migrate", database="target", verbosity=0, interactive=False)
         if copy:
-            for model, name in ((Project, "projects"), (Session, "conversations"), (Memory, "memories"), (Event, "events")):
+            for model, name in ((Project, "projects"), (Session, "conversations"), (Memory, "memories"), (Kit, "handoffs"), (Person, "people"), (PersonDay, "days"), (AdminLog, "changes"),
+                                (Event, "events")):
                 limits = {f.name: f.max_length for f in model._meta.fields if getattr(f, "max_length", None)}
                 texts = [f.name for f in model._meta.fields if f.get_internal_type() in ("CharField", "TextField", "JSONField")]
                 before, batch = model.objects.using("target").count(), []
@@ -163,7 +164,7 @@ def move(value: str, copy: bool) -> dict:
                 for row in model.objects.using("default").iterator(chunk_size=500):
                     if any(len(getattr(row, f) or "") > n for f, n in limits.items()):
                         continue  # SQLite let it in, but it was never a proper row
-                    if model in (Project, Memory):
+                    if model in (Project, Memory, PersonDay, AdminLog):
                         row.pk = None  # the target numbers its own rows
                     for f in texts:
                         setattr(row, f, _plain(getattr(row, f)))

@@ -18,7 +18,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from . import ai, checkpoints, sessions, skills, vectors
+from . import ai, checkpoints, people, sessions, skills, vectors
 from .config import config_dir
 from .events import problem
 from .features import _load, _save
@@ -197,7 +197,7 @@ def for_agent(folder: str, prompt: str = "", attach: Optional[list] = None, sess
     """(the background for a prompt without its marks, what to note as told). Empty when there is nothing new to say."""
     project = sessions.project_of(folder)
     parts, mark = [], ""
-    if settings()["use"]:
+    if settings()["use"] and people.allows("memory"):
         lines = _lines(project, prompt)
         mark = hashlib.sha256("\n".join(sorted(lines)).encode("utf8")).hexdigest() if lines else ""
         with _lock:
