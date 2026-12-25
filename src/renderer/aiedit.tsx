@@ -74,7 +74,7 @@ export function AIBar({ root, file, focusKey, onProposal, lines, content }: { ro
           <b>{err.what}</b>
           {err.why[0] && <div><i>Broke</i>{err.why[0]}</div>}
           <div><i>Next</i>{err.next}</div>
-          {/set up|API key|Extensions/i.test(err.what + err.next) && <button className="lnk" onClick={openAISetup}>Open AI models</button>}
+          {/set up|API key|AI Hub/i.test(err.what + err.next) && <button className="lnk" onClick={openAISetup}>Open AI models</button>}
         </div>
       )}
       {!text && !busy && (

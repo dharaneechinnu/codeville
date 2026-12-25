@@ -255,6 +255,7 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBu
               <div className="mact">
                 <Copy text={turn.answer} />
                 {turn.failed && onRetry && <button onClick={onRetry}>Try again</button>}
+                {turn.failed && /\bAI Hub\b/.test(turn.answer) && <button onClick={() => window.dispatchEvent(new CustomEvent('cv:open-hub', { detail: 'free' }))}>Open the AI Hub</button>}
               </div>
             </div>
           )}

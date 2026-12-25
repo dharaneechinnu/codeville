@@ -226,6 +226,11 @@ def _env(cfg: dict, root: str) -> dict:
 
 # ---------------------------------------------------------------------------------------------- reading what it does
 
+_LOG = re.compile(r"timestamp=\S+ level=")
+_FAILED_CALL = re.compile(r'message="stream error".* small=false .*error\.error="((?:[^"\\]|\\.)*)"')
+_AWAY = re.compile(r"connect|fetch failed|ECONN|ENOTFOUND|timed? ?out", re.I)
+
+
 class KeyTurn(agent.Turn):
     """Reads one turn of the agent's JSON events and turns it into the same chat lines and events as Claude Code's."""
 
@@ -238,6 +243,8 @@ class KeyTurn(agent.Turn):
         self.cost = 0.0
         self.out_tokens = 0
         self.stray: list = []  # lines that are not events: they explain a failure to start
+        self.tries = 0  # how often the provider has refused in a row
+        self.hopeless = False  # trying again cannot help: the process is to be ended
 
     def _begin(self, session: Optional[str]) -> None:
         self.session = session or self.session
@@ -257,11 +264,15 @@ class KeyTurn(agent.Turn):
         except ValueError:
             d = None
         if not isinstance(d, dict) or not isinstance(d.get("type"), str):
+            if stream == "err" and _LOG.match(raw):
+                self._refused_by_provider(raw)
+                return
             if "permission requested" not in raw:  # the refusal itself comes as an event
                 self.stray = [*self.stray, raw][-10:]
             return
         part = d.get("part") if isinstance(d.get("part"), dict) else {}
         self._begin(d.get("sessionID"))
+        self.tries = 0
         if d["type"] == "text":
             text = str(part.get("text") or "")
             if text.strip():
@@ -279,6 +290,30 @@ class KeyTurn(agent.Turn):
             self.out_tokens += int(t.get("output") or 0)
         elif d["type"] == "error":
             self.failed = self._explain(d.get("error"))
+
+    def _refused_by_provider(self, raw: str) -> None:
+        """OpenCode tries a failed request again and again without an event; only its log tells. So the person hears it
+        after seconds, and the turn ends at once when waiting is no use."""
+        m = _FAILED_CALL.search(raw)
+        if not m or self.hopeless:
+            return
+        try:
+            detail = json.loads(f'"{m.group(1)}"')
+        except ValueError:
+            detail = m.group(1)
+        detail = re.sub(r"^\w*Error: ", "", detail).split(" (cause:")[0]
+        label = label_of(self.engine)
+        session = re.search(r"session\.id=(ses_\w+)", raw)
+        self._begin(session.group(1) if session else None)
+        self.tries += 1
+        away = bool(_AWAY.search(detail))
+        if ai.no_credit(detail):
+            self.failed = self._explain({"data": {"message": detail, "statusCode": 402}})
+        elif away and self.tries > 1:
+            self.failed = self._explain({"data": {"message": detail}})
+        elif self.tries == 1:
+            self.emit(f"{label} {'does not answer' if away else 'is busy'}. Trying again…", "tool" if self.live else "out")
+        self.hopeless = bool(self.failed)
 
     def _tool(self, part: dict) -> None:
         name = str(part.get("tool") or "tool")
@@ -308,7 +343,7 @@ class KeyTurn(agent.Turn):
         label = label_of(self.engine)
         if isinstance(code, int):
             p = ai._http_problem(code, label, self.model, detail)
-        elif re.search(r"connect|fetch failed|ECONN|timed? ?out", detail, re.I):
+        elif _AWAY.search(detail):
             p = problem(f"Could not reach {label}", [detail], "Check your connection, or start the local model, then try again.")
         else:
             p = problem(f"{label} stopped with an error", [detail] if detail else [], "Try again, or pick another model in the AI Hub.")
@@ -365,7 +400,7 @@ def launch(engine: str, root: str, permission: dict, model: str = "", session: O
 
     try:
         cfg = settings_for(pid, model, base, key_file, root, permission, exe)
-        args = [exe, "run", "--pure", "--format", "json", "--title", "Codeville", "--model", f"{PROVIDER}/{model}", *(["--session", session] if session else [])]
+        args = [exe, "run", "--print-logs", "--log-level", "ERROR", "--pure", "--format", "json", "--title", "Codeville", "--model", f"{PROVIDER}/{model}", *(["--session", session] if session else [])]
         proc = subprocess.Popen(args, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 encoding="utf-8", errors="replace", creationflags=engines._FLAGS, env=_env(cfg, root))
     except OSError as err:
@@ -388,6 +423,8 @@ def follow(proc: subprocess.Popen, turn: KeyTurn, prompt: str, cleanup: Callable
             if name == "out":
                 cleanup()  # it answered, so it has read the key
             turn.line(line, name)
+            if turn.hopeless and proc.poll() is None:
+                proc.kill()
         stream.close()
 
     threads = [threading.Thread(target=feed, daemon=True), threading.Thread(target=pump, args=(proc.stdout, "out"), daemon=True),
