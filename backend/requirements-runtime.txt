@@ -4,3 +4,4 @@ waitress>=3.0
 psycopg[binary,pool]>=3.2,<4  # only used when a Postgres database is chosen
 cryptography>=42  # self-signed certificate for remote access over https
 anthropic>=2.5,<3
+pywinpty>=2.0.14,<4; sys_platform == 'win32'  # the terminal on Windows

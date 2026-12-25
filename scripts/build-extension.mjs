@@ -18,8 +18,9 @@ const common = { bundle: true, sourcemap: false, minify: true, logLevel: 'warnin
 await build({ ...common, entryPoints: [join(ext, 'src/extension.ts')], outfile: join(ext, 'dist/extension.cjs'), platform: 'node', format: 'cjs', target: 'node20', external: ['vscode'] });
 await build({ ...common, entryPoints: [join(ext, 'src/page.ts'), join(ext, 'src/setup.ts')], outdir: join(ext, 'dist'), platform: 'browser', format: 'iife', target: 'chrome120' });
 
-// The window. The hand tracking files belong to the visualizer, which an editor panel does not show.
-cpSync(join(root, 'dist/renderer'), join(ext, 'media'), { recursive: true, filter: (f) => !relative(root, f).split(sep).includes('mediapipe') && !/vision_bundle/.test(basename(f)) });
+// The window. The hand tracking files belong to the visualizer, which an editor panel does not show, and VS Code has
+// its own code editor and terminal.
+cpSync(join(root, 'dist/renderer'), join(ext, 'media'), { recursive: true, filter: (f) => !relative(join(root, 'dist/renderer'), f).split(sep).some((d) => d === 'mediapipe' || d === 'editor') && !/vision_bundle/.test(basename(f)) });
 
 // The server's source and the Claude Code plugin. Python and OpenCode are fetched when the person sets it up.
 const skip = new Set(['.venv', '__pycache__', 'tests', 'python', 'opencode', '.pytest_cache', 'conftest.py', 'pytest.ini', 'node_modules']);

@@ -67,6 +67,19 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return data;
 }
 
+/** What a real terminal printed, or that it ended. */
+export interface TermPart {
+  term: string;
+  n: number;
+  data: string;
+  ended?: boolean;
+}
+const termSubs = new Set<(p: TermPart) => void>();
+export function onTerm(f: (p: TermPart) => void): () => void {
+  termSubs.add(f);
+  return () => void termSubs.delete(f);
+}
+
 export interface OutputLine {
   runId: string;
   line: string;
@@ -136,11 +149,15 @@ export function useEventStream(onEvent: (e: CvEvent) => void): { events: CvEvent
       }
     };
     if (b.stream) return b.stream({ state: setConnected, message: onMessage, output: onOutput });
-    const es = new EventSource(`${b.baseUrl}/stream?token=${encodeURIComponent(b.token)}`);
+    const es = new EventSource(`${b.baseUrl}/stream?terms=1&token=${encodeURIComponent(b.token)}`);
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
     es.onmessage = (m: MessageEvent<string>) => onMessage(m.data);
     es.addEventListener('output', (m) => onOutput((m as MessageEvent<string>).data));
+    es.addEventListener('term', (m) => {
+      const p = JSON.parse((m as MessageEvent<string>).data) as TermPart;
+      termSubs.forEach((f) => f(p));
+    });
     return () => es.close();
   }, []);
 

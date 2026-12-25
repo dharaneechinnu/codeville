@@ -1,4 +1,4 @@
-/** The status bar's facts about the project, and toasts when something happens. */
+/** Parts of the status bar, and toasts when something happens. */
 import { useEffect, useRef, useState } from 'react';
 import type { CvEvent } from '../shared/events.js';
 import { Ico, type IconName } from './icons.js';
@@ -6,10 +6,10 @@ import { useCv } from './state.js';
 import { openAgents } from './agents.js';
 import { noticeOf } from '../shared/notice.js';
 
-function Res({ icon, value, tip, tone = '', onClick }: { icon: IconName; value: React.ReactNode; tip: string; tone?: string; onClick?: () => void }): JSX.Element {
+export function Res({ icon, value, tip, tone = '', onClick }: { icon?: IconName; value: React.ReactNode; tip: string; tone?: string; onClick?: () => void }): JSX.Element {
   const body = (
     <>
-      <Ico name={icon} size={13} />
+      {icon && <Ico name={icon} size={13} />}
       <b>{value}</b>
     </>
   );
@@ -17,31 +17,6 @@ function Res({ icon, value, tip, tone = '', onClick }: { icon: IconName; value: 
     <button className={`res ${tone}`} title={tip} aria-label={tip} onClick={onClick}>{body}</button>
   ) : (
     <span className={`res ${tone}`} title={tip} aria-label={tip} role="img">{body}</span>
-  );
-}
-
-type RunEnd = Extract<CvEvent, { type: 'run.end' }>;
-
-/** The left of the status bar: branch and changes, the last test run, the agents. */
-export function HudBar({ withViz }: { withViz: boolean }): JSX.Element | null {
-  const cv = useCv();
-  const a = cv.analysis;
-  if (!a) return null;
-  const lastTest = [...cv.events].reverse().find((e): e is RunEnd => e.type === 'run.end' && e.kind === 'test');
-  const changes = cv.git?.files.length ?? 0;
-  return (
-    <div className="hud" role="group" aria-label="Project status">
-      {cv.git && <Res icon="branch" value={`${cv.git.branch}${changes ? ` · ${changes} changed` : ''}`} tip={changes ? `${changes} changed files on ${cv.git.branch}` : `No changes on ${cv.git.branch}`} />}
-      <Res
-        icon="flask"
-        value={lastTest ? (lastTest.failed ? `${lastTest.failed} failed` : `${lastTest.passed} passed`) : 'No tests run'}
-        tip={lastTest ? `Last test run: ${lastTest.passed} passed, ${lastTest.failed} failed` : 'No test run yet'}
-        tone={!lastTest ? '' : lastTest.failed ? 'bad' : 'go'}
-      />
-      <AgentsRes />
-      <Res icon="files" value={`${a.totalFiles} files`} tip={`${a.totalFiles} files`} tone="opt-wide" />
-      {withViz && <Res icon="flag" value={`${a.features.length} features`} tip={`${a.features.length} features`} tone="opt-wide" />}
-    </div>
   );
 }
 
@@ -76,8 +51,6 @@ function toastOf(e: CvEvent): Toast | null {
         ? { id: e.id, tone: 'go', icon: 'check', title: `${what} passed`, sub: e.passed ? `${e.passed} passed` : undefined }
         : { id: e.id, tone: 'bad', icon: 'close', title: `${what} failed`, sub: e.problem?.what ?? `${e.failed} failed` };
     }
-    case 'git.commit':
-      return { id: e.id, tone: 'info', icon: 'commitPush', title: 'Committed', sub: e.message };
     case 'git.push':
       return { id: e.id, tone: 'info', icon: 'push', title: `Pushed ${e.commits} commit${e.commits === 1 ? '' : 's'}`, sub: e.branch };
     case 'turn.end':

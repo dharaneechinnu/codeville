@@ -6,3 +6,4 @@ cryptography>=42  # self-signed certificate for remote access over https
 pytest>=8.3
 pytest-django>=4.9
 anthropic>=2.5,<3
+pywinpty>=2.0.14,<4; sys_platform == 'win32'  # the terminal on Windows

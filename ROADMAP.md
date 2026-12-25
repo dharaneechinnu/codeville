@@ -12,6 +12,8 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
 - [x] **A team that corrects itself, project skills, feature flags with an admin portal.**
 - [x] **Your own agents on the team, a live list of runs, and notifications.**
 - [x] **A standard dark and light interface** — see `DESIGN.md`.
+- [x] **A full code editor in the window** — tabs, Explorer, search and replace, source control with side-by-side changes,
+      terminals, problems, a command box and AI suggestions while typing.
 - [x] **Memory for every agent, and one conversation used in another**, on SQLite or Postgres.
 - [x] **Codeville as an extension for VS Code and Cursor** — installed from a file for now.
 - [ ] **Try it with real keys, on Windows** — so far it ran on Linux against a stand-in provider only.
@@ -38,6 +40,10 @@ documentation in December 2026; the other rows are general knowledge and worth c
 | Runs the project's checks and corrects itself | when asked | when asked | when asked | built into the team |
 | Undo what an agent did (checkpoints) | yes | yes | yes | yes, also what a command changed |
 | Plan first, then build | yes | yes | yes | yes, and you can edit the plan |
+| Code editor, Explorer, search, git, terminal | in your terminal or editor | yes | yes | yes |
+| AI suggestions while typing | no | yes | yes | yes, off until you switch it on |
+| **Go to definition and type checks across files** | through plugins | yes | yes | **no**, only syntax errors in open files |
+| **Debugger, split editor, VS Code's own extensions** | no | yes | yes | **no**; use Codeville inside VS Code for these |
 | **Several agents at once, each on its own copy** | yes | yes | yes | **no** |
 | **Your own MCP servers** | yes | yes | yes | **no** |
 
@@ -45,6 +51,8 @@ The bold rows are the gaps. In this order they help most:
 
 1. **Background agents**, each in its own git worktree, with a review before merging.
 2. **MCP servers of your own.**
+3. **Language servers**, for go to definition and type errors in the whole project.
+4. **Two files side by side.**
 
 ## Next
 

@@ -425,10 +425,10 @@ function BuildView(): JSX.Element {
       {shown && (
         <div className="filecard">
           <span>{shown}</span>
-          <button className="ico" title="Open in editor" aria-label="Open in editor" onClick={() => openEditor(shown)}>
+          <button className="ico" title="Open in editor" aria-label="Open in editor" onClick={() => openEditor(shown, { dock: hands || undefined })}>
             {OPEN_ICON}
           </button>
-          <button className="aibtn" title="Change this file with AI" onClick={() => openEditor(shown, { ai: true })}>
+          <button className="aibtn" title="Change this file with AI" onClick={() => openEditor(shown, { ai: true, dock: hands || undefined })}>
             <span aria-hidden="true">✦</span> Edit with AI
           </button>
         </div>

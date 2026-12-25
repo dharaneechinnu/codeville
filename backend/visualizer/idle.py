@@ -8,13 +8,13 @@ import threading
 import time
 from typing import Callable
 
-from . import activity, runner
+from . import activity, runner, term
 from .hub import EventHub
 
 
 def in_use(hub: EventHub) -> bool:
-    """A window follows the events, an agent works or waits, or a command runs."""
-    return hub.followers > 0 or activity.busy() or any(not h.done.is_set() for h in list(runner._handles.values()))
+    """A window follows the events, an agent works or waits, a command runs or a terminal is open."""
+    return hub.followers > 0 or activity.busy() or term.busy() or any(not h.done.is_set() for h in list(runner._handles.values()))
 
 
 def watch(hub: EventHub, minutes: float, stop: Callable[[], None]) -> threading.Thread:

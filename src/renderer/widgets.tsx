@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CvEvent } from '../shared/events.js';
 import { useCv, type Note } from './state.js';
-import { Ico } from './icons.js';
+import { Ico, type IconName } from './icons.js';
 import { useAgentLink } from './agentlink.js';
 import { openHub } from './aihub.js';
 import { openEngines, useEngines } from './engines.js';
 import { TeamRunCard, TeamToggle, handleOf, useTeam } from './team.js';
-import { api } from './api.js';
+import { api, inEditor } from './api.js';
+import { keys as keyNames } from './editor.js';
+import { openPalette } from './palette.js';
+import { work } from './work.js';
 import { Attached, ContextPicker, SuggestionCard, remember, type PastSession } from './memory.js';
 import { GoBack } from './checkpoint.js';
 import { buildItems, TurnView, UsageRing, type ChatItem, type ChatTurn } from './chat.js';
@@ -81,6 +84,13 @@ function sessionsOf(events: CvEvent[], root: string): Session[] {
 
 const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const sessionName = (s: Session): string => `${clock(s.start)} · ${s.first ? s.first.slice(0, 26) : 'Claude Code session'}`;
+
+const STARTS: [IconName, string, string, () => void][] = [
+  ['file', 'Open a file', 'Ctrl+P', () => openPalette()],
+  ['search', 'Find in all files', 'Ctrl+Shift+F', () => work.search('')],
+  ['terminal', 'Open a terminal', 'Ctrl+`', () => work.put({ panel: 'terminal' })],
+  ['right', 'Run a command', 'Ctrl+Shift+P', () => openPalette('commands')],
+];
 
 export function ChatWidget(): JSX.Element {
   const { events, root, git, sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, note, setNote, openEditor, analysis, askMap, mapping, features } = useCv();
@@ -169,7 +179,7 @@ export function ChatWidget(): JSX.Element {
   useEffect(() => {
     const onDraft = (e: Event): void => {
       const add = String((e as CustomEvent).detail ?? '');
-      setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${add}` : add));
+      if (add) setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${add}` : add));
       requestAnimationFrame(() => {
         grow();
         box.current?.focus();
@@ -334,8 +344,10 @@ export function ChatWidget(): JSX.Element {
     void go();
   }, [early, engines]);
 
+  // Nothing said yet: in the window the box stands in the middle, with the ways to start under it.
+  const fresh = !!root && !inEditor() && shown.length === 0 && !myTeamRun && !agentRunning;
   return (
-    <div className="chat">
+    <div className={`chat${fresh ? ' fresh' : ''}`}>
       <div className="sesbar">
         <div className="menuwrap">
           <button className="ch" aria-haspopup="menu" aria-expanded={sesMenu} onClick={() => setSesMenu((v) => !v)} title="Switch session">
@@ -379,6 +391,7 @@ export function ChatWidget(): JSX.Element {
       </div>
       <div className="msgs" ref={scroller} onScroll={onScroll} role="log" aria-label="Conversation">
         {!root && <p className="mut">Open a project to start.</p>}
+        {fresh && <h1 className="ask1">What should we build in {root.split(/[\\/]/).filter(Boolean).pop()}?</h1>}
         {root && shown.length === 0 && (
           <p className="mut">{teamOn ? 'Describe a feature or a fix. The Lead picks the specialists it needs and shows you its pick before anyone starts.' : engine === 'claude' ? 'Tell Claude Code what to build. It runs on this computer with your own sign-in, remembers this conversation, and everything it does shows up here.' : byKey ? `Tell ${engineLabel} what to build. It works in this folder with your own key, remembers this conversation, and asks before it runs a command.` : `Tell ${engineLabel} what to build. It runs on this computer with your own sign-in, and what it prints shows up here.`}</p>
         )}
@@ -573,165 +586,11 @@ export function ChatWidget(): JSX.Element {
           {early ? 'Looking for your AI…' : agentRunning ? (text.trim() ? `${engineLabel} is still working. Stop it (Esc) to send this now, or wait.` : `${engineLabel} is working · Esc to stop`) : 'Enter to send · Shift+Enter for a new line'}
         </div>
       </div>
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------------------------------------- Files */
-
-export function FilesWidget(): JSX.Element {
-  const { analysis, git, events, selected, select, openEditor } = useCv();
-  const [view, setView] = useState<'feature' | 'folder'>('feature');
-
-  const status = useMemo(() => new Map((git?.files ?? []).map((f) => [f.path, f.status])), [git]);
-  const touched = useMemo(() => {
-    const s = new Set<string>();
-    for (const e of events.slice(-200)) if (e.type === 'file.change') s.add(e.path);
-    return s;
-  }, [events]);
-  const broken = useMemo(() => {
-    for (let i = events.length - 1; i >= 0; i--) {
-      const e = events[i];
-      if (e?.type === 'run.end') return e.status === 'fail' ? e.problem?.file : undefined;
-    }
-    return undefined;
-  }, [events]);
-
-  if (!analysis) return <p className="mut pad">Open a project to see its files.</p>;
-
-  const row = (path: string, featureId?: string): JSX.Element => {
-    const st = status.get(path);
-    return (
-      <div key={path} className={`tn fl${selected === path ? ' sel' : ''}`} data-feature={featureId}>
-        <button className="nm" onClick={() => select(selected === path ? null : path)} title={path}>
-          {path}
-        </button>
-        {broken && (path === broken || path.endsWith('/' + broken) || broken.endsWith('/' + path)) && <span className="bd e">!</span>}
-        {st && <span className={`bd ${st}`}>{st}</span>}
-        {touched.has(path) && <span className="live" title="Changed by the agent" />}
-        <button className="ico" title="Open in editor" aria-label={`Open ${path} in editor`} onClick={() => openEditor(path)}>
-          {OPEN_ICON}
-        </button>
-      </div>
-    );
-  };
-
-  const folders = new Map<string, string[]>();
-  if (view === 'folder') for (const f of analysis.features.flatMap((x) => x.files)) {
-    const d = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '.';
-    folders.set(d, [...(folders.get(d) ?? []), f.path]);
-  }
-
-  return (
-    <div className="files">
-      <div className="seg">
-        <button className="ib" aria-pressed={view === 'feature'} onClick={() => setView('feature')} title="By feature" aria-label="By feature"><Ico name="feature" /></button>
-        <button className="ib" aria-pressed={view === 'folder'} onClick={() => setView('folder')} title="By folder" aria-label="By folder"><Ico name="folder" /></button>
-      </div>
-      <div className="tree">
-        {view === 'feature'
-          ? analysis.features.map((f) => (
-              <div key={f.id}>
-                <div className="tn feat">
-                  <button className="nm" onClick={() => analysis.features.length && select(f.files[0]?.path ?? null)}>
-                    {f.name}
-                  </button>
-                  <em>{f.files.length}</em>
-                </div>
-                {f.files.map((x) => row(x.path, f.id))}
-              </div>
-            ))
-          : [...folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([d, paths]) => (
-              <div key={d}>
-                <div className="tn feat">
-                  <span className="nm">{d}/</span>
-                  <em>{paths.length}</em>
-                </div>
-                {paths.sort().map((p) => row(p))}
-              </div>
-            ))}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------------------------ Source control */
-
-export function GitWidget(): JSX.Element {
-  const { git, gitError, root, gitAct, note, setNote, openEditor, refreshGit } = useCv();
-  const [msg, setMsg] = useState('');
-  const staged = git?.files.filter((f) => f.staged) ?? [];
-  const unstaged = git?.files.filter((f) => f.unstaged) ?? [];
-
-  if (!root) return <p className="mut pad">Open a project to see its changes.</p>;
-  if (gitError && !git) {
-    return (
-      <div className="gp">
-        <NoteCard note={{ kind: 'err', title: gitError.what, broke: gitError.why.join('. '), next: gitError.next }} />
-      </div>
-    );
-  }
-
-  const stageFiles = (files: string[], on: boolean): void => void gitAct('/api/git/stage', { files, stage: on });
-  const commit = async (andPush: boolean): Promise<void> => {
-    const ok = await gitAct('/api/git/commit', { message: msg });
-    if (ok) {
-      setMsg('');
-      if (andPush) await gitAct('/api/git/push', {});
-    }
-  };
-
-  const row = (f: { path: string; status: string; add: number; del: number }, on: boolean): JSX.Element => (
-    <div key={f.path} className="gr">
-      <span className={`bd ${f.status}`}>{f.status}</span>
-      <button className="p" onClick={() => openEditor(f.path)} title={f.path}>
-        {f.path}
-      </button>
-      <span className="a">+{f.add}</span>
-      <span className="d">-{f.del}</span>
-      <button className="gb" aria-label={`${on ? 'Unstage' : 'Stage'} ${f.path}`} onClick={() => stageFiles([f.path], !on)}>
-        {on ? '-' : '+'}
-      </button>
-    </div>
-  );
-
-  return (
-    <div className="gp">
-      <div className="gtop">
-        <span className="gbr">{git?.branch ?? '...'}</span>
-        <span className="sp" />
-        <button className="btn sm ib" onClick={() => void gitAct('/api/git/push', {})} disabled={!git || (git.ahead === 0 && git.hasUpstream)} title={git && git.ahead ? `Push ${git.ahead} commit${git.ahead === 1 ? '' : 's'}` : 'Push'} aria-label="Push">
-          <Ico name="push" />
-          {git && git.ahead ? <em>{git.ahead}</em> : null}
-        </button>
-        <button className="btn sm ib" onClick={() => void refreshGit()} title="Refresh" aria-label="Refresh">
-          <Ico name="refresh" />
-        </button>
-      </div>
-      {note?.from === 'git' && <NoteCard note={note} onClose={() => setNote(null)} />}
-      <textarea className="gmsg" rows={3} value={msg} aria-label="Commit message" placeholder="Message: what changed" onChange={(e) => setMsg(e.target.value)} />
-      <div className="gcm">
-        <button className="big ib" onClick={() => void commit(false)} title="Commit" aria-label="Commit">
-          <Ico name="check" /> Commit
-        </button>
-        <button className="btn sm ib" onClick={() => void commit(true)} title="Commit and push" aria-label="Commit and push">
-          <Ico name="commitPush" />
-        </button>
-      </div>
-      <div className="gsec">
-        <b>Staged</b> {staged.length}
-        <span className="sp" />
-        {staged.length > 0 && <button className="ib" onClick={() => stageFiles(staged.map((f) => f.path), false)} title="Unstage all" aria-label="Unstage all"><Ico name="unstageAll" size={14} /></button>}
-      </div>
-      {staged.length === 0 && <p className="mut small">Nothing staged.</p>}
-      {staged.map((f) => row(f, true))}
-      <div className="gsec">
-        <b>Changes</b> {unstaged.length}
-        <span className="sp" />
-        {unstaged.length > 0 && <button className="ib" onClick={() => stageFiles(unstaged.map((f) => f.path), true)} title="Stage all" aria-label="Stage all"><Ico name="stageAll" size={14} /></button>}
-      </div>
-      {unstaged.length === 0 && <p className="mut small">No changes.</p>}
-      {unstaged.map((f) => row(f, false))}
+      {fresh && (
+        <div className="starts" role="group" aria-label="Or start here">
+          {STARTS.map(([icon, name, k, run]) => <button key={name} onClick={run}><Ico name={icon} size={14} /><span>{name}</span><kbd>{keyNames(k)}</kbd></button>)}
+        </div>
+      )}
     </div>
   );
 }

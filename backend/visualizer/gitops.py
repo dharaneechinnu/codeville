@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 from typing import Optional
 
 from .events import problem
@@ -19,13 +20,24 @@ class GitProblem(Exception):
         self.problem = p
 
 
+_LOCKED = re.compile(r"[/\\]index\.lock'")
+
+
 def _git(cwd: str, *args: str, timeout: int = 60) -> subprocess.CompletedProcess:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    # Without optional locks, reading the status never stands in the way of a commit at the same moment.
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
     try:
-        return subprocess.run(
-            ["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, creationflags=_FLAGS, env=env,
-        )
+        for wait in (0.1, 0.2, 0.4, 0.8, 1.5, 0):
+            r = subprocess.run(
+                ["git", "-c", "core.quotepath=false", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, creationflags=_FLAGS, env=env,
+            )
+            # Another program, such as an agent or a terminal, is using git right now. Git did nothing yet, so wait and try again.
+            if r.returncode == 0 or not _LOCKED.search(r.stderr or ""):
+                return r
+            time.sleep(wait)
+        raise GitProblem(problem("Another git command is busy in this project", ["Git keeps its lock file, .git/index.lock"],
+                                 "Wait until it is done, then try again. If nothing uses git, delete that file."))
     except FileNotFoundError as err:
         raise GitProblem(problem("Git is not installed", ["The app could not find git"], "Install Git for Windows, then try again.")) from err
     except subprocess.TimeoutExpired as err:
@@ -129,3 +141,124 @@ def push(cwd: str, set_upstream: bool = False) -> dict:
     if "authentication" in low or "could not read username" in low or "permission denied" in low:
         raise GitProblem(problem("Git could not sign in", ["The server asked for a login"], "Sign in with Git Credential Manager or an SSH key, then try again."))
     raise GitProblem(problem("The push failed", [err.splitlines()[-1] if err else "git refused"], "Read the message, fix it, then try again."))
+
+
+# ---------- what the Source control view needs beyond commit and push ----------
+
+def _said(r: subprocess.CompletedProcess) -> str:
+    lines = [x for x in (r.stderr or r.stdout).strip().splitlines() if not x.startswith("hint:")]
+    return lines[-1].removeprefix("fatal: ").removeprefix("error: ") if lines else "git refused"
+
+
+def _show(cwd: str, spec: str) -> Optional[str]:
+    """One file as git keeps it, with its line ends. None when git has no such file there."""
+    try:
+        r = subprocess.run(["git", "show", "--no-textconv", spec], cwd=cwd, capture_output=True, timeout=30, creationflags=_FLAGS)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    if b"\0" in r.stdout[:4096]:
+        raise GitProblem(problem("That file is not text", ["Codeville shows changes of text files only"], "Open it with the program it belongs to."))
+    return r.stdout.decode("utf-8", errors="replace")
+
+
+def versions(cwd: str, file: str, staged: bool) -> dict:
+    """The two sides of a change. Not staged: what is staged against the file on disk, which the window reads itself (`now` is None)."""
+    _repo_or_raise(cwd)
+    index = _show(cwd, f":./{file}")
+    if staged:
+        return {"was": _show(cwd, f"HEAD:./{file}") or "", "now": index or ""}
+    return {"was": index if index is not None else _show(cwd, f"HEAD:./{file}") or "", "now": None}
+
+
+def branches(cwd: str) -> dict:
+    _repo_or_raise(cwd)
+    r = _git(cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname)%09%(committerdate:relative)", "refs/heads", "refs/remotes", timeout=20)
+    mine, there = [], []
+    for line in r.stdout.splitlines():
+        ref, _, when = line.partition("\t")
+        if ref.startswith("refs/heads/"):
+            mine.append({"name": ref[11:], "when": when})
+        elif not ref.endswith("/HEAD"):
+            there.append({"name": ref[13:], "when": when})
+    have = {b["name"] for b in mine}
+    return {"now": branch_name(cwd), "branches": mine, "remote": [b for b in there if b["name"].split("/", 1)[-1] not in have][:100]}
+
+
+def switch(cwd: str, name: str, create: bool = False) -> dict:
+    _repo_or_raise(cwd)
+    name = name.strip()
+    if create:
+        if name.startswith("-") or _git(cwd, "check-ref-format", "--branch", name, timeout=15).returncode != 0:
+            raise GitProblem(problem("That branch name cannot be used", [name[:100] or "It is empty"], "Use letters, numbers, dashes and slashes, for example feature/login."))
+        r = _git(cwd, "switch", "-c", name)
+    else:
+        known = branches(cwd)
+        if name in {b["name"] for b in known["branches"]}:
+            r = _git(cwd, "switch", name)
+        elif name in {b["name"] for b in known["remote"]}:
+            r = _git(cwd, "switch", "--track", name)
+        else:
+            raise GitProblem(problem("There is no branch with that name", [name[:100]], "Pick one from the list."))
+    if r.returncode != 0:
+        low = r.stderr.lower()
+        if "would be overwritten" in low:
+            raise GitProblem(problem("Your changes are in the way", ["Some files you changed are different on that branch"], "Commit your changes first, then switch."))
+        raise GitProblem(problem("Could not switch the branch", [_said(r)], "Read the message, fix it, then try again."))
+    return {"branch": branch_name(cwd)}
+
+
+def pull(cwd: str) -> dict:
+    """Gets the server's commits, and only when nothing has to be merged by hand."""
+    _repo_or_raise(cwd)
+    old = _git(cwd, "rev-parse", "HEAD", timeout=15).stdout.strip()
+    r = _git(cwd, "pull", "--ff-only", timeout=120)
+    if r.returncode != 0:
+        low = (r.stderr + r.stdout).lower()
+        if "no tracking information" in low or "no such remote" in low or "no remote" in low:
+            raise GitProblem(problem("This branch is not on the server yet", ["There is nothing to pull from"], "Push it first."))
+        if "not possible to fast-forward" in low or "diverging" in low:
+            raise GitProblem(problem("Your branch and the server's went different ways", ["Both have new commits"], "Run `git pull --rebase` in the terminal, or ask the agent in the Chat to do it."))
+        if "would be overwritten" in low:
+            raise GitProblem(problem("Your changes are in the way", ["The new commits change files you changed too"], "Commit your changes first, then pull."))
+        if "authentication" in low or "could not read username" in low or "permission denied" in low:
+            raise GitProblem(problem("Git could not sign in", ["The server asked for a login"], "Sign in with Git Credential Manager or an SSH key, then try again."))
+        raise GitProblem(problem("The pull failed", [_said(r)], "Check your network, then try again."))
+    n = _git(cwd, "rev-list", "--count", f"{old}..HEAD", timeout=15).stdout.strip() if old else ""
+    return {"branch": branch_name(cwd), "commits": int(n) if n.isdigit() else 0}
+
+
+def discard(cwd: str, files: list) -> list:
+    """Puts files back to what is staged or committed, and removes new ones. The caller takes a checkpoint first."""
+    _repo_or_raise(cwd)
+    known = {f["path"]: f for f in changes(cwd)["files"] if f["unstaged"]}
+    gone = [f for f in files if f not in known]
+    if gone or not files:
+        raise GitProblem(problem("That file has no changes to discard", gone[:3], "Refresh the list."))
+    kept = set(_git(cwd, "ls-files", "-z", "--", *files).stdout.split("\0"))
+    old = [f for f in files if f in kept]
+    if old:
+        r = _git(cwd, "restore", "--worktree", "--", *old)
+        if r.returncode != 0:
+            raise GitProblem(problem("Could not discard that", [_said(r)], "Close programs that use the file, then try again."))
+    for f in files:
+        if f not in kept:
+            try:
+                os.remove(os.path.join(cwd, f))
+            except OSError as err:
+                raise GitProblem(problem("Could not discard that", [err.strerror or str(err)], "Close programs that use the file, then try again.")) from None
+    return files
+
+
+def diff_text(cwd: str, limit: int = 24_000, leave: Optional[re.Pattern] = None) -> str:
+    """The staged changes as text, or all changes when nothing is staged. Files whose name says they hold secrets stay out."""
+    _repo_or_raise(cwd)
+    found = changes(cwd)["files"]
+    staged = [f for f in found if f["staged"]]
+    names = [f["path"] for f in staged or found if not (leave and leave.search(f["path"].rsplit("/", 1)[-1]))]
+    if not names:
+        raise GitProblem(problem("Nothing to describe", ["There are no changes"], "Change something first."))
+    text = _git(cwd, "diff", *(["--cached"] if staged else []), "--no-ext-diff", "--", *names).stdout
+    new = [f["path"] for f in found if not staged and f["status"] == "A" and f["path"] in names]
+    return ("\n".join(["New files: " + ", ".join(new[:50])] if new else []) + "\n" + text)[:limit]

@@ -24,9 +24,10 @@ from .git import NotARepo, git_status
 from .hub import hub
 from .models import Project
 from .runner import run_command, stop_run
-from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, gitops, keyagent, memory, myagents, projects, sessions, skills, team
+from . import activity, agent, ai, checkpoints, connector, database, doctor, engines, features, files, gitops, keyagent, memory, myagents, projects, sessions, skills, team, term
 from .analysis import agentmap, steps as analysis_steps
 from .serializers import (
+    BranchSerializer, CompleteSerializer, FileMakeSerializer, FileRenameSerializer, FolderListSerializer, ReplaceSerializer, SearchSerializer, TermOpenSerializer, TermSerializer, VersionsSerializer,
     AgentSerializer, AIEditSerializer, AISettingsSerializer, CheckpointSerializer, CloneSerializer, CommitSerializer, EngineSerializer, FileSerializer, FileWriteSerializer, NewProjectSerializer,
     AgentDraftSerializer, AgentFileSerializer, AgentSaveSerializer, FolderSerializer, MemoryIdSerializer, MemorySerializer, PushSerializer, RunSerializer, SessionFindSerializer, SessionIdSerializer, SkillSerializer, SkillsFromSerializer, StageSerializer, TeamAnswerSerializer, TeamStartSerializer,
 )
@@ -108,7 +109,7 @@ class StreamView(APIView):
     content_negotiation_class = _AnyAccept
 
     def get(self, request):
-        q = hub.subscribe()
+        q = hub.subscribe(terms=request.query_params.get("terms") == "1")
         ping = asked("CV_STREAM_PING", 5) or 5  # writing is how the server notices that a window is gone
         backlog = hub.recent(100)
         seen = {e["id"] for e in backlog}
@@ -129,7 +130,7 @@ class StreamView(APIView):
                             continue
                         yield f"data: {json.dumps(payload)}\n\n"
                     else:
-                        yield f"event: output\ndata: {json.dumps(payload)}\n\n"
+                        yield f"event: {kind}\ndata: {json.dumps(payload)}\n\n"
             finally:
                 hub.unsubscribe(q)
 
@@ -190,7 +191,7 @@ class ToolCallView(APIView):
             return Response({"error": str(err)}, status=status.HTTP_400_BAD_REQUEST)
 
 
-MAX_FILE_BYTES = 300 * 1024
+MAX_FILE_BYTES = 1_500_000
 
 
 def _problem_response(p: dict) -> Response:
@@ -216,6 +217,15 @@ def _read_text(target: Path):
     return data.decode("utf-8", errors="replace"), size, None
 
 
+def _keeps(target: Path) -> bool:
+    """Saving this file as text gives back the same bytes for what was not touched. An old encoding does not."""
+    try:
+        target.read_bytes().decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
 class FileView(APIView):
     """Shows one file of the open project. It never reads outside that folder."""
 
@@ -229,7 +239,7 @@ class FileView(APIView):
         if err:
             return err
         lines = len(text.splitlines()) or 1
-        return Response({"file": target.relative_to(root).as_posix(), "text": text, "lines": lines, "truncated": size > MAX_FILE_BYTES})
+        return Response({"file": target.relative_to(root).as_posix(), "text": text, "lines": lines, "truncated": size > MAX_FILE_BYTES, "readonly": not _keeps(target)})
 
 
 class FileWriteView(APIView):
@@ -248,9 +258,11 @@ class FileWriteView(APIView):
             p = {"what": "The file changed since this edit was made", "why": ["Saving now would overwrite those changes"],
                  "file": s.validated_data["file"], "line": None, "next": "Ask again so the edit starts from the file as it is now."}
             return Response({"error": p["what"], "problem": p}, status=status.HTTP_409_CONFLICT)
+        if not _keeps(target):
+            return _problem_response(problem("This file cannot be saved here", ["It is not in the UTF-8 encoding, so saving would damage some of its letters"], "Change it with the agent, or save it as UTF-8 in another editor first."))
         target.write_text(s.validated_data["content"], encoding="utf-8", newline="")
         rel = target.relative_to(root).as_posix()
-        hub.push({"type": "file.change", "source": "app", "path": rel, "op": "edit"})
+        hub.push({"type": "file.change", "source": "app", "path": rel, "op": "edit", **({"quiet": True} if s.validated_data["mine"] else {})})
         return Response({"file": rel, "saved": True})
 
 
@@ -477,7 +489,7 @@ class AIEditView(APIView):
         if size > MAX_FILE_BYTES:
             return _ai_error(ai.AIProblem(ai.problem("This file is too long to edit with AI here", [f"{size:,} bytes"], "Ask Claude Code in the Chat instead.")))
         try:
-            return Response(ai.edit(d.get("provider") or None, target.relative_to(root).as_posix(), text, d["instruction"]))
+            return Response(ai.edit(d.get("provider") or None, target.relative_to(root).as_posix(), d.get("content", text), d["instruction"], d.get("lines")))
         except ai.AIProblem as err:
             return _ai_error(err)
 
@@ -892,3 +904,181 @@ class SessionRemoveView(APIView):
         except sessions.NotFound as err:
             return Response({"error": err.problem["what"], "problem": err.problem}, status=404)
         return Response({"removed": True})
+
+
+# ---------- the Explorer, search, git beyond commit and push, suggestions and terminals ----------
+
+class _Act(APIView):
+    """Checks what was sent, does one thing, and turns a problem into an answer."""
+
+    takes = FolderSerializer
+
+    def post(self, request):
+        s = self.takes(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            return Response(self.act(s.validated_data) or {"ok": True})
+        except (files.FileProblem, checkpoints.CheckpointProblem, term.TermProblem, ai.AIProblem) as err:
+            return Response({"error": err.problem["what"], "problem": err.problem}, status=err.status)
+        except gitops.GitProblem as err:
+            return _problem_response(err.problem)
+
+    def act(self, d: dict):
+        raise NotImplementedError
+
+
+def _mine(path: str, op: str) -> None:
+    hub.push({"type": "file.change", "source": "app", "path": path, "op": op, "quiet": True})
+
+
+class FilesListView(_Act):
+    """One folder of the project."""
+
+    takes = FolderListSerializer
+
+    def act(self, d):
+        return files.children(d["path"], d["folder"])
+
+
+class FilesAllView(_Act):
+    def act(self, d):
+        found = files.every(d["path"])
+        return {"files": found[:20_000], "more": max(0, len(found) - 20_000)}
+
+
+class FilesMakeView(_Act):
+    takes = FileMakeSerializer
+
+    def act(self, d):
+        files.make(d["path"], d["file"], d["folder"])
+        _mine(d["file"], "create")
+
+
+class FilesRenameView(_Act):
+    takes = FileRenameSerializer
+
+    def act(self, d):
+        files.rename(d["path"], d["file"], d["to"])
+        _mine(d["file"], "delete")
+        _mine(d["to"], "create")
+
+
+class FilesDeleteView(_Act):
+    takes = FileMakeSerializer
+
+    def act(self, d):
+        out = files.delete(d["path"], d["file"])
+        _mine(d["file"], "delete")
+        return out
+
+
+class FilesUndoView(_Act):
+    """Takes something out of the bin again. `file` is its number."""
+
+    takes = FileMakeSerializer
+
+    def act(self, d):
+        path = files.undo(d["path"], d["file"])
+        _mine(path, "create")
+        return {"file": path}
+
+
+class SearchView(_Act):
+    takes = SearchSerializer
+
+    def act(self, d):
+        return files.search(d["path"], {k: v for k, v in d.items() if k != "path"})
+
+
+class ReplaceView(_Act):
+    takes = ReplaceSerializer
+
+    def act(self, d):
+        out = files.replace(d["path"], {k: v for k, v in d.items() if k not in ("path", "files")}, d["files"])
+        for p in out["files"][:200]:
+            _mine(p, "edit")
+        return out
+
+
+class GitVersionsView(_Act):
+    takes = VersionsSerializer
+
+    def act(self, d):
+        files.place(d["path"], d["file"])
+        return gitops.versions(d["path"], d["file"], d["staged"])
+
+
+class GitBranchesView(_Act):
+    def act(self, d):
+        return gitops.branches(d["path"])
+
+
+class GitSwitchView(_Act):
+    takes = BranchSerializer
+
+    def act(self, d):
+        return gitops.switch(d["path"], d["name"], d["create"])
+
+
+class GitPullView(_Act):
+    def act(self, d):
+        return gitops.pull(d["path"])
+
+
+class GitDiscardView(_Act):
+    takes = StageSerializer
+
+    def act(self, d):
+        for f in d["files"]:
+            files.place(d["path"], f)
+        point = checkpoints.take(d["path"], f"Discard changes in {', '.join(d['files'][:3])}", "discard")
+        # Only what the checkpoint holds can come back, so nothing else is thrown away.
+        lost = [f for f in d["files"] if f in point["left"] or (f in point["files"] and not point["files"][f][0])]
+        if lost:
+            raise gitops.GitProblem(problem("This cannot be undone here, so it was not done", [f"Codeville keeps no copy of {lost[0]}"], "Discard it in the terminal: git restore <file>"))
+        gitops.discard(d["path"], d["files"])
+        for f in d["files"]:
+            _mine(f, "edit")
+        return {"undo": point["id"], "files": len(d["files"])}
+
+
+class GitMessageView(_Act):
+    """A commit message written by the AI in use, from the staged changes."""
+
+    def act(self, d):
+        return ai.commit_message(gitops.diff_text(d["path"], leave=checkpoints._SECRET))
+
+
+class CompleteView(_Act):
+    takes = CompleteSerializer
+
+    def act(self, d):
+        if checkpoints._SECRET.search(d["file"].rsplit("/", 1)[-1]):
+            return {"text": "", "model": ""}
+        return ai.complete(d["file"], d["before"], d["after"])
+
+
+class TermsView(_Act):
+    def act(self, d):
+        return {"terms": term.every(d["path"])}
+
+
+class TermOpenView(_Act):
+    takes = TermOpenSerializer
+
+    def act(self, d):
+        return term.open_one(d["path"], d["cols"], d["rows"], hub)
+
+
+class TermView(_Act):
+    """Typing, a new size, or closing it."""
+
+    takes = TermSerializer
+
+    def act(self, d):
+        if d["close"]:
+            term.close(d["id"])
+        elif "data" in d:
+            term.write(d["id"], d["data"])
+        elif "cols" in d and "rows" in d:
+            term.resize(d["id"], d["cols"], d["rows"])

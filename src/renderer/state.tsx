@@ -3,6 +3,7 @@ import type { Activity, Analysis, Features } from '../shared/types.js';
 import type { CvEvent, Problem } from '../shared/events.js';
 import { api, bridge, useEventStream, type LivePart, type OutputLine } from './api.js';
 import type { Town } from './town.js';
+import { work } from './work.js';
 
 export interface ChangedFile {
   path: string;
@@ -30,8 +31,6 @@ export interface Note {
   action?: { label: string; run: () => void };
 }
 
-export type Popup = 'terminal' | 'editor' | null;
-
 interface Ctx {
   root: string;
   analysis: Analysis | null;
@@ -49,17 +48,15 @@ interface Ctx {
   selected: string | null;
   select: (path: string | null) => void;
   editorFile: string | null;
-  /** Opens a file in the editor; with { ai: true } the AI prompt is focused, ready to type. { dock: true } opens it
-   * fixed to the right of the town instead of as a floating window; without `dock` the editor stays where it is. */
+  /** Opens a file in a tab; with { ai: true } the AI prompt is open too. { dock: true } shows it fixed to the right of
+   * the town instead, for hand control; while that is so, other files open there too. */
   openEditor: (path: string, opts?: { ai?: boolean; dock?: boolean }) => void;
-  /** The editor is fixed to the right of the town (hand control) instead of floating. */
+  /** A file is shown fixed to the right of the town (hand control). */
   editorDocked: boolean;
   setEditorDocked: (v: boolean) => void;
   /** Goes up each time the editor is opened for an AI edit. */
   editorAsk: number;
-  terminalOpen: boolean;
   editorOpen: boolean;
-  setTerminalOpen: (v: boolean) => void;
   setEditorOpen: (v: boolean) => void;
   townRef: React.MutableRefObject<Town | null>;
   openProject: (path: string) => Promise<void>;
@@ -129,7 +126,6 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const [selected, setSelected] = useState<string | null>(null);
   const [editorFile, setEditorFile] = useState<string | null>(null);
   const [editorAsk, setEditorAsk] = useState(0);
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorDocked, setEditorDocked] = useState(false);
   const [recent, setRecent] = useState<string[]>(readRecent);
@@ -242,7 +238,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
         const res = await api<unknown>(path, { path: root, ...body });
         if (path === '/api/git/commit') {
           const r = res as { files: number; branch: string };
-          setNote({ kind: 'ok', from: 'git', title: `Committed ${r.files} files on ${r.branch}`, next: 'Push to origin.' });
+          setNote({ kind: 'ok', from: 'git', title: `Committed ${r.files} ${r.files === 1 ? 'file' : 'files'} on ${r.branch}`, next: 'Push to origin.' });
         } else if (path === '/api/git/push') {
           const r = res as { branch: string };
           setNote({ kind: 'ok', from: 'git', title: `Pushed to origin/${r.branch}`, next: 'Open a pull request on your git host.' });
@@ -269,7 +265,7 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
   const run = useCallback(
     async (command: string, cwd = '') => {
       if (!root || !command.trim()) return;
-      setTerminalOpen(true);
+      if (!bridge().host) work.put({ panel: 'runs' });
       try {
         // The command runs in its own folder (for example backend), and messages stay relative to the project folder.
         await api('/api/run', { command, cwd: cwd ? `${root.replace(/[\\/]+$/, '')}/${cwd}` : root, root });
@@ -359,15 +355,20 @@ export function CvProvider({ children }: { children: ReactNode }): JSX.Element {
       void b.openFile(root, path);
       return;
     }
-    setEditorFile(path);
-    setEditorOpen(true);
-    if (opts?.dock !== undefined) setEditorDocked(opts.dock);
-    if (opts?.ai) setEditorAsk((n) => n + 1);
-  }, [root]);
+    if (opts?.dock || (editorDocked && editorOpen)) {
+      setEditorFile(path);
+      setEditorOpen(true);
+      setEditorDocked(true);
+      if (opts?.ai) setEditorAsk((n) => n + 1);
+      return;
+    }
+    work.open(path);
+    if (opts?.ai) work.put({ ask: { path, lines: null, n: Date.now() } });
+  }, [root, editorDocked, editorOpen]);
 
   const value: Ctx = {
     root, analysis, events, output, connected, features, busy, error, git, gitError, note, setNote, selected, select, editorFile, openEditor, editorAsk, editorDocked, setEditorDocked,
-    terminalOpen, editorOpen, setTerminalOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
+    editorOpen, setEditorOpen, townRef, openProject, chooseFolder, recent, refreshGit, gitAct, run,
     sendPrompt, agentParts, agentRunning, agentSince, pending, clearPending, stopAgent, askMap, clearMap, mapping, activity, reloadActivity,
   };
   return <CvContext.Provider value={value}>{children}</CvContext.Provider>;

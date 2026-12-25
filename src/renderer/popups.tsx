@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, bridge } from './api.js';
-import { ALL, PRESETS, TITLES, type Layout } from './layout.js';
 import { useAgentLink } from './agentlink.js';
-import { ThemePick } from './theme.js';
 import { Ico } from './icons.js';
 import { openSkills } from './skills.js';
 import { useCv } from './state.js';
+import { work } from './work.js';
 import { AIBar, AIModels, AIReview } from './aiedit.js';
 import { EnginesSummary } from './engines.js';
 import type { AIEdit } from './ai.js';
@@ -74,91 +73,11 @@ export function Popup({ title, onClose, children, className = '', initial }: Pop
   );
 }
 
-export function TerminalPopup(): JSX.Element | null {
-  const { terminalOpen, setTerminalOpen, run, root, output } = useCv();
-  const [cmd, setCmd] = useState('');
-  const hist = useRef<string[]>([]);
-  const idx = useRef(0);
-  const out = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    out.current?.scrollTo({ top: out.current.scrollHeight });
-  }, [output.length, terminalOpen]);
-
-  if (!terminalOpen) return null;
-  const submit = (c: string): void => {
-    if (!c.trim()) return;
-    hist.current.push(c);
-    idx.current = hist.current.length;
-    void run(c);
-    setCmd('');
-  };
-
-  return (
-    <Popup title="Terminal" onClose={() => setTerminalOpen(false)} className="term" initial={{ right: 18, bottom: 18 }}>
-      <div className="tq">
-        {['npm test', 'npm run lint', 'npm run build', 'git status'].map((c) => (
-          <button key={c} onClick={() => submit(c)} disabled={!root}>
-            {c}
-          </button>
-        ))}
-      </div>
-      <div className="termout" ref={out} role="log" aria-label="Terminal output">
-        {output.length === 0 && <div className="dim">Run a command. Test, lint and build results also show in the Test view.</div>}
-        {output.filter((o) => o.stream !== 'delta').slice(-250).map((o, i) => (
-          <div key={i} className={o.stream === 'err' ? 'tbad' : ''}>
-            {o.line}
-          </div>
-        ))}
-      </div>
-      <form
-        className="tin"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(cmd);
-        }}
-      >
-        <span>$</span>
-        <input
-          value={cmd}
-          autoFocus
-          spellCheck={false}
-          aria-label="Terminal command"
-          placeholder={root ? 'npm test' : 'Open a project first'}
-          disabled={!root}
-          onChange={(e) => setCmd(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowUp' && hist.current.length) {
-              idx.current = Math.max(0, idx.current - 1);
-              setCmd(hist.current[idx.current] ?? '');
-            }
-            if (e.key === 'ArrowDown') {
-              idx.current = Math.min(hist.current.length, idx.current + 1);
-              setCmd(hist.current[idx.current] ?? '');
-            }
-          }}
-        />
-      </form>
-    </Popup>
-  );
-}
-
 interface FileBody {
   file: string;
   text: string;
   lines: number;
   truncated: boolean;
-}
-
-/** The floating editor window. While the editor is docked beside the town, the dock shows it instead. */
-export function EditorPopup(): JSX.Element | null {
-  const { editorOpen, setEditorOpen, editorFile, editorDocked } = useCv();
-  if (!editorOpen || editorDocked) return null;
-  return (
-    <Popup title={editorFile ?? 'Editor'} onClose={() => setEditorOpen(false)} className="editor" initial={{ top: 90, right: 40 }}>
-      <EditorBody />
-    </Popup>
-  );
 }
 
 /** The editor fixed to the right of the town: what a pinch on a block opens during hand control. */
@@ -171,7 +90,7 @@ export function EditorDock(): JSX.Element {
         <b title={editorFile ?? ''}>{name}</b>
         <span className="mut small path">{editorFile?.split('/').slice(0, -1).join('/')}</span>
         <span className="sp" />
-        <button onClick={() => setEditorDocked(false)} title="Show the editor as a floating window">Float</button>
+        <button onClick={() => { setEditorOpen(false); setEditorDocked(false); if (editorFile) work.open(editorFile); }} title="Open this file in a tab of the editor">Open in a tab</button>
         <button className="ib" onClick={() => setEditorOpen(false)} aria-label="Close the editor" title="Close"><Ico name="close" size={14} /></button>
       </div>
       <div className="tpb"><EditorBody /></div>
@@ -530,33 +449,5 @@ export function ExtensionsPopup({ onClose }: { onClose: () => void }): JSX.Eleme
         </section>
       </div>
     </Popup>
-  );
-}
-
-export function CustomizePanel({ presets, withViz, layout, setLayout, onClose }: { presets: typeof PRESETS; withViz: boolean; layout: Layout; setLayout: (fn: (l: Layout) => Layout) => void; onClose: () => void }): JSX.Element {
-  return (
-    <div className="cust" role="dialog" aria-label="Settings">
-      <div className="fl">Theme</div>
-      <ThemePick />
-      <div className="fl">Layout</div>
-      <div className="row2">
-        {Object.entries(presets).map(([k, p]) => (
-          <button key={k} className="btn sm" onClick={() => setLayout(() => structuredClone(p.layout))}>
-            {p.name}
-          </button>
-        ))}
-      </div>
-      <div className="fl">Panels</div>
-      {ALL.filter((id) => withViz || id !== 'viz').map((id) => (
-        <label key={id}>
-          <input type="checkbox" checked={layout.vis[id]} onChange={(e) => setLayout((l) => ({ ...l, vis: { ...l.vis, [id]: e.target.checked } }))} />
-          {TITLES[id]}
-        </label>
-      ))}
-      <p className="mut small">Drag a panel by its title to move it. Drag the lines between panels to resize.</p>
-      <button className="btn sm" onClick={onClose}>
-        Close
-      </button>
-    </div>
   );
 }

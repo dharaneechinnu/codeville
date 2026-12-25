@@ -111,7 +111,7 @@ export function buildItems(events: CvEvent[], root: string): ChatItem[] {
       if (e.message && e.message.length >= t.answer.length) t.answer = e.message;
       t.ended = true;
       t.failed = t.failed || !!e.failed;
-    } else if (e.type === 'git.commit') items.push({ kind: 'note', id: e.id, text: `Committed ${e.files} files on ${e.branch}` });
+    } else if (e.type === 'git.commit') items.push({ kind: 'note', id: e.id, text: `Committed ${e.files} ${e.files === 1 ? 'file' : 'files'} on ${e.branch}` });
     else if (e.type === 'git.push') items.push({ kind: 'note', id: e.id, text: `Pushed ${e.branch}` });
   }
   return items.slice(-60);

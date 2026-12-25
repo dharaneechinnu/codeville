@@ -15,22 +15,41 @@ The visualizers, a 3D block town (one building per feature, one block per file) 
 
 ## What is in the window
 
-| Widget | What it does |
+| Part | What it does |
 |---|---|
 | Chat | Type a prompt and send it to Claude Code or another AI engine. Your prompt shows at once, the answer is written as it arrives (headings, lists, tables, code blocks with Copy), and each turn lists what the agent did. Esc stops, ↑ brings back your last prompt, and a failed turn has Try again. When Claude Code is stopped because a command needs your OK, **Allow and continue** lets it run those exact commands for the next reply only. |
 | Visualizer (off by default) | **Build**: the 3D town; click a block to see the file and open it. **Flow**: the kind of app this is and its user flow, step by step, with the files behind each step. **Test**: a shopper walks the test steps and stops at the one that fails. Rotate, zoom and reset in both. |
-| Files | The project by feature or by folder, with git badges. |
-| Source control | Stage, commit, commit and push, push. Failures say what broke and the next step. |
+| Code | Files in tabs, with colours for about 80 languages, folding, several cursors, find and replace, and marks in the margin for what changed since the last commit. One click shows a file, a double click keeps it. Text you did not save is kept, also when the window closes. When an agent changes an open file you see it at once; when you both changed it, you choose. |
+| Explorer | The project by folder or by feature, with git letters. Make, rename, drag and delete files; a delete can be undone for 30 days. |
+| Search | Find and replace in all files, with capital letters, whole words, patterns, and which files. A replace can be undone. |
+| Source control | Changes side by side, stage, discard with undo, commit with a message the AI can write, push, pull, and branches. Failures say what broke and the next step. |
+| Panel | Real terminals (your own shell), Problems (syntax errors in open files and failed tests), and Runs (tests, lint, build). |
 
-Also: **Terminal** and **Editor** popups (drag and resize them), **Extensions** (Claude Code connection, git), the
-**AI Hub** (the button at the top right), and **Adjust layout** to drag widgets, resize them with the bars, or pick a preset.
-The layout is remembered.
+While no file is open the Chat has the middle of the window; with a file it moves beside the code. Drag the gaps between
+the panes to resize them. Sizes, open tabs and terminals are still there when you come back.
+
+| Keys (Cmd on a Mac) | |
+|---|---|
+| `Ctrl+P` | Open a file by a part of its name. `:20` goes to a line, `>` runs a command |
+| `Ctrl+Shift+P` | All commands |
+| `Ctrl+K` | Change the selected lines, or the file, with AI; you see the change before it is saved |
+| `Ctrl+L` | Put the selected code in the Chat |
+| `Ctrl+Shift+F` | Find in all files |
+| `Ctrl+Shift+E`, `Ctrl+Shift+G` | Explorer, Source control |
+| ``Ctrl+` `` | Terminal |
+| `Ctrl+B`, `Ctrl+J` | Show or hide the side bar, the panel |
+
+**AI suggestions while you type** are off until you switch them on in the status bar, because each pause is a small
+request to your model. Tab takes one. They need a key or a local model.
+
+Not there yet: a debugger, two files side by side, type checks and go to definition across files, and VS Code's own
+extensions. If you need those, use [Codeville inside VS Code or Cursor](#inside-vs-code-and-cursor).
 
 The window comes in a dark and a light theme and follows your computer; pick one yourself in **Settings**. How it is
 designed is in [DESIGN.md](DESIGN.md).
 
-On the left are the tools: agents at work, the team, skills, memory, terminal, editor and extensions. The status bar at the
-bottom shows the branch and what changed, the last test run, whether an agent works, and whether Claude Code and Codeville
+On the left are the Explorer, search and source control, then agents at work, the team, skills and memory. The status bar at the
+bottom shows the branch and what changed, problems, the last test run, whether an agent works, and whether Claude Code and Codeville
 Server are connected; click one to go there. A toast says when a test or build ends, a commit lands or an agent finishes.
 
 First run: the welcome screen shows three cards: it checks Git, Claude Code and Node.js, helps you connect an AI (Claude
@@ -40,7 +59,7 @@ Code in one click, or Codex, a free key, a paid key or a local model through the
 
 | Part | What it is |
 |---|---|
-| `src/main`, `src/renderer` | The Windows app: Electron, React and three.js. |
+| `src/main`, `src/renderer` | The Windows app: Electron, React, three.js, and the Monaco editor and xterm.js (both MIT). |
 | `backend/` | Codeville Server: Django and Django REST Framework, SQLite or Postgres, served by waitress. It runs on its own with a settings page, or the window starts it. |
 | `plugin/code-visualizer` | The Claude Code plugin. It forwards hook events to the backend. |
 | `scripts/prepare-python.mjs` | Builds the Python that ships inside the installer. |
@@ -332,13 +351,17 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `GET`/`POST /api/server` | The server's name, version, port, host, remote access, uptime and https certificate fingerprint; change them or make a new token. |
 | `GET /api/ai/local` | Which local model servers are running, with their models. |
 | `GET /api/ai/models?provider=` | The models a provider offers, asked from the provider. |
-| `GET /stream` | Server-sent events: agent, test, build and git events plus terminal output. |
+| `GET /stream` | Server-sent events: agent, test, build and git events. With `?terms=1` also what the terminals print. |
 | `POST /hook/claude-code` | Where the plugin sends hook events. |
 | `POST /api/analyze`, `/api/file` | Read a project into features and files; read one file. |
 | `POST /api/file/write` | Save an accepted AI edit (refused if the file changed since). |
 | `GET`/`POST /api/ai/settings`, `POST /api/ai/test`, `/api/ai/edit` | AI providers and keys (keys are write-only), a test call, and a proposed edit of one file. |
+| `POST /api/files/list`, `/all`, `/make`, `/rename`, `/delete`, `/undo` | The Explorer. A deleted file waits 30 days in the config folder. |
+| `POST /api/search`, `/api/search/replace` | Find and replace in all files. |
+| `POST /api/term/open`, `/api/term`, `/api/terms` | Terminals: open one; type, resize or close; the ones that are open. |
+| `POST /api/ai/complete`, `/api/git/message` | A suggestion at the cursor; a commit message for the changes. |
 | `POST /api/run`, `/api/stop` | Run or stop a command. |
-| `POST /api/git/changes`, `/stage`, `/commit`, `/push` | Source control. |
+| `POST /api/git/changes`, `/stage`, `/commit`, `/push`, `/pull`, `/versions`, `/branches`, `/switch`, `/discard` | Source control. |
 | `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ..., or `key:groq` and so on for your own key). Claude Code and keys continue the project's conversation. |
 | `GET /api/features` | Which features the admin has switched on. |
 | `GET`/`POST /api/admin/features` | The flags for the admin portal, and the switch. Needs the admin key in `x-cv-admin`; the normal token is refused. |
@@ -534,8 +557,8 @@ account is needed: Codeville ships [OpenCode](https://github.com/sst/opencode) a
 
 ## AI edits (your own key)
 
-Click a block in the town and choose **Edit with AI**, or open any file in the Editor: type what to change (or pick a
-suggestion) and press Enter. The model sends back the whole updated file and the Editor shows it as a diff; **Accept**
+Click a block in the town and choose **Edit with AI**, or press `Ctrl+K` in an open file: type what to change (or pick a
+suggestion) and press Enter. The model sends back the updated file and you see the change side by side; **Accept**
 saves it (and the block lights up in the town), **Reject** drops it, **Try again** keeps your instruction. Saving
 refuses if the file changed meanwhile, so nothing is overwritten.
 
@@ -564,7 +587,7 @@ Pick the AI in the **AI Hub** (the button at the top right). It has five tabs:
 
 Model names are suggestions; type any model your provider offers. Keys are kept in `ai.json` in the config folder
 (`~/.code-visualizer`), readable only by you, and never sent back to the window. The backend code is
-`backend/visualizer/ai.py`; the Editor's prompt bar and review are `src/renderer/aiedit.tsx`.
+`backend/visualizer/ai.py`; the prompt bar is `src/renderer/aiedit.tsx`, the review is in `editor.tsx`.
 
 ## Hand control (hologram)
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, Notification, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, protocol, session, shell } from 'electron';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -217,6 +217,10 @@ async function pickServer(): Promise<{ base: string; token: string; mode: 'local
 }
 
 async function start(): Promise<void> {
+  // The standard menu closes the window on Ctrl+W and reloads it on Ctrl+R. Here those keys belong to tabs and the shell.
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] }]));
+  }
   pinRemoteCertificate();
   const server = await pickServer();
   limitPermissions();
@@ -225,7 +229,7 @@ async function start(): Promise<void> {
     height: 920,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#131519' : '#e9ecf1',
     title: 'Codeville',
     autoHideMenuBar: true,
     webPreferences: {

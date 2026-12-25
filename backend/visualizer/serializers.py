@@ -50,14 +50,74 @@ class CheckpointSerializer(FolderSerializer):
     files = serializers.ListField(child=serializers.CharField(trim_whitespace=False), required=False, allow_null=True, default=None)
 
 
+class FolderListSerializer(FolderSerializer):
+    folder = serializers.CharField(required=False, allow_blank=True, default="", trim_whitespace=False, max_length=2000)
+
+
+class FileMakeSerializer(FileSerializer):
+    file = serializers.CharField(trim_whitespace=False, max_length=2000, error_messages={"required": "Type a name", "blank": "Type a name"})
+    folder = serializers.BooleanField(default=False)
+
+
+class FileRenameSerializer(FileMakeSerializer):
+    to = serializers.CharField(trim_whitespace=False, max_length=2000, error_messages={"required": "Type the new name", "blank": "Type the new name"})
+
+
+class SearchSerializer(FolderSerializer):
+    query = serializers.CharField(trim_whitespace=False, max_length=2000, error_messages={"required": "Type what to find", "blank": "Type what to find"})
+    regex = serializers.BooleanField(default=False)
+    case = serializers.BooleanField(default=False)
+    word = serializers.BooleanField(default=False)
+    include = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+    exclude = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+
+class ReplaceSerializer(SearchSerializer):
+    replace = serializers.CharField(trim_whitespace=False, allow_blank=True, max_length=10_000)
+    files = serializers.ListField(child=serializers.CharField(trim_whitespace=False), required=False, allow_null=True, default=None)
+
+
+class VersionsSerializer(FileMakeSerializer):
+    staged = serializers.BooleanField(default=False)
+
+
+class BranchSerializer(FolderSerializer):
+    name = serializers.CharField(max_length=250, error_messages={"required": "Type a branch name", "blank": "Type a branch name"})
+    create = serializers.BooleanField(default=False)
+
+
+class CompleteSerializer(FileMakeSerializer):
+    before = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=20_000)
+    after = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=20_000)
+
+
+class TermOpenSerializer(FolderSerializer):
+    cols = serializers.IntegerField(min_value=2, max_value=1000, default=80)
+    rows = serializers.IntegerField(min_value=1, max_value=500, default=24)
+
+
+class TermSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=60)
+    data = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False, max_length=1_000_000)
+    cols = serializers.IntegerField(required=False, min_value=2, max_value=1000)
+    rows = serializers.IntegerField(required=False, min_value=1, max_value=500)
+    close = serializers.BooleanField(default=False)
+
+
 class FileWriteSerializer(FileSerializer):
     content = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=2_000_000)
     base = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=2_000_000)
+    # The person typed this; it is not an agent's change.
+    mine = serializers.BooleanField(default=False)
 
 
 class AIEditSerializer(FileSerializer):
     instruction = serializers.CharField(max_length=4000, error_messages={"required": "Type what to change", "blank": "Type what to change"})
     provider = serializers.CharField(required=False, allow_blank=True, max_length=40)
+    # The text in the editor, when it is newer than the file.
+    content = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False, max_length=2_000_000)
+    # The lines the person has selected, as [first, last].
+    lines = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, min_length=2, max_length=2)
 
 
 class AISettingsSerializer(serializers.Serializer):

@@ -292,7 +292,7 @@ def parse_edit(text: str) -> tuple:
     return (summary[0].strip() if summary else ""), body
 
 
-def edit(provider: Optional[str], rel: str, original: str, instruction: str) -> dict:
+def edit(provider: Optional[str], rel: str, original: str, instruction: str, lines: Optional[list] = None) -> dict:
     if not instruction.strip():
         raise AIProblem(problem("Type what to change", ["The instruction is empty"], "Describe the change, for example: add input validation."))
     if len(original) > MAX_EDIT_CHARS:
@@ -300,6 +300,9 @@ def edit(provider: Optional[str], rel: str, original: str, instruction: str) -> 
                                 "Ask Claude Code in the Chat instead: it edits large files in place."))
     t0 = time.time()
     user = f"File: {rel}\n\n```\n{original}\n```\n\nInstruction: {instruction.strip()}"
+    if lines:
+        chosen = "\n".join(original.splitlines()[lines[0] - 1:lines[1]])
+        user += f"\n\nThe person selected lines {lines[0]} to {lines[1]} and means this part. Leave the rest of the file as it is, unless the change needs it:\n```\n{chosen}\n```"
     text, pid, model = chat(provider, SYSTEM, user)
     summary, updated = parse_edit(text)
     if original.endswith("\n") and not updated.endswith("\n"):
@@ -385,3 +388,41 @@ def detect_local(timeout: float = 1.2) -> list:
                     "model": mine.get("model") or (models[0] if models else ""), "active": s.get("active") == pid,
                     "getUrl": p["keyUrl"]})
     return out
+
+
+# ---------- small jobs for the editor ----------
+
+_COMPLETE = (
+    "You complete code at the cursor. You get a file with <CURSOR/> where the person is typing. Reply with only the text "
+    "to insert at the cursor: no explanation, no code fence, nothing that is already there. Finish the current statement "
+    "or block, 8 lines at most. Keep the file's style and indentation. When nothing useful can be added, reply with nothing."
+)
+_MESSAGE = (
+    "You write git commit messages. Reply with only the message: one line of at most 70 characters that says what the change "
+    "does, as an instruction (\"Add the login page\"). When the change has several parts, add an empty line and up to 4 short "
+    "lines that start with '- '. No code fence, no quotes."
+)
+
+
+def _bare(text: str) -> str:
+    """The answer without a code fence that a model puts around it anyway."""
+    m = re.match(r"^\s*```[^\n`]*\n(.*?)\n?```\s*$", text, re.S)
+    return m.group(1) if m else text
+
+
+def complete(rel: str, before: str, after: str) -> dict:
+    """What could come next at the cursor. Only for a key or a local model: a command-line tool takes seconds to start."""
+    pid, p, *_ = _resolve(None)
+    if p["api"] == "cli":
+        raise AIProblem(problem("Suggestions need a key or a local model", [f"{p['label']} takes too long to start for every pause"], "Pick a key or a local model in AI Hub, or switch suggestions off."))
+    text, _, model = chat(pid, _COMPLETE, f"File: {rel}\n\n{before[-6000:]}<CURSOR/>{after[:2000]}")
+    text = _bare(text).replace("<CURSOR/>", "")
+    line = before.rsplit("\n", 1)[-1]
+    if line.strip() and text.startswith(line):  # some models write the line again
+        text = text[len(line):]
+    return {"text": "\n".join(text.rstrip().split("\n")[:12]), "model": model}
+
+
+def commit_message(diff: str) -> dict:
+    text, _, model = chat(None, _MESSAGE, diff)
+    return {"message": _bare(text).strip().strip('"')[:1000], "model": model}

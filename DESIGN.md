@@ -6,12 +6,15 @@ All colours, sizes and shared parts are in `src/renderer/styles.css`. The two pa
 
 ## Themes
 
-Dark and light are equal. The window follows the computer until the person picks one in Settings (`src/renderer/theme.tsx`). Both start from VS Code's Dark Modern and Light Modern greys. The 3D stage of the visualizer stays dark in both.
+Dark and light are equal. The window follows the computer until the person picks one in Settings (`src/renderer/theme.tsx`). The arrangement is VS Code's and the Chat
+beside the code is Cursor's, because people already know them. The look is our own: greys with a little blue in them, and
+rounded panes that lie on a darker frame, with a gap between them that is also the handle to resize them. The 3D stage of the visualizer stays dark in both.
 
 | Token | Use |
 | --- | --- |
-| `--bg` | Where the work is: chat, code, pages |
-| `--side` | Title bar, activity bar, side panels, status bar |
+| `--frame` | What the panes lie on: title bar, activity bar, status bar, gaps |
+| `--bg` | The panes: chat, code, files, pages |
+| `--side` | Heads of popups and docked parts |
 | `--raise` | Menus, popups, toasts |
 | `--field`, `--edge` | Text boxes and their border (3:1 against what is behind) |
 | `--well` | Code blocks and terminal output |
@@ -25,7 +28,7 @@ Dark and light are equal. The window follows the computer until the person picks
 
 - **One main button per area** (`.big`). Everything else is `.btn`. Bare icons only in the bars, each with a tooltip and an `aria-label`.
 - **Type:** Inter for the interface, the computer's own monospace for code, paths and commands only. 13 px base, 11.5 px at least. Sentence case.
-- **Shape:** 4 px corners on controls, 6 px on cards, 8 px on popups. Shadows only on things that float.
+- **Shape:** 5 px corners on controls, 7 px on cards, 10 px on panes and popups. Shadows only on things that float.
 - **Icons** come from `icons.tsx`. No emoji or text symbols as icons.
 - **Agents have a colour of their own.** It marks their name; text drops to a mix with the text colour in the light theme so it stays readable.
 - **Motion** shows a change of state, in under 250 ms, and stops when the computer asks for less motion.
@@ -33,7 +36,19 @@ Dark and light are equal. The window follows the computer until the person picks
 
 ## Layout
 
-Title bar (project, AI Hub) · activity bar (workspace, agents, team, skills, memory; terminal, editor, extensions; layout, settings) · panels the person can move · status bar (branch, last test run, agents, connections). A page such as Team opens over the panels and leaves the bars usable. Escape goes back.
+Title bar (project, one box for files and commands, switches for the panes, AI Hub) · activity bar (Explorer, Search,
+Source control; Agents, Team, Skills, Memory; Extensions, Settings) · side bar, code, panel, Chat · status bar (branch,
+changes, problems, last test run, agents; line and column, suggestions, connections). `src/renderer/shell.tsx` holds it.
+
+- **The Chat has the middle until a file is open**, then it moves to the right of the code. It is the same element all the
+  time, so a half-written question stays.
+- Panes are hidden, not removed, so terminals and answers keep going.
+- A single click in a list shows a file and leaves the keyboard in the list; a double click or Enter goes into the file.
+- Whatever can be undone is done at once, with **Undo** in the message. A question comes only before something bigger:
+  a folder, many files, or text that would be lost.
+- A page such as Team is one wide pane over the others and leaves the bars usable. Escape goes back.
+- `.cell` and `.codepane` get no `transform`, `contain` or `container-type`: hand control inside them covers the whole
+  window with `position: fixed`.
 
 ## Inside VS Code and Cursor
 

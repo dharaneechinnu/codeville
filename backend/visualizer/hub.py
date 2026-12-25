@@ -30,6 +30,7 @@ class EventHub:
         self._history: deque[dict] = deque(maxlen=max_events)
         self._lock = threading.Lock()
         self._queues: set[queue.Queue] = set()
+        self._with_terms: set[queue.Queue] = set()
         self._listeners: list[Callable[[dict], None]] = []
         self._persist = persist
 
@@ -71,6 +72,19 @@ class EventHub:
         for q in queues:
             q.put(("output", payload))
 
+    def terminal(self, payload: dict) -> None:
+        """What a real terminal printed, only for the windows that show terminals."""
+        with self._lock:
+            queues = list(self._with_terms)
+        for q in queues:
+            q.put(("term", payload))
+
+    @property
+    def behind(self) -> int:
+        """How much the slowest window that shows terminals still has to read."""
+        with self._lock:
+            return max((q.qsize() for q in self._with_terms), default=0)
+
     def recent(self, n: int = 200) -> list:
         with self._lock:
             return list(self._history)[-n:]
@@ -91,15 +105,18 @@ class EventHub:
         with self._lock:
             self._listeners.append(fn)
 
-    def subscribe(self) -> queue.Queue:
+    def subscribe(self, terms: bool = False) -> queue.Queue:
         q: queue.Queue = queue.Queue()
         with self._lock:
             self._queues.add(q)
+            if terms:
+                self._with_terms.add(q)
         return q
 
     def unsubscribe(self, q: queue.Queue) -> None:
         with self._lock:
             self._queues.discard(q)
+            self._with_terms.discard(q)
 
     @property
     def followers(self) -> int:
