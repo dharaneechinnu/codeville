@@ -305,6 +305,8 @@ export function activate(ctx: vscode.ExtensionContext): { server: Server; panel:
     cmd('codeville.open', () => panel.open()),
     cmd('codeville.agents', page('cv:open-agents')),
     cmd('codeville.team', page('cv:open-team')),
+    cmd('codeville.how', page('cv:open-how')),
+    cmd('codeville.settings', page('cv:open-settings')),
     cmd('codeville.skills', page('cv:open-skills')),
     cmd('codeville.memory', page('cv:open-memory')),
     cmd('codeville.aiHub', page('cv:open-hub')),

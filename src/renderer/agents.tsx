@@ -20,7 +20,7 @@ export function lasted(ms: number): string {
 
 const STATE: Record<AgentRun['state'], string> = { working: 'Working', waiting: 'Needs you', done: 'Done', failed: 'Failed', stopped: 'Stopped' };
 const TONE: Record<AgentRun['state'], string> = { working: '', waiting: 'warn', done: 'ok', failed: 'bad', stopped: '' };
-const nameOf = (r: AgentRun): string => (r.kind === 'team' ? `Team${r.who ? ` · ${r.who}` : ''}` : r.kind === 'chat' ? r.engine : r.kind === 'skills' ? 'Skill helper' : 'Agent helper');
+const nameOf = (r: AgentRun): string => (r.kind === 'team' ? `Team${r.who ? ` · ${r.who}` : ''}` : r.kind === 'chat' ? r.engine : ({ skills: 'Skill helper', agents: 'Agent helper', handoff: 'Handoff', explain: 'How it works', setup: 'Set up' } as Record<string, string>)[r.kind] ?? 'Codeville');
 
 function RunCard({ r, now, onBack }: { r: AgentRun; now: number; onBack: () => void }): JSX.Element {
   const { output, root, openProject } = useCv();

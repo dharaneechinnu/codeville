@@ -125,7 +125,7 @@ function You(): JSX.Element {
       <form className="setform" onSubmit={(e) => { e.preventDefault(); void tell('/api/me', { name }, 'Saved'); }}>
         <label htmlFor="me-name">Your name, as an admin sees it</label>
         <div className="setline"><input id="me-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Can stay empty" /><button className="btn" disabled={busy || name === me.name}>Save</button></div>
-        <p className="mut small">There is no account. The admin of your server sees this name, when you were last here and which parts you use. Never your code, your messages or your keys.</p>
+        <p className="mut small">There is no account. The admin of your server sees this name, when you were last here, the kind of computer, which mode you use and how many messages you sent. Never your code, what you write or your keys.</p>
       </form>
       {err && <div className="cc err" role="alert"><b>{err}</b></div>}
       {me.how === 'owner' && (me.joined ? (

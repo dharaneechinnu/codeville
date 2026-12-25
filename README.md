@@ -1,4 +1,4 @@
-# Codeville (Windows app)
+# Codeville
 
 [![Codeville launch video](promo/preview.gif)](promo/launch.mp4)
 
@@ -6,14 +6,88 @@
 [15-second social cut](promo/social.mp4) or the [narrated demo of the real app](promo/demo.mp4), or see the
 [launch site](https://dharaneechinnu.github.io/codeville/) (source in `site/`). [Download for Windows](https://github.com/dharaneechinnu/codeville/releases).
 
-A desktop workspace for coding with AI. Bring an API key from any provider, a local model or an agent you already sign in
-to, and use it as one coding agent or as a whole team that checks and corrects its own work. No Codeville account is
-needed. Short messages say what broke and what to do next.
+## Why Codeville
+
+AI models such as Claude can build software. Many people have an API key for one, and nothing to use it with: a key is a
+line of text, not a tool. **Codeville is the bridge between the two.** Paste a key from any provider, pick a model on your
+own computer, or use an agent you already sign in to, and you have a complete place to build: a chat that writes the code,
+a team that checks it, your app running next to it, and the way back when something went wrong.
+
+- **For people who never wrote code** ("vibe coders"): say what you want and see it run. No terminal, no setup guides.
+- **For developers**: a full editor with the shortcuts of VS Code or IntelliJ, run configurations, tests, Java, git and
+  terminals, with the same agents in it.
+- **Easy where it is usually hard**: one button, **Set it up**, installs what a project or a phone needs. When a step
+  fails, your own AI reads the error and proposes the fix. Nothing it proposes runs before you say yes.
+- **Nothing is lost between conversations**: each one leaves a handoff, memories and, when there is one, a skill.
+- **Yours**: no Codeville account. Your keys, your code and your conversations stay on your computer, and your prompts go
+  to the AI you chose and nowhere else.
+
+It runs as a Windows app and as an [extension for VS Code and Cursor](#inside-vs-code-and-cursor). Short messages say what
+broke and what to do next.
 
 The visualizers, a 3D block town (one building per feature, one block per file) and a walk-through of your tests, are
 **off by default**. The admin switches them on: see [Feature flags](#feature-flags-and-the-admin-portal).
 
+## Two ways to work
+
+Codeville asks once, at the first start. **Settings, How you work** changes it at any time; the project, the conversations
+and the keys stay the same.
+
+| | Vibe coder | Developer |
+|---|---|---|
+| On the screen | The Chat on the left. On the right your app as it runs, at the width of a computer or a phone; the phone; versions; how it works | Explorer, search, source control, the code in tabs, terminals, problems, test runs, and the Chat beside it |
+| Start the project | **Run my app** | A Run button that finds every program, test and build of the project (`F5`) |
+| When it breaks | What it said last, and **Ask the AI to look at it** | The error in Problems, one click from the line |
+| Save | **Save my work**, in plain words. The first time it makes the git repository | Stage, commit, push, branches |
+| Undo | **Versions**: back to before any message | The same, and every change side by side |
+
+**Shortcuts** are those of VS Code or those of IntelliJ, also Shift twice to find anything. The list is in Settings.
+
+**Java** works as you expect from an IDE: Codeville finds Maven, Gradle and single files with a `main`, runs and tests
+them, puts compile errors into Problems, and goes to a definition (`F12`), its uses (`Shift+F12`) and any class in the
+project (`Ctrl+T`). The same goes for Kotlin, Python, Go, Rust, C#, PHP, Ruby, Swift, Dart, TypeScript and others. It reads
+the project's text for this and does not run a language server, so it knows names, not types. Java, Maven, Gradle or
+Node.js missing? **Set it up** is right there, and in **Settings, Tools for projects**.
+
+## Your app on a phone
+
+**Phones** shows your app on an Android phone or an iPhone inside Codeville, in both ways of working. Press **Set it up**
+and watch the steps: room on the disk, Java, Google's own Android tools, Android 15, a phone called Codeville, and its first
+start. You tick Google's licence yourself, because only you can. If a step fails and an AI is connected, it reads the error
+and proposes a command; you say yes or no.
+
+Then tap, type and press Back or Home on the phone's picture, put your own app or your running website on it, and with
+**The app broke: ask the AI** send what the phone wrote down to the Chat. A real Android phone on the cable works too.
+
+An iPhone on the screen needs a Mac, because Apple's simulator runs nowhere else. There Codeville does everything except
+installing Xcode, which Apple only lets you do. On Windows and Linux it shows the two other ways: Expo Go, or your own Wi-Fi.
+
+## How it works, by feature and by folder
+
+**How it works** explains the project itself: the way from the screen to the data, every feature, and every folder with its
+files, what each is for, what uses it, and which tests cover it. This comes from the code and needs no AI. **Explain in
+words** lets your AI read the files and write it up in simple language; files it names that do not exist are left out, and
+the text says so when the code has changed since. In the Explorer, right-click a folder for **How this folder works**.
+
+## When a conversation ends
+
+Start a new conversation, or leave one alone for half an hour, and Codeville saves what the next one needs:
+
+- a **handoff**: what was asked, what works now, the next step, what is still open, what was decided and why, the files
+  that matter, and the results of the checks;
+- **memories** it suggests, such as a rule you gave. You keep or discard them;
+- a **skill**, when the work is of a kind that comes again. You keep it with one press, and `/its-name` calls it anywhere.
+
+A new conversation offers **Go on from ...** with the next step in it. That works across AIs: begin with one key, go on with
+another. The facts (files, commits, checks) come from Codeville's own records. What the AI adds is checked: a sentence that
+names a file which is not there is left out, and passwords and keys are never written down. `/handoff` makes one on the
+spot, and it can also be written to `HANDOFF.md`. **Skills, Build skills** also
+makes a handoff skill for this project, with its own test commands and places in it. The code is `backend/visualizer/handoff.py`; the switches are in **Settings, When a
+conversation ends**.
+
 ## What is in the window
+
+This is the Developer window. In Vibe coder mode the same parts are in fewer places.
 
 | Part | What it does |
 |---|---|
@@ -36,19 +110,21 @@ the panes to resize them. Sizes, open tabs and terminals are still there when yo
 | `Ctrl+L` | Put the selected code in the Chat |
 | `Ctrl+Shift+F` | Find in all files |
 | `Ctrl+Shift+E`, `Ctrl+Shift+G` | Explorer, Source control |
+| `F12`, `Shift+F12`, `Ctrl+T` | Go to where a name is defined, where it is used, any class or function |
+| `F5` | Run the project |
 | ``Ctrl+` `` | Terminal |
 | `Ctrl+B`, `Ctrl+J` | Show or hide the side bar, the panel |
 
 **AI suggestions while you type** are off until you switch them on in the status bar, because each pause is a small
 request to your model. Tab takes one. They need a key or a local model.
 
-Not there yet: a debugger, two files side by side, type checks and go to definition across files, and VS Code's own
+Not there yet: a debugger, two files side by side, type checks across files, and VS Code's own
 extensions. If you need those, use [Codeville inside VS Code or Cursor](#inside-vs-code-and-cursor).
 
 The window comes in a dark and a light theme and follows your computer; pick one yourself in **Settings**. How it is
 designed is in [DESIGN.md](DESIGN.md).
 
-On the left are the Explorer, search and source control, then agents at work, the team, skills and memory. The status bar at the
+On the left are the Explorer, search and source control, then how it works, phones, agents at work, the team, skills and memory. The status bar at the
 bottom shows the branch and what changed, problems, the last test run, whether an agent works, and whether Claude Code and Codeville
 Server are connected; click one to go there. A toast says when a test or build ends, a commit lands or an agent finishes.
 
@@ -362,10 +438,16 @@ Any agent can call these over HTTP with the token in the `x-cv-token` header.
 | `POST /api/term/open`, `/api/term`, `/api/terms` | Terminals: open one; type, resize or close; the ones that are open. |
 | `POST /api/ai/complete`, `/api/git/message` | A suggestion at the cursor; a commit message for the changes. |
 | `POST /api/run`, `/api/stop` | Run or stop a command. |
+| `POST /api/code/symbols`, `/definition`, `/usages` | Find a class or function by name, where it is defined, where it is used. |
+| `POST /api/explain`, `/one`, `/words` | How the project works: by feature and by folder, one of them, and written up by your AI. |
+| `POST /api/phones`, `/setup`, `/one` | Phones: what is there, the guided setup, and the picture, taps and apps of one phone. |
+| `POST /api/handoff`, `/make`, `/one`, `/file`, `/skill`, `/settings` | Handoffs: list, make, read, write to `HANDOFF.md`, keep the skill, when to make them. |
 | `POST /api/git/changes`, `/stage`, `/commit`, `/push`, `/pull`, `/versions`, `/branches`, `/switch`, `/discard` | Source control. |
 | `POST /api/agent/send` | Send a prompt to an AI engine (`engine`: `claude`, `copilot`, `codex`, ..., or `key:groq` and so on for your own key). Claude Code and keys continue the project's conversation. |
 | `GET /api/features` | Which features the admin has switched on. |
-| `GET`/`POST /api/admin/features` | The flags for the admin portal, and the switch. Needs the admin key in `x-cv-admin`; the normal token is refused. |
+| `GET`/`POST /api/me`, `POST /api/join` | Who you are for the admin; join or leave a team's server. |
+| `POST /api/portal` | The address of the admin portal with its key, only for the owner of this computer. |
+| `GET /api/admin`, `POST /api/admin/features`, `/app`, `/add`, `/key`, `/change`, `/remove` | The admin portal: people, switches, invites, pausing. Needs the admin key in `x-cv-admin`; the normal token is refused. |
 | `POST /api/skills`, `/build`, `/write`, `/remove`, `/from` | The project's skills: list, make from facts, have an agent write them, remove one, look in or copy from a git repository. |
 | `POST /api/skills/save`, `/draft`, `/try` | Add or change one skill, let AI draft one from a sentence, see how one will work before it is saved. |
 | `GET /api/engines`, `POST /api/engines/login` | The AI engines on this computer, and their sign-in. |
@@ -526,17 +608,30 @@ database at a time; other computers connect to that server.
 
 ## Feature flags and the admin portal
 
-Every flag is off until the admin switches it on, and a change reaches open windows at once.
+The admin portal is a page of Codeville Server, `http://127.0.0.1:<port>/admin`. **Settings, You and your team, Open the
+admin portal** opens it with its key. From a terminal, `python serve.py admin` (in `backend/`) prints the address and the
+key, and `--new` replaces the key. It is separate from the app's token and kept in `~/.code-visualizer/admin.json`.
 
-| Flag | What it shows |
+| Part | What it does |
 |---|---|
-| Code visualizer | The Build and Flow views |
-| Test visualizer | The Test view |
+| People | How many use it now, today, this week and this month. Each one: when they were last here, Developer or Vibe coder, the kind of computer, how many messages |
+| One person | Every feature on, off, or like everybody. Pause them, with a message. Or do it for many people at once |
+| Features | Every feature on or off for everybody, and how many people have an exception |
+| The whole app | Pause Codeville for everybody, with a message, and stop the agents that work |
+| Invites | A person's own key as one line of text. Make a new one or take it away at any time |
+| History | What an admin changed, and when |
 
-Open `http://127.0.0.1:<port>/admin`. It asks for the admin key, which is separate from the app's token:
-`python serve.py admin` (in `backend/`) prints both, `--new` replaces the key, and it is kept in
-`~/.code-visualizer/admin.json`. The flags apply to everyone who uses that Codeville Server, not to other
-installations. A new flag is one entry in `backend/visualizer/features.py`.
+The features: Developer mode, Vibe coder mode, Chat, Team, own agents, skills, memory, handoff, AI suggestions, keys, How it
+works, terminal, source control, checkpoints, phones, the VS Code extension, and the two visualizers. All are on except the
+visualizers. What is off disappears from open windows at once, and the server refuses it as well, so it is not only
+hidden. A new feature is one entry in `backend/visualizer/features.py`.
+
+**There is still no account.** Without an admin, the only person is you. For a team, one computer runs Codeville Server with
+remote access on, and its admin makes an invite for each person. They paste it in **Settings, You and your team**. Their
+own Codeville keeps doing the work on their own computer, with their own keys, and asks the team's server every half
+minute what it may do. The server gets the name, the time, the
+version, the kind of computer, the mode and the number of messages. It never gets code, the messages themselves or keys.
+A person can leave at any time, so this is a way to organise a team, not a lock against somebody on their own computer.
 
 ## AI engines (your own account)
 

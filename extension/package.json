@@ -29,9 +29,11 @@
       { "command": "codeville.team", "title": "Open Team", "category": "Codeville" },
       { "command": "codeville.skills", "title": "Open Skills", "category": "Codeville" },
       { "command": "codeville.memory", "title": "Open Memory", "category": "Codeville" },
+      { "command": "codeville.how", "title": "Show How This Project Works", "category": "Codeville" },
+      { "command": "codeville.settings", "title": "Open Settings", "category": "Codeville" },
       { "command": "codeville.aiHub", "title": "Add a Key or an Account", "category": "Codeville" },
       { "command": "codeville.chooseFolder", "title": "Choose the Folder to Work In", "category": "Codeville" },
-      { "command": "codeville.serverPage", "title": "Open Server Settings", "category": "Codeville" },
+      { "command": "codeville.serverPage", "title": "Open the Server Page", "category": "Codeville" },
       { "command": "codeville.showLog", "title": "Show Log", "category": "Codeville" }
     ],
     "keybindings": [

@@ -34,10 +34,10 @@ rounded panes that lie on a darker frame, with a gap between them that is also t
 - **Motion** shows a change of state, in under 250 ms, and stops when the computer asks for less motion.
 - **Words:** say what happened and what to do next. A button says what it does.
 
-## Layout
+## Layout: Developer
 
-Title bar (project, one box for files and commands, switches for the panes, the bell, AI Hub) · activity bar (Explorer, Search,
-Source control; Agents, Team, Skills, Memory; Extensions, Settings) · side bar, code, panel, Chat · status bar (branch,
+Title bar (project, Run, one box for files and commands, switches for the panes, the bell, AI Hub) · activity bar (Explorer, Search,
+Source control; How it works, Phones, Agents, Team, Skills, Memory; Extensions, Settings) · side bar, code, panel, Chat · status bar (branch,
 changes, problems, last test run, agents; line and column, suggestions, connections). `src/renderer/shell.tsx` holds it.
 
 - **The Chat has the middle until a file is open**, then it moves to the right of the code. It is the same element all the
@@ -51,6 +51,16 @@ changes, problems, last test run, agents; line and column, suggestions, connecti
 - A page such as Team is one wide pane over the others and leaves the bars usable. Escape goes back.
 - `.cell` and `.codepane` get no `transform`, `contain` or `container-type`: hand control inside them covers the whole
   window with `position: fixed`.
+
+## Layout: Vibe coder
+
+Two panes: the Chat on the left, and on the right what it made (**App**, **Phone**, **Versions**, **How it works**). No activity bar and
+no status bar; the other pages are under **More**. The same parts and tokens as above, with fewer of them on the screen.
+
+- The main button is **Run my app**. Words for people who do not code: "Save my work", not "commit".
+- When something fails, the last lines are shown and the button hands them to the AI.
+- Settings, How it works and Phones have a list on the left and one thing on the right. In a narrow window the list goes on top.
+- A setup shows every step, says how big a download is before it starts, and never ticks a licence for the person.
 
 ## Inside VS Code and Cursor
 

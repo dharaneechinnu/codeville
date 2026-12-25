@@ -17,6 +17,14 @@ Drafted on 2026-12-12 from the README, the release workflow and a code review; e
       terminals, problems, a command box and AI suggestions while typing.
 - [x] **Memory for every agent, and one conversation used in another**, on SQLite or Postgres.
 - [x] **Codeville as an extension for VS Code and Cursor** — installed from a file for now.
+- [x] **Two ways to work** — Vibe coder and Developer, chosen at the first start and in Settings.
+- [x] **For developers** — a Run button that finds what a project can run, Java with Maven and Gradle, go to definition,
+      usages and symbols by name, VS Code or IntelliJ shortcuts.
+- [x] **How it works** — the project explained by feature and by folder.
+- [x] **Handoffs** — a finished conversation leaves notes, memories and a skill for the next one.
+- [x] **Admin portal with people** — invites, every feature per person or for everybody, pausing one person or the whole app.
+- [~] **Android and iPhone** — guided setup with one button, the phone inside Codeville. Tested with stand-ins for Google's
+      and Apple's tools. Left: a real emulator on Windows, a real simulator on a Mac.
 - [ ] **Try it with real keys, on Windows** — so far it ran on Linux against a stand-in provider only.
 - [ ] **Encrypt saved keys** — `ai.json` is readable only by the user, but it is plain text.
 - [ ] **A licence** — the repository has none. OpenCode's MIT licence text ships next to it.
@@ -44,7 +52,10 @@ documentation in December 2026; the other rows are general knowledge and worth c
 | Plan first, then build | yes | yes | yes | yes, and you can edit the plan |
 | Code editor, Explorer, search, git, terminal | in your terminal or editor | yes | yes | yes |
 | AI suggestions while typing | no | yes | yes | yes, off until you switch it on |
-| **Go to definition and type checks across files** | through plugins | yes | yes | **no**, only syntax errors in open files |
+| Go to definition across files | through plugins | yes | yes | yes, by name |
+| **Type checks across files** | through plugins | yes | yes | **no**, only syntax errors in open files |
+| Your app on a phone, set up by one button | no | no | through extensions | yes |
+| A handoff when a conversation ends | when asked | not confirmed | not confirmed | yes, by itself |
 | **Debugger, split editor, VS Code's own extensions** | no | yes | yes | **no**; use Codeville inside VS Code for these |
 | **Several agents at once, each on its own copy** | yes | yes | yes | **no** |
 | **Your own MCP servers** | yes | yes | yes | **no** |
@@ -53,7 +64,7 @@ The bold rows are the gaps. In this order they help most:
 
 1. **Background agents**, each in its own git worktree, with a review before merging.
 2. **MCP servers of your own.**
-3. **Language servers**, for go to definition and type errors in the whole project.
+3. **Language servers**, for type errors in the whole project and definitions that know types.
 4. **Two files side by side.**
 
 ## Next
@@ -71,5 +82,5 @@ The bold rows are the gaps. In this order they help most:
 
 ## Later / ideas
 
-- [ ] macOS build.
+- [ ] macOS build. The iPhone simulator needs a Mac, so until then it works only with the VS Code extension there.
 - [ ] Remote access: let the settings page make a new certificate without deleting files by hand.

@@ -157,7 +157,7 @@ def start(port_arg: int | None) -> None:
     gateway = Gateway(hosts, port, 0, server_context(cert, key))
     gateway.bind()
     inner = create_server(application, host="127.0.0.1", port=0, threads=32, ident="codeville-server")
-    gateway.upstream = ("127.0.0.1", inner.effective_port)
+    gateway.upstream = ("127.0.0.1", int(inner.effective_port))  # waitress gives it as text
     gateway.start()
     print(f"Remote access is ON: https on {', '.join(hosts)} port {port}. Every call needs the token.", flush=True)
     print(f"Certificate fingerprint (clients check it): {fingerprint_of_pem(cert.read_text(encoding='ascii'))}", flush=True)

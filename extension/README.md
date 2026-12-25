@@ -8,6 +8,8 @@ model on your computer, or your own Claude Code. No Codeville account.
 - **Your own agents**, with limits on what each one may change and which commands it may run. Try one before you save it, and call it with `@name`.
 - **Memory**: say a rule once, and every AI you use here is told it. Use an earlier conversation in a new one.
 - **Skills** for your project, with help to write them and a trial before you save. Call one with `/name`.
+- **How it works**: this project explained by feature and by folder.
+- **Handoffs**: a finished conversation leaves its next step, decisions and a skill for the next one.
 - **Agents at work**: what each one is doing, and a message when one needs you or finished.
 
 ## In the editor
