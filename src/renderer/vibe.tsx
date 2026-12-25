@@ -110,7 +110,7 @@ function AppView(): JSX.Element {
     for (const e of events) {
       if (e.type === 'checkpoint.back') { last = e.id; touched = false; }
       else if (e.type === 'file.change' || (e.type === 'tool' && /bash|shell|powershell/i.test(e.tool))) touched = true;
-      else if (e.type === 'turn.end' && touched) { last = e.id; touched = false; }
+      else if ((e.type === 'turn.end' || (e.type === 'agent.run' && ['done', 'failed', 'stopped'].includes(e.run.state))) && touched) { last = e.id; touched = false; }
     }
     return last;
   }, [events]);
