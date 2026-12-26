@@ -209,6 +209,13 @@ which starts the work in the same conversation. The limit is not a request to th
 that edits or runs commands. Amp has no such mode, so it cannot plan first. The team has its own moment for this: it waits
 for your OK on the design.
 
+## The agent's to-do list
+
+For work in several steps, Claude Code and the agent on your own key keep a to-do list. The Chat shows it while they work:
+what is done, what they are on now, and what is left. It closes when everything is done, stays open when something is
+left, and the next message goes on with it. The agent decides when a list is worth it; ask for one if you want it. Work
+that Claude Code does in a terminal, and other agents such as Codex, do not show one. The code is `backend/visualizer/todos.py`.
+
 ## Inside VS Code and Cursor
 
 `extension/` is Codeville as an extension: the Chat, the team, agents at work, skills, memory and the AI Hub in a side

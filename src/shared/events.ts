@@ -37,6 +37,7 @@ export type CvEvent = Base &
     | { type: 'agent.start'; agentId: string; agentType?: string }
     | { type: 'agent.stop'; agentId: string; agentType?: string }
     | { type: 'tool'; tool: string; phase: 'start' | 'end' | 'fail'; target?: string; agentId?: string }
+    | { type: 'todo'; /** The whole list, as it is after the change. */ items: TodoItem[] }
     | { type: 'file.change'; path: string; op: 'edit' | 'write' | 'create' | 'delete'; agentId?: string; /** Not an agent's work: the person put this file back. */ quiet?: boolean }
     | { type: 'run.start'; runId: string; kind: RunKind; command: string }
     | { type: 'step.start'; runId: string; stepId: string; name: string; path?: string }
@@ -67,6 +68,13 @@ export type CvEvent = Base &
   );
 
 export type CvEventType = CvEvent['type'];
+
+/** One line of the to-do list an agent keeps while it works. */
+export interface TodoItem {
+  id: string;
+  text: string;
+  state: 'todo' | 'doing' | 'done';
+}
 
 /** An event before the hub stamps it with an id and a time. */
 export type NewEvent = DistributiveOmit<CvEvent, 'id' | 'ts'> & { id?: string; ts?: number };

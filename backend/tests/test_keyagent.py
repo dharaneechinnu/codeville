@@ -38,6 +38,9 @@ if "SLEEP" in prompt:
 ev("text", text="Working on it.")
 if "WRITE" in prompt:
     ev("tool_use", tool="write", state={"status": "completed", "input": {"filePath": "src/new.py"}, "metadata": {"exists": False}})
+if "TODO" in prompt:
+    for a, b in (("in_progress", "pending"), ("completed", "in_progress")):
+        ev("tool_use", tool="todowrite", state={"status": "completed", "input": {"todos": [{"content": "Cart", "status": a, "priority": "high"}, {"content": "Checkout", "status": b, "priority": "low"}]}})
 if "TESTS" in prompt:
     print("! permission requested: bash (npm test); auto-rejecting", file=sys.stderr)
     ev("tool_use", tool="bash", state={"status": "error", "input": {"command": "npm test"}, "error": "The user rejected permission to use this specific tool call."})
@@ -104,6 +107,11 @@ def test_a_key_alone_runs_the_coding_agent(auth, project, fake):
     assert run["cfg"]["provider"]["codeville"]["options"]["baseURL"] == "https://api.groq.com/openai/v1"
     assert run["cwd"] == run["env"]["PWD"] == str(project)  # OpenCode works in PWD, whatever its real folder is
     assert run["cfg"]["instructions"] == [(project / "AGENTS.md").as_posix()]
+
+
+def test_its_to_do_list_reaches_the_chat(auth, project, fake):
+    got = [[(t["text"], t["state"]) for t in e["items"]] for e in send(auth, project, "TODO please") if e["type"] == "todo"]
+    assert got == [[("Cart", "doing"), ("Checkout", "todo")], [("Cart", "done"), ("Checkout", "doing")]]
 
 
 def test_the_key_is_not_left_where_a_command_could_read_it(auth, project, fake):

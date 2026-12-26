@@ -77,6 +77,76 @@ def test_a_long_answer_is_kept_whole():
     agent.forget_session("/p")
 
 
+def did(tid, name, answer, error=False, **inp):
+    """One use of a tool and what it answered, as Claude Code 2.1 prints them."""
+    return ({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": answer, **({"is_error": True} if error else {})}]}})
+
+
+def lists(hub):
+    return [[(t["text"], t["state"]) for t in e["items"]] for e in hub.recent(100) if e["type"] == "todo"]
+
+
+def test_the_to_do_list_is_followed_task_by_task():
+    for hooked in (False, True):  # the hooks do not say what is on the list, so it always comes from the stream
+        t, hub, _ = turn(hooked=hooked)
+        feed(t, INIT, *did("a", "TaskCreate", "Task #1 created successfully: Cart", subject="Cart"),
+             *did("b", "TaskCreate", "Task #2 created successfully: Checkout", subject="Checkout"),
+             *did("c", "TaskUpdate", "Updated task #1 status", taskId="1", status="in_progress"),
+             *did("d", "TaskUpdate", "Task not found", error=True, taskId="2", status="completed"),
+             *did("e", "TaskUpdate", "Updated task #1 status", taskId="1", status="completed"),
+             *did("f", "TaskUpdate", "Updated task #2 deleted", taskId="2", status="deleted"))
+        assert lists(hub) == [[("Cart", "todo")], [("Cart", "todo"), ("Checkout", "todo")], [("Cart", "doing"), ("Checkout", "todo")],
+                              [("Cart", "done"), ("Checkout", "todo")], [("Cart", "done")]]
+        assert all(e["sessionId"] == "s-1" for e in hub.recent(100) if e["type"] == "todo")
+    agent.forget_session("/p")
+
+
+def test_two_tasks_made_at_once_get_their_own_numbers():
+    t, hub, _ = turn()
+    (a, a2), (b, b2) = did("a", "TaskCreate", "Task #1 created successfully: One", subject="One"), did("b", "TaskCreate", "Task #2 created successfully: Two", subject="Two")
+    feed(t, INIT, a, b, b2, a2, *did("c", "TaskUpdate", "Updated task #2 status", taskId="2", status="completed"))
+    assert sorted(lists(hub)[-1]) == [("One", "todo"), ("Two", "done")]
+    agent.forget_session("/p")
+
+
+def test_a_to_do_list_that_is_sent_whole():
+    t, hub, _ = turn()
+    feed(t, INIT, *did("a", "TodoWrite", "ok", todos=[{"content": "Cart", "status": "in_progress"}, {"content": "Old", "status": "cancelled"}, {"content": " ", "status": "pending"}, "x"]),
+         *did("b", "TodoWrite", "ok", todos="broken"))
+    assert lists(hub) == [[("Cart", "doing")]]
+    agent.forget_session("/p")
+
+
+def test_the_list_of_a_sub_agent_is_not_the_agents_list():
+    t, hub, _ = turn()
+    use_, answer = did("a", "TodoWrite", "ok", todos=[{"content": "Its own", "status": "pending"}])
+    feed(t, INIT, {**use_, "parent_tool_use_id": "x"}, {**answer, "parent_tool_use_id": "x"})
+    assert lists(hub) == []
+    agent.forget_session("/p")
+
+
+def test_the_next_message_goes_on_with_what_was_left_on_the_list():
+    t, hub, _ = turn()
+    feed(t, INIT, *did("a", "TaskCreate", "Task #1 created successfully: Cart", subject="Cart"))
+
+    def again(*events):
+        t2 = agent.Turn("go on", "/p", hub, lambda *_: None, False, True)
+        feed(t2, INIT, *events)
+        return lists(hub)[-1]
+
+    assert again(*did("b", "TaskUpdate", "Updated task #1 status", taskId="1", status="completed")) == [("Cart", "done")]
+    # all of it was done, so what comes next is a new list
+    assert again(*did("c", "TaskCreate", "Task #2 created successfully: Search", subject="Search")) == [("Search", "todo")]
+    agent.forget_session("/p")
+
+
+def test_claude_code_is_offered_its_to_do_list_except_for_a_plan():
+    allowed = lambda plan: (a := agent.build_args("claude", None, True, None, hooked=True, plan=plan))[a.index("--allowedTools") + 1].split(",")  # noqa: E731
+    assert {"TodoWrite", "TaskCreate", "TaskUpdate"} <= set(allowed(False))
+    assert not {"TodoWrite", "TaskCreate"} & set(allowed(True))
+
+
 def test_what_claude_code_was_not_allowed_to_do_is_reported():
     t, hub, _ = turn()
     feed(t, INIT, {"type": "result", "is_error": False, "result": "I could not run the tests.",
