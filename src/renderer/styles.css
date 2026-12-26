@@ -384,6 +384,15 @@ select { padding-right: 4px; }
 .steps summary:hover { color: var(--text); }
 .steps[open] summary { margin-bottom: 2px; }
 .steps .tool { margin: 3px 0 3px 14px; }
+.todos { padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r2); font-size: 12.5px; }
+.todos summary { color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; font-variant-numeric: tabular-nums; }
+.todos summary:hover { color: var(--text); }
+.todos ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.todos li { display: flex; gap: 8px; color: var(--muted); min-width: 0; }
+.todos li.doing { color: var(--text); font-weight: 500; }
+.todos .steptext { min-width: 0; overflow-wrap: anywhere; }
+.todomark { flex: none; width: 14px; height: 1.5em; display: grid; place-items: center; color: var(--ok); }
+.todomark i { width: 10px; height: 10px; border: 1.5px solid var(--edge); border-radius: 50%; }
 .working { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); min-width: 0; }
 .working .aispin { flex: none; }
 .working .worktext { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { CvEvent } from '../shared/events.js';
+import type { CvEvent, TodoItem } from '../shared/events.js';
 import type { LivePart } from './api.js';
 import { GoBack } from './checkpoint.js';
+import { Ico } from './icons.js';
 import { Md } from './md.js';
 
 /**
@@ -28,6 +29,8 @@ export interface ChatTurn {
   /** It asked for a plan only: nothing was changed. */
   plan?: boolean;
   steps: Step[];
+  /** The to-do list the agent kept in this turn, as it is now. */
+  todos?: TodoItem[];
   answer: string;
   ended: boolean;
   failed: boolean;
@@ -36,6 +39,7 @@ export interface ChatTurn {
 export type ChatItem = { kind: 'turn'; turn: ChatTurn } | { kind: 'note'; id: string; text: string; undo?: string };
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const TODO_CHANGED = 'Updated its to-do list';
 const FILE_OPS: Record<string, string> = { edit: 'Edited', write: 'Wrote', create: 'Created', delete: 'Deleted' };
 
 /** A path inside the project is shown from the project folder; anything else as it is. */
@@ -59,8 +63,10 @@ export function toolLabel(tool: string, target: string, root: string): string {
     case 'Glob': return `Looked for files ${t}`;
     case 'WebFetch': return `Opened ${t}`;
     case 'WebSearch': return `Searched the web for ${t}`;
+    case 'ToolSearch': return 'Looked for the right tool';
     case 'Task': case 'Agent': return `Asked a sub-agent${t ? `: ${t}` : ''}`;
-    case 'TodoWrite': return 'Updated its to-do list';
+    case 'TodoWrite': case 'todowrite': case 'TaskCreate': case 'TaskUpdate': return TODO_CHANGED;
+    case 'todoread': case 'TaskList': case 'TaskGet': return 'Looked at its to-do list';
     default: return `${tool.replace(/^mcp__/, '').replace(/__/g, ': ')} ${t}`.trim();
   }
 }
@@ -102,7 +108,8 @@ export function buildItems(events: CvEvent[], root: string): ChatItem[] {
       const tried = e.phase === 'fail' ? t.steps.find((s) => s.text === label && !s.bad) : undefined;
       if (tried) tried.bad = true;
       else t.steps.push({ id: e.id, text: label, bad: e.phase === 'fail' });
-    } else if (e.type === 'file.change') {
+    } else if (e.type === 'todo') (cur ?? turn(e)).todos = e.items;
+    else if (e.type === 'file.change') {
       if (!e.quiet) (cur ?? turn(e)).steps.push({ id: e.id, text: FILE_OPS[e.op] ?? 'Changed', path: e.path });
     } else if (e.type === 'agent.start') (cur ?? turn(e)).steps.push({ id: e.id, text: `Started a sub-agent${e.agentType ? ` (${e.agentType})` : ''}` });
     else if (e.type === 'turn.end') {
@@ -153,6 +160,28 @@ function StepRow({ s, onOpen }: { s: Step; onOpen: (path: string) => void }): JS
         {s.path && <> <button className="lnk" onClick={() => onOpen(s.path!)}>{s.path}</button></>}
       </span>
     </div>
+  );
+}
+
+const TODO_WORDS: Record<TodoItem['state'], string> = { done: 'Done', doing: 'Working on it', todo: 'Not started' };
+
+/** The agent's to-do list. Open while it works and when something is left; closed once all of it is done. */
+function Todos({ items, running }: { items: TodoItem[]; running: boolean }): JSX.Element {
+  const done = items.filter((t) => t.state === 'done').length;
+  return (
+    <details className="todos" open={running || done < items.length}>
+      <summary>To-do list · {done} of {items.length} done</summary>
+      <ul>
+        {items.map((t) => (
+          <li key={t.id} className={t.state}>
+            <span className="todomark" aria-hidden="true">
+              {t.state === 'done' ? <Ico name="check" size={14} /> : t.state === 'doing' && running ? <span className="aispin" /> : <i />}
+            </span>
+            <span className="steptext"><span className="vh">{t.state === 'doing' && !running ? 'Not finished' : TODO_WORDS[t.state]}: </span>{t.text}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -222,6 +251,9 @@ export interface TurnProps {
 export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBuild }: TurnProps): JSX.Element {
   const running = !!live?.running;
   const parts = live?.parts ?? [];
+  // The list itself says what changed on it, so "Updated its to-do list" is not repeated beside it.
+  const todos = turn.todos?.length ? turn.todos : null;
+  const steps = todos ? turn.steps.filter((s) => s.bad || s.text !== TODO_CHANGED) : turn.steps;
   // While it works, and when it ended without a final message, the live stream is the best account of the turn.
   const stopped = turn.ended && !turn.failed && turn.answer === 'Stopped.';
   // What it had written before it was stopped stays on the screen.
@@ -237,7 +269,7 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBu
         <div className="m ai" aria-live="polite" aria-busy={running}>
           <span className="who">{who}</span>
           {parts.map((p, i) =>
-            p.kind === 'text' ? <Md key={i} text={p.text} /> : p.kind === 'tool' ? (
+            p.kind === 'text' ? <Md key={i} text={p.text} /> : todos && p.kind === 'tool' && liveToolLabel(p.text, root) === TODO_CHANGED ? null : p.kind === 'tool' ? (
               <div key={i} className="tool"><i /><span className="steptext">{liveToolLabel(p.text, root)}</span></div>
             ) : (
               <div key={i} className="tool bad"><i /><span className="steptext">{p.text}</span></div>
@@ -246,7 +278,8 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBu
         </div>
       ) : (
         <>
-          {turn.steps.length > 0 && <Steps steps={turn.steps} onOpen={onOpen} />}
+          {steps.length > 0 && <Steps steps={steps} onOpen={onOpen} />}
+          {todos && !running && <Todos items={todos} running={false} />}
           {turn.answer && !stopped && turn.plan && !turn.failed && <PlanCard text={turn.answer} who={who} onBuild={onBuild} />}
           {turn.answer && !stopped && !(turn.plan && !turn.failed) && (
             <div className={`m ai ${turn.failed ? 'failed' : ''}`}>
@@ -262,6 +295,7 @@ export function TurnView({ turn, root, who, live, onOpen, onRetry, onAllow, onBu
           {turn.ended && !turn.answer && <div className="tool dim"><i /><span className="steptext">Finished without a message.</span></div>}
         </>
       )}
+      {todos && (running || showLive) && <Todos items={todos} running={running} />}
       {onAllow && !turn.plan && !running && turn.ended && turn.steps.some((s) => s.bad) && (
         <div className="cc warn" role="status">
           <b>{who} was stopped {turn.steps.filter((s) => s.bad).length === 1 ? 'once' : `${turn.steps.filter((s) => s.bad).length} times`}: it needs your OK</b>

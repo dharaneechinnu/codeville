@@ -25,7 +25,7 @@ from typing import Callable, Optional
 
 from django.db import DatabaseError
 
-from . import activity, engines, memory
+from . import activity, engines, memory, todos
 from .claude_hooks import FILE_TOOLS
 from .config import config_dir
 from .events import new_id, problem
@@ -167,7 +167,8 @@ def build_args(exe: str, model: Optional[str], accept_edits: bool, resume: Optio
         if cfg:
             args += ["--mcp-config", cfg]
     # What the user allowed for this one prompt goes in as its own values, so a comma in a command stays in it.
-    allowed = [t for t in ALLOWED_TOOLS if not (plan and t.endswith("save_project_map"))]
+    # A plan has no to-do list: its tools are the ones named above, and nothing is worked on yet.
+    allowed = [t for t in ALLOWED_TOOLS if not t.endswith("save_project_map")] if plan else [*ALLOWED_TOOLS, *todos.CLAUDE_TOOLS]
     args += ["--allowedTools", ",".join(allowed), *(also_allow or [])]
     return args
 
@@ -198,9 +199,24 @@ class Turn:
         self.usage: Optional[dict] = None
         self.refused: list = []  # what the agent wanted to do and was not allowed to
         self.trouble = ""  # the error the turn ended with
+        self.todos: Optional[list] = None  # the agent's to-do list, once it used one in this turn
+        self.asked: dict = {}  # a use of a to-do tool that has no answer yet: its id -> (tool, input)
 
     def _push(self, event: dict) -> None:
         self.hub.push({**event, **({"sessionId": self.session} if self.session else {})})
+
+    def _todo(self, tool: str, inp: dict, answer: str = "") -> None:
+        """The agent changed its to-do list: the chat gets the whole list as it is now. Also with the plugin, whose
+        hooks name the tool and not what was in it."""
+        if self.todos is None:
+            # A continued conversation goes on with its list, unless everything on it was done.
+            last = self.hub.find(lambda e: e["type"] == "todo" and e.get("sessionId") == self.session, 2000) if self.session else None
+            before = last["items"] if last else []
+            self.todos = before if any(t["state"] != "done" for t in before) else []
+        items = todos.change(self.todos, tool, inp, answer)
+        if items is not None:
+            self.todos = items
+            self._push({"type": "todo", "source": "agent", "items": items})
 
     def _flush(self, everything: bool = False) -> None:
         while "\n" in self.buf:
@@ -260,6 +276,8 @@ class Turn:
                 name = str(block.get("name") or "tool")
                 inp = block.get("input") if isinstance(block.get("input"), dict) else {}
                 target = _target(inp)
+                if name in todos.WRITES and block.get("id") and not d.get("parent_tool_use_id"):  # a sub-agent's list is its own
+                    self.asked[block["id"]] = (name, inp)
                 self._flush(True)
                 self.emit(f"→ {name.replace('mcp__', '').replace('__', ': ')} {target}".rstrip(), "tool" if self.live else "out")
                 if self.hooked:
@@ -268,6 +286,13 @@ class Turn:
                 file = inp.get("file_path") or inp.get("notebook_path")
                 if name in FILE_TOOLS and isinstance(file, str) and file:
                     self._push({"type": "file.change", "source": "agent", "path": normalize_path(file, self.cwd), "op": FILE_TOOLS[name]})
+        elif kind == "user" and self.asked:
+            content = (d.get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else []:
+                use = self.asked.pop(block.get("tool_use_id"), None) if isinstance(block, dict) else None
+                if use and not block.get("is_error"):
+                    said = block.get("content")
+                    self._todo(*use, said if isinstance(said, str) else json.dumps(said))
         elif kind == "result":
             self._flush(True)
             text = str(d.get("result") or "")

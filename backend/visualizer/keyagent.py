@@ -327,6 +327,7 @@ class KeyTurn(agent.Turn):
                 self.refused.append({"tool": name, "input": inp})
             self._push({"type": "tool", "source": "agent", "tool": name, "phase": "fail", "target": target or None})
             return
+        self._todo(name, inp)
         if name in _FILE_TOOLS:
             meta = st.get("metadata") if isinstance(st.get("metadata"), dict) else {}
             files = [f.get("filePath") for f in meta.get("files") or [] if isinstance(f, dict)] or [inp.get("filePath")]
